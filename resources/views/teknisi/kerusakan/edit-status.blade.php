@@ -62,9 +62,13 @@
     </div>
 
     {{-- Form Ubah Status --}}
-    <form id="form-ubah-status" method="POST" action="{{ route('teknisi.kerusakan.update-status', $report['id_laporan']) }}" enctype="multipart/form-data" class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/10 flex flex-col gap-space-lg">
+    <form id="form-ubah-status" method="POST" action="{{ route('teknisi.kerusakan.update-status', $report['id_laporan']) }}" enctype="multipart/form-data" novalidate class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/10 flex flex-col gap-space-lg">
         @csrf
         @method('PUT')
+
+        @php
+            $selectedStatus = old('status_perbaikan', $report['status_perbaikan']);
+        @endphp
 
         {{-- Pilihan Status --}}
         <div>
@@ -73,7 +77,7 @@
             </label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <label class="flex items-center gap-3 p-3 rounded-lg border border-outline-variant/30 hover:bg-surface-container-low cursor-pointer transition-colors">
-                    <input type="radio" name="status_perbaikan" value="diajukan" @checked($report['status_perbaikan'] === 'diajukan' || $report['status_perbaikan'] === 'menunggu') class="text-secondary focus:ring-secondary">
+                    <input type="radio" name="status_perbaikan" value="diajukan" @checked($selectedStatus === 'diajukan' || $selectedStatus === 'menunggu') class="text-secondary focus:ring-secondary">
                     <div>
                         <strong class="text-primary text-label-md block">Menunggu</strong>
                         <span class="text-caption-sm text-on-surface-variant">Laporan belum dimulai</span>
@@ -81,7 +85,7 @@
                 </label>
 
                 <label class="flex items-center gap-3 p-3 rounded-lg border border-outline-variant/30 hover:bg-surface-container-low cursor-pointer transition-colors">
-                    <input type="radio" name="status_perbaikan" value="dalam_pengerjaan" @checked($report['status_perbaikan'] === 'dalam_pengerjaan' || $report['status_perbaikan'] === 'ditugaskan') class="text-secondary focus:ring-secondary">
+                    <input type="radio" name="status_perbaikan" value="dalam_pengerjaan" @checked($selectedStatus === 'dalam_pengerjaan' || $selectedStatus === 'ditugaskan' || $selectedStatus === 'diproses') class="text-secondary focus:ring-secondary">
                     <div>
                         <strong class="text-primary text-label-md block">Diproses (Pengerjaan)</strong>
                         <span class="text-caption-sm text-on-surface-variant">Sedang dalam perbaikan fisik</span>
@@ -89,7 +93,7 @@
                 </label>
 
                 <label class="flex items-center gap-3 p-3 rounded-lg border border-outline-variant/30 hover:bg-surface-container-low cursor-pointer transition-colors">
-                    <input type="radio" name="status_perbaikan" value="tertunda" @checked($report['status_perbaikan'] === 'tertunda') class="text-secondary focus:ring-secondary">
+                    <input type="radio" name="status_perbaikan" value="tertunda" @checked($selectedStatus === 'tertunda') class="text-secondary focus:ring-secondary">
                     <div>
                         <strong class="text-primary text-label-md block">Tertunda</strong>
                         <span class="text-caption-sm text-on-surface-variant">Menunggu suku cadang/vendor</span>
@@ -97,7 +101,7 @@
                 </label>
 
                 <label class="flex items-center gap-3 p-3 rounded-lg border border-outline-variant/30 hover:bg-surface-container-low cursor-pointer transition-colors">
-                    <input type="radio" name="status_perbaikan" value="selesai" @checked($report['status_perbaikan'] === 'selesai') class="text-secondary focus:ring-secondary">
+                    <input type="radio" name="status_perbaikan" value="selesai" @checked($selectedStatus === 'selesai') class="text-secondary focus:ring-secondary">
                     <div>
                         <strong class="text-primary text-label-md block">Selesai Diperbaiki</strong>
                         <span class="text-caption-sm text-on-surface-variant">Fasilitas sudah berfungsi normal</span>
@@ -107,11 +111,11 @@
         </div>
 
         {{-- Alasan Penundaan --}}
-        <div id="field-alasan-tertunda" class="{{ $report['status_perbaikan'] === 'tertunda' ? '' : 'hidden' }}">
+        <div id="field-alasan-tertunda" class="{{ $selectedStatus === 'tertunda' ? '' : 'hidden' }}">
             <label for="alasan_tertunda" class="block font-semibold text-primary text-label-md mb-1">
                 Alasan Penundaan <span class="text-error">*</span>
             </label>
-            <input type="text" id="alasan_tertunda" name="alasan_tertunda" value="{{ old('alasan_tertunda', $report['catatan_teknisi'] ?? '') }}" placeholder="Contoh: Menunggu suku cadang dari logistik..." class="w-full px-3 py-2 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary/20 border border-outline-variant/20">
+            <input type="text" id="alasan_tertunda" name="alasan_tertunda" value="{{ old('alasan_tertunda', $report['alasan_tertunda'] ?? '') }}" placeholder="Contoh: Menunggu suku cadang dari logistik..." class="w-full px-3 py-2 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary/20 border border-outline-variant/20">
         </div>
 
         {{-- Catatan Lapangan --}}
@@ -128,6 +132,12 @@
                 Unggah Bukti Perbaikan <span class="font-normal text-on-surface-variant text-caption-sm">(Foto/Dokumen, maks. 5 MB)</span>
             </label>
             <input type="file" id="bukti_perbaikan" name="bukti_perbaikan" accept="image/jpeg,image/png,application/pdf" class="w-full text-caption-sm file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-surface-container file:text-primary cursor-pointer p-2 bg-surface-container-low rounded-lg border border-outline-variant/20">
+            @if (! empty($report['bukti_perbaikan_url']))
+                <p class="mt-1.5 text-caption-sm text-on-surface-variant">
+                    Berkas bukti tersimpan saat ini:
+                    <a href="{{ $report['bukti_perbaikan_url'] }}" target="_blank" rel="noopener" class="text-secondary font-medium hover:underline">Lihat Bukti Perbaikan</a>
+                </p>
+            @endif
         </div>
 
         {{-- Form Actions --}}
@@ -196,6 +206,31 @@
         </div>
     </dialog>
 
+    {{-- Dialog Modal Peringatan Validasi (Pengganti Browser Alert) --}}
+    <dialog id="modal-peringatan-status" class="w-[min(420px,calc(100%-2rem))] m-auto rounded-xl p-0 border-0 bg-white shadow-xl overflow-hidden backdrop:bg-primary-container/40">
+        <div class="flex flex-col">
+            <div class="px-space-md py-3 border-b border-surface-container flex items-center justify-between bg-surface-container-lowest">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-outlined text-error text-[20px]">error</span>
+                    <h2 id="peringatan-modal-title" class="font-title-md text-title-md text-primary font-bold">Data Belum Lengkap</h2>
+                </div>
+                <button type="button" onclick="closeValidationModal()" class="p-1 rounded text-on-surface-variant hover:bg-surface-container cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
+            </div>
+
+            <div class="p-space-md text-body-md text-on-surface-variant leading-relaxed">
+                <p id="peringatan-modal-message">Mohon lengkapi data yang wajib diisi terlebih dahulu.</p>
+            </div>
+
+            <div class="px-space-md py-3 border-t border-surface-container bg-surface-container-lowest flex items-center justify-end">
+                <button type="button" id="peringatan-modal-ok" onclick="closeValidationModal()" class="px-4 py-1.5 rounded bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary text-caption-sm font-semibold cursor-pointer shadow-xs">
+                    Mengerti
+                </button>
+            </div>
+        </div>
+    </dialog>
+
 </div>
 
 @push('scripts')
@@ -205,19 +240,91 @@
     const inputAlasan = document.getElementById('alasan_tertunda');
     const fileInput = document.getElementById('bukti_perbaikan');
     const modalKonfirmasi = document.getElementById('modal-konfirmasi-status');
+    const modalPeringatan = document.getElementById('modal-peringatan-status');
+    const peringatanTitle = document.getElementById('peringatan-modal-title');
+    const peringatanMessage = document.getElementById('peringatan-modal-message');
     const statusForm = document.getElementById('form-ubah-status');
+
+    let focusTargetAfterClose = null;
+    let isConfirmedSubmit = false;
+
+    function showValidationModal(title, message, targetEl = null) {
+        peringatanTitle.textContent = title;
+        peringatanMessage.textContent = message;
+        focusTargetAfterClose = targetEl;
+        modalPeringatan.showModal();
+    }
+
+    function closeValidationModal() {
+        modalPeringatan.close();
+        if (focusTargetAfterClose) {
+            const target = focusTargetAfterClose;
+            focusTargetAfterClose = null;
+            target.focus();
+        }
+    }
+
+    [modalPeringatan, modalKonfirmasi].forEach(dlg => {
+        dlg.addEventListener('click', (e) => {
+            if (e.target === dlg) {
+                if (dlg === modalPeringatan) {
+                    closeValidationModal();
+                } else {
+                    dlg.close();
+                }
+            }
+        });
+    });
 
     radioInputs.forEach(radio => {
         radio.addEventListener('change', () => {
             if (radio.value === 'tertunda') {
                 fieldAlasan.classList.remove('hidden');
-                inputAlasan.setAttribute('required', 'required');
                 inputAlasan.focus();
             } else {
                 fieldAlasan.classList.add('hidden');
-                inputAlasan.removeAttribute('required');
+                inputAlasan.classList.remove('border-error', 'ring-2', 'ring-error/20');
             }
         });
+    });
+
+    inputAlasan.addEventListener('input', () => {
+        if (inputAlasan.value.trim()) {
+            inputAlasan.classList.remove('border-error', 'ring-2', 'ring-error/20');
+        }
+    });
+
+    fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+
+        const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
+        if (!allowedTypes.includes(file.type)) {
+            fileInput.value = '';
+            showValidationModal(
+                'Format Berkas Tidak Sesuai',
+                'Format berkas bukti perbaikan harus berupa JPG, PNG, atau PDF.',
+                fileInput
+            );
+            return;
+        }
+
+        const maxBytes = 5 * 1024 * 1024;
+        if (file.size > maxBytes) {
+            fileInput.value = '';
+            showValidationModal(
+                'Ukuran Berkas Terlalu Besar',
+                'Ukuran berkas bukti perbaikan maksimal 5 MB. Silakan pilih berkas yang lebih kecil.',
+                fileInput
+            );
+        }
+    });
+
+    statusForm.addEventListener('submit', (e) => {
+        if (!isConfirmedSubmit) {
+            e.preventDefault();
+            openConfirmationModal();
+        }
     });
 
     function getSelectedStatusLabel(val) {
@@ -240,13 +347,21 @@
     function openConfirmationModal() {
         const selectedRadio = document.querySelector('input[name="status_perbaikan"]:checked');
         if (!selectedRadio) {
-            alert('Silakan pilih salah satu status perbaikan.');
+            showValidationModal(
+                'Status Belum Dipilih',
+                'Silakan pilih salah satu status perbaikan terbaru sebelum menyimpan.',
+                radioInputs[0] || null
+            );
             return;
         }
 
         if (selectedRadio.value === 'tertunda' && !inputAlasan.value.trim()) {
-            alert('Alasan penundaan wajib diisi jika status dipilih Tertunda.');
-            inputAlasan.focus();
+            inputAlasan.classList.add('border-error', 'ring-2', 'ring-error/20');
+            showValidationModal(
+                'Alasan Penundaan Wajib Diisi',
+                'Alasan penundaan wajib diisi jika status perbaikan dipilih Tertunda.',
+                inputAlasan
+            );
             return;
         }
 
@@ -267,6 +382,7 @@
     }
 
     function submitStatusForm() {
+        isConfirmedSubmit = true;
         modalKonfirmasi.close();
         statusForm.submit();
     }

@@ -51,6 +51,21 @@
 @endsection
 
 @section('content')
+@php
+    $filters = $filters ?? [
+        'status' => 'semua',
+        'gedung_id' => 'semua',
+        'periode' => 'semua',
+        'search' => '',
+    ];
+    $periodeLabels = [
+        'semua' => 'Seluruh Periode',
+        'hari_ini' => 'Hari Ini',
+        '7_hari' => '7 Hari Terakhir',
+        '30_hari' => '30 Hari Terakhir',
+        'bulan_ini' => 'Bulan Ini',
+    ];
+@endphp
 
 {{-- ========================================================================= --}}
 {{-- 1. TAMPILAN INTERAKTIF WEB (Disembunyikan Otomatis Saat Dicetak / Print)   --}}
@@ -110,41 +125,63 @@
     </div>
 
     {{-- Rekapitulasi per Gedung --}}
-    <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm border border-outline-variant/10">
-        <h2 class="font-title-md text-title-md text-primary font-semibold mb-3">Distribusi Penanganan per Gedung</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-space-sm">
-            @foreach ($rekapGedung as $gedung)
-                <div class="p-3 bg-surface-container-low rounded-lg flex flex-col justify-between">
-                    <div class="flex items-center justify-between">
-                        <strong class="text-primary text-[13px]">{{ $gedung['nama_gedung'] }}</strong>
-                        <span class="text-[11px] font-semibold text-secondary">{{ $gedung['total'] }} Laporan</span>
+    @if ($rekapGedung->isNotEmpty())
+        <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm border border-outline-variant/10">
+            <h2 class="font-title-md text-title-md text-primary font-semibold mb-3">Distribusi Penanganan per Gedung</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-space-sm">
+                @foreach ($rekapGedung as $gedung)
+                    <div class="p-3 bg-surface-container-low rounded-lg flex flex-col justify-between">
+                        <div class="flex items-center justify-between">
+                            <strong class="text-primary text-[13px]">{{ $gedung['nama_gedung'] }}</strong>
+                            <span class="text-[11px] font-semibold text-secondary">{{ $gedung['total'] }} Laporan</span>
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-caption-sm text-on-surface-variant">
+                            <span>Selesai: <strong class="text-success">{{ $gedung['selesai'] }}</strong></span>
+                            <span>Proses: <strong class="text-[#99620a]">{{ $gedung['dalam_proses'] }}</strong></span>
+                            <span>Penyelesaian: <strong class="text-primary">{{ $gedung['tingkat_selesai'] }}%</strong></span>
+                        </div>
                     </div>
-                    <div class="mt-2 flex items-center justify-between text-caption-sm text-on-surface-variant">
-                        <span>Selesai: <strong class="text-success">{{ $gedung['selesai'] }}</strong></span>
-                        <span>Proses: <strong class="text-[#99620a]">{{ $gedung['dalam_proses'] }}</strong></span>
-                        <span>Penyelesaian: <strong class="text-primary">{{ $gedung['tingkat_selesai'] }}%</strong></span>
-                    </div>
-                </div>
-            @endforeach
+                @endforeach
+            </div>
         </div>
-    </div>
+    @endif
 
     {{-- Tabel Laporan Terkini --}}
     <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden border border-outline-variant/10 flex flex-col">
-        <div class="p-space-md flex flex-col sm:flex-row items-center justify-between gap-space-sm border-b border-surface-container">
-            <h2 class="font-title-md text-title-md text-primary font-semibold">Daftar Laporan Terkini</h2>
-            
-            <div class="flex items-center gap-2 w-full sm:w-auto">
-                <input id="search-monitoring" type="search" placeholder="Cari tiket, gedung, fasilitas..." class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary/20 w-full sm:w-64">
-                <select id="filter-status-monitoring" class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none cursor-pointer">
-                    <option value="semua">Semua Status</option>
-                    <option value="selesai">Selesai</option>
-                    <option value="dalam_pengerjaan">Dalam Pengerjaan</option>
-                    <option value="diajukan">Menunggu</option>
-                    <option value="tertunda">Tertunda</option>
+        <form method="GET" action="{{ route('pimpinan.monitoring-kerusakan.index') }}" class="p-space-md flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm border-b border-surface-container">
+            <h2 class="font-title-md text-title-md text-primary font-semibold shrink-0">Daftar Laporan Terkini</h2>
+
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <input id="search-monitoring" name="search" value="{{ $filters['search'] }}" type="search" placeholder="Cari tiket, gedung, fasilitas..." class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary/20 w-full sm:w-52">
+
+                <select name="gedung_id" id="filter-gedung-monitoring" onchange="this.form.submit()" class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none cursor-pointer">
+                    <option value="semua">Semua Gedung</option>
+                    @foreach ($gedungs as $g)
+                        <option value="{{ $g->id_gedung }}" @selected((string) $filters['gedung_id'] === (string) $g->id_gedung)>{{ $g->nama_gedung }}</option>
+                    @endforeach
                 </select>
+
+                <select name="periode" id="filter-periode-monitoring" onchange="this.form.submit()" class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none cursor-pointer">
+                    @foreach ($periodeLabels as $pVal => $pLabel)
+                        <option value="{{ $pVal }}" @selected($filters['periode'] === $pVal)>{{ $pLabel }}</option>
+                    @endforeach
+                </select>
+
+                <select name="status" id="filter-status-monitoring" onchange="this.form.submit()" class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none cursor-pointer">
+                    <option value="semua" @selected($filters['status'] === 'semua')>Semua Status</option>
+                    <option value="selesai" @selected($filters['status'] === 'selesai')>Selesai</option>
+                    <option value="dalam_pengerjaan" @selected($filters['status'] === 'dalam_pengerjaan')>Dalam Pengerjaan</option>
+                    <option value="diajukan" @selected($filters['status'] === 'diajukan')>Menunggu</option>
+                    <option value="tertunda" @selected($filters['status'] === 'tertunda')>Tertunda</option>
+                </select>
+
+                @if ($filters['status'] !== 'semua' || $filters['gedung_id'] !== 'semua' || $filters['periode'] !== 'semua' || $filters['search'] !== '')
+                    <a href="{{ route('pimpinan.monitoring-kerusakan.index') }}" class="px-2.5 py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-primary text-[12px] font-medium transition-colors">
+                        Reset
+                    </a>
+                @endif
             </div>
-        </div>
+        </form>
 
         <div class="overflow-x-auto">
             <table class="w-full text-left text-body-md border-collapse">
@@ -161,9 +198,9 @@
                     </tr>
                 </thead>
                 <tbody id="rows-monitoring" class="divide-y divide-surface-container">
-                    @foreach ($reports as $item)
+                    @forelse ($reports as $item)
                         <tr class="monitoring-row hover:bg-surface-container-low/30 transition-colors"
-                            data-keyword="{{ strtolower($item['nomor_tiket'] . ' ' . $item['gedung_nama'] . ' ' . $item['fasilitas_nama'] . ' ' . $item['deskripsi']) }}"
+                            data-keyword="{{ strtolower($item['nomor_tiket'] . ' ' . $item['gedung_nama'] . ' ' . $item['fasilitas_nama'] . ' ' . $item['deskripsi'] . ' ' . $item['pelapor_nama']) }}"
                             data-status="{{ $item['status_perbaikan'] }}">
                             <td class="py-3 px-space-md font-mono text-[13px] font-semibold text-secondary">
                                 {{ $item['nomor_tiket'] }}
@@ -191,21 +228,31 @@
                                 </span>
                             </td>
                             <td class="py-3 px-space-md text-center">
-                                <button type="button" 
+                                <button type="button"
                                     onclick='openDetailLaporan(@json($item))'
                                     class="px-2.5 py-1 text-[12px] font-medium text-primary bg-surface-container hover:bg-surface-container-high rounded transition-colors cursor-pointer">
                                     Lihat
                                 </button>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="8" class="py-10 px-space-md text-center text-on-surface-variant text-body-md">
+                                Data laporan kerusakan tidak tersedia untuk kriteria yang dipilih.
+                            </td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
 
+        <div id="monitoring-empty-js" hidden class="py-8 px-space-md text-center text-on-surface-variant text-caption-sm">
+            Data tidak ditemukan untuk kata kunci pencarian tersebut.
+        </div>
+
         <div class="px-space-md py-2.5 border-t border-surface-container flex items-center justify-between text-[11px] text-on-surface-variant bg-surface-container-lowest">
-            <span>Total laporan tercatat: <strong class="text-primary">{{ $reports->count() }}</strong></span>
-            <span>Data diperbarui secara real-time dari sistem pelaporan</span>
+            <span>Total laporan ditampilkan: <strong id="monitoring-visible-count" class="text-primary">{{ $reports->count() }}</strong></span>
+            <span>Data diambil langsung dari basis data pelaporan kerusakan</span>
         </div>
     </div>
 
@@ -215,7 +262,7 @@
 {{-- 2. DOKUMEN CETAK RESMI (Hanya Muncul Saat Mencetak / PDF - Resmi & Rapi)    --}}
 {{-- ========================================================================= --}}
 <div class="hidden print:block font-serif text-black leading-tight">
-    
+
     {{-- Kop Surat Resmi Universitas Andalas --}}
     <div class="flex items-center justify-between pb-3 mb-4 kop-border">
         <div class="flex items-center gap-4">
@@ -232,7 +279,11 @@
     {{-- Judul Laporan Formal --}}
     <div class="text-center my-4">
         <h1 class="text-[13pt] font-bold uppercase underline tracking-wide">REKAPITULASI PEMANTAUAN KERUSAKAN FASILITAS ASRAMA</h1>
-        <p class="text-[9.5pt] text-gray-800 mt-1">Nomor Dokumen: AR/MNT-KERUSAKAN/{{ date('Y/m') }}/01 &bull; Tanggal Cetak: {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}</p>
+        <p class="text-[9.5pt] text-gray-800 mt-1">
+            Nomor Dokumen: AR/MNT-KERUSAKAN/{{ date('Y/m') }}/01 &bull;
+            Periode: {{ $periodeLabels[$filters['periode']] ?? 'Seluruh Periode' }} &bull;
+            Tanggal Cetak: {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}
+        </p>
     </div>
 
     {{-- I. Ringkasan Penanganan Fasilitas --}}
@@ -261,33 +312,35 @@
     </div>
 
     {{-- II. Distribusi per Gedung --}}
-    <div class="mb-4">
-        <h5 class="text-[10pt] font-bold uppercase mb-1.5">II. REKAPITULASI PENANGANAN PER GEDUNG ASRAMA</h5>
-        <table class="print-table">
-            <thead>
-                <tr>
-                    <th class="w-8">No</th>
-                    <th>Nama Gedung Asrama</th>
-                    <th class="w-24">Total Laporan</th>
-                    <th class="w-24">Selesai</th>
-                    <th class="w-28">Dalam Proses</th>
-                    <th class="w-28">Penyelesaian (%)</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($rekapGedung as $index => $gedung)
+    @if ($rekapGedung->isNotEmpty())
+        <div class="mb-4">
+            <h5 class="text-[10pt] font-bold uppercase mb-1.5">II. REKAPITULASI PENANGANAN PER GEDUNG ASRAMA</h5>
+            <table class="print-table">
+                <thead>
                     <tr>
-                        <td class="text-center">{{ $index + 1 }}</td>
-                        <td>{{ $gedung['nama_gedung'] }}</td>
-                        <td class="text-center">{{ $gedung['total'] }}</td>
-                        <td class="text-center">{{ $gedung['selesai'] }}</td>
-                        <td class="text-center">{{ $gedung['dalam_proses'] }}</td>
-                        <td class="text-center font-semibold">{{ $gedung['tingkat_selesai'] }}%</td>
+                        <th class="w-8">No</th>
+                        <th>Nama Gedung Asrama</th>
+                        <th class="w-24">Total Laporan</th>
+                        <th class="w-24">Selesai</th>
+                        <th class="w-28">Dalam Proses</th>
+                        <th class="w-28">Penyelesaian (%)</th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @foreach ($rekapGedung as $index => $gedung)
+                        <tr>
+                            <td class="text-center">{{ $index + 1 }}</td>
+                            <td>{{ $gedung['nama_gedung'] }}</td>
+                            <td class="text-center">{{ $gedung['total'] }}</td>
+                            <td class="text-center">{{ $gedung['selesai'] }}</td>
+                            <td class="text-center">{{ $gedung['dalam_proses'] }}</td>
+                            <td class="text-center font-semibold">{{ $gedung['tingkat_selesai'] }}%</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 
     {{-- III. Rincian Laporan Kerusakan --}}
     <div class="mb-6">
@@ -306,7 +359,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($reports as $index => $item)
+                @forelse ($reports as $index => $item)
                     <tr>
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td class="text-center font-mono font-semibold text-[9pt]">{{ $item['nomor_tiket'] }}</td>
@@ -320,7 +373,11 @@
                         <td>{{ $item['teknisi_nama'] }}</td>
                         <td class="text-center font-semibold">{{ $item['status_label'] }}</td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="8" class="text-center py-4">Data laporan kerusakan tidak tersedia.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
@@ -338,7 +395,7 @@
             <p>Padang, {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}</p>
             <p class="font-bold">Kepala UPT Asrama Mahasiswa</p>
             <div class="h-20"></div>
-            <p class="font-bold underline">Dr. Eng. Ir. H. Pimpinan Asrama, M.T.</p>
+            <p class="font-bold underline">{{ auth()->user()?->nama_lengkap ?? 'Prof. Dr. Ir. H. Mansyur, M.T.' }}</p>
             <p class="text-[8.5pt]">NIP. 197405201999031001</p>
         </div>
     </div>
@@ -348,7 +405,7 @@
 {{-- Modal Detail Laporan Kerusakan (Read-Only Pimpinan) --}}
 <div id="modal-detail-laporan" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs print:hidden">
     <div class="bg-surface-container-lowest rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl border border-outline-variant/10 overflow-hidden">
-        
+
         {{-- Header Modal --}}
         <div class="p-space-md border-b border-surface-container flex items-center justify-between bg-surface-container-low/40">
             <div class="flex items-center gap-2">
@@ -391,6 +448,26 @@
                 <p id="modal-deskripsi" class="mt-1 text-on-surface bg-surface-container-low/30 p-2.5 rounded border border-surface-container/60 leading-relaxed"></p>
             </div>
 
+            {{-- Dokumentasi Foto & Bukti Perbaikan --}}
+            <div id="modal-dokumentasi-wrapper" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
+                <div id="modal-foto-awal-box" hidden class="bg-surface-container-low/30 p-2.5 rounded border border-surface-container/60">
+                    <span class="text-caption-sm text-on-surface-variant block font-medium mb-1.5">Foto Kondisi Awal</span>
+                    <a id="modal-foto-awal-link" href="#" target="_blank" rel="noopener">
+                        <img id="modal-foto-awal-img" src="" alt="Foto Kondisi Awal" class="max-h-48 w-full object-contain bg-surface-container-low rounded">
+                    </a>
+                </div>
+                <div id="modal-bukti-perbaikan-box" hidden class="bg-surface-container-low/30 p-2.5 rounded border border-surface-container/60">
+                    <span class="text-caption-sm text-on-surface-variant block font-medium mb-1.5">Bukti Perbaikan Teknisi</span>
+                    <a id="modal-bukti-perbaikan-link" href="#" target="_blank" rel="noopener" hidden>
+                        <img id="modal-bukti-perbaikan-img" src="" alt="Bukti Perbaikan" class="max-h-48 w-full object-contain bg-surface-container-low rounded">
+                    </a>
+                    <a id="modal-bukti-perbaikan-pdf" href="#" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-2 rounded bg-surface-container text-secondary font-medium text-[12px] hover:underline" hidden>
+                        <span class="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+                        <span>Buka Dokumen Bukti (.PDF)</span>
+                    </a>
+                </div>
+            </div>
+
             {{-- Catatan Pengerjaan & Suku Cadang --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="bg-surface-container-low/30 p-2.5 rounded border border-surface-container/60">
@@ -398,7 +475,7 @@
                     <p id="modal-catatan" class="text-[12px] text-on-surface leading-normal">-</p>
                 </div>
                 <div class="bg-surface-container-low/30 p-2.5 rounded border border-surface-container/60">
-                    <span class="text-caption-sm text-on-surface-variant block font-medium mb-1">Kebutuhan Suku Cadang</span>
+                    <span class="text-caption-sm text-on-surface-variant block font-medium mb-1">Komponen / Kebutuhan Suku Cadang</span>
                     <p id="modal-suku-cadang" class="text-[12px] text-on-surface leading-normal">-</p>
                 </div>
             </div>
@@ -406,9 +483,7 @@
             {{-- Linimasa Perkembangan --}}
             <div>
                 <span class="text-caption-sm text-on-surface-variant block font-medium mb-2">Linimasa Perkembangan Penanganan</span>
-                <div id="modal-linimasa" class="flex flex-col gap-2">
-                    {{-- Dinamis diisi JS --}}
-                </div>
+                <div id="modal-linimasa" class="flex flex-col gap-2"></div>
             </div>
 
             {{-- Notice Read-Only --}}
@@ -431,33 +506,35 @@
 @push('scripts')
 <script>
     const searchInput = document.getElementById('search-monitoring');
-    const statusSelect = document.getElementById('filter-status-monitoring');
     const rows = document.querySelectorAll('.monitoring-row');
+    const emptyJs = document.getElementById('monitoring-empty-js');
+    const visibleCountEl = document.getElementById('monitoring-visible-count');
 
-    function filterMonitoring() {
+    function filterMonitoringClientSide() {
+        if (!searchInput || rows.length === 0) return;
         const q = searchInput.value.toLowerCase().trim();
-        const s = statusSelect.value;
+        let visible = 0;
 
         rows.forEach(r => {
-            const kw = r.dataset.keyword;
-            const st = r.dataset.status;
-
+            const kw = r.dataset.keyword || '';
             const matchQ = !q || kw.includes(q);
-            const matchS = (s === 'semua') || (st === s);
-
-            r.style.display = (matchQ && matchS) ? '' : 'none';
+            r.style.display = matchQ ? '' : 'none';
+            if (matchQ) visible++;
         });
+
+        if (visibleCountEl) visibleCountEl.textContent = visible;
+        if (emptyJs) emptyJs.hidden = (visible > 0);
     }
 
-    searchInput.addEventListener('input', filterMonitoring);
-    statusSelect.addEventListener('change', filterMonitoring);
+    if (searchInput) {
+        searchInput.addEventListener('input', filterMonitoringClientSide);
+    }
 
-    // Modal Detail Logic
     const modalDetail = document.getElementById('modal-detail-laporan');
 
     function openDetailLaporan(item) {
         document.getElementById('modal-nomor-tiket').textContent = item.nomor_tiket;
-        
+
         const badge = document.getElementById('modal-status-badge');
         badge.textContent = item.status_label;
         badge.className = 'px-2 py-0.5 rounded text-[11px] font-medium ' + item.status_badge;
@@ -473,25 +550,71 @@
         document.getElementById('modal-catatan').textContent = item.catatan_penanganan || 'Belum ada catatan khusus.';
         document.getElementById('modal-suku-cadang').textContent = item.kebutuhan_suku_cadang || 'Tidak membutuhkan suku cadang khusus.';
 
+        // Dokumentasi Foto & Bukti
+        const docWrapper = document.getElementById('modal-dokumentasi-wrapper');
+        const fotoAwalBox = document.getElementById('modal-foto-awal-box');
+        const fotoAwalLink = document.getElementById('modal-foto-awal-link');
+        const fotoAwalImg = document.getElementById('modal-foto-awal-img');
+        const buktiBox = document.getElementById('modal-bukti-perbaikan-box');
+        const buktiLink = document.getElementById('modal-bukti-perbaikan-link');
+        const buktiImg = document.getElementById('modal-bukti-perbaikan-img');
+        const buktiPdf = document.getElementById('modal-bukti-perbaikan-pdf');
+
+        const hasFoto = Boolean(item.foto);
+        const hasBukti = Boolean(item.bukti_perbaikan_url);
+        docWrapper.classList.toggle('hidden', !(hasFoto || hasBukti));
+        docWrapper.classList.toggle('grid', hasFoto || hasBukti);
+
+        if (hasFoto) {
+            fotoAwalBox.hidden = false;
+            fotoAwalLink.href = item.foto;
+            fotoAwalImg.src = item.foto;
+        } else {
+            fotoAwalBox.hidden = true;
+            fotoAwalImg.removeAttribute('src');
+        }
+
+        if (hasBukti) {
+            buktiBox.hidden = false;
+            if (item.bukti_is_pdf) {
+                buktiLink.hidden = true;
+                buktiPdf.hidden = false;
+                buktiPdf.href = item.bukti_perbaikan_url;
+            } else {
+                buktiPdf.hidden = true;
+                buktiLink.hidden = false;
+                buktiLink.href = item.bukti_perbaikan_url;
+                buktiImg.src = item.bukti_perbaikan_url;
+            }
+        } else {
+            buktiBox.hidden = true;
+            buktiLink.hidden = true;
+            buktiPdf.hidden = true;
+            buktiImg.removeAttribute('src');
+        }
+
         // Render linimasa
         const timelineContainer = document.getElementById('modal-linimasa');
         timelineContainer.innerHTML = '';
         if (item.linimasa && Array.isArray(item.linimasa)) {
             item.linimasa.forEach(step => {
                 const el = document.createElement('div');
-                el.className = 'flex items-center justify-between p-2 rounded bg-surface-container-low/50 text-[12px]';
-                
+                el.className = 'flex items-start justify-between gap-2 p-2 rounded bg-surface-container-low/50 text-[12px]';
+
                 let dotColor = 'bg-outline';
                 if (step.status === 'selesai') dotColor = 'bg-success';
                 else if (step.status === 'proses') dotColor = 'bg-[#99620a]';
                 else if (step.status === 'tertunda') dotColor = 'bg-error';
 
                 el.innerHTML = `
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full ${dotColor}"></span>
-                        <span class="font-medium text-primary">${step.tahap}</span>
+                    <div class="flex items-start gap-2">
+                        <span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${dotColor}"></span>
+                        <div>
+                            <span class="font-medium text-primary block">${step.tahap}</span>
+                            ${step.keterangan ? `<span class="text-[11px] text-on-surface-variant block">${step.keterangan}</span>` : ''}
+                        </div>
                     </div>
-                    <span class="text-on-surface-variant text-[11px]">${step.waktu}</span>
+                    <span class="text-on-surface-variant text-[11px] whitespace-nowrap">${step.waktu}</span>
                 `;
                 timelineContainer.appendChild(el);
             });

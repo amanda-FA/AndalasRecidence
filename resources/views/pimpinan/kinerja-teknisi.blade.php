@@ -51,6 +51,19 @@
 @endsection
 
 @section('content')
+@php
+    $filters = $filters ?? [
+        'periode' => 'semua',
+        'status_beban' => 'semua',
+        'search' => '',
+    ];
+    $periodeLabels = [
+        'semua' => 'Seluruh Periode',
+        '7_hari' => '7 Hari Terakhir',
+        '30_hari' => '30 Hari Terakhir',
+        'bulan_ini' => 'Bulan Ini',
+    ];
+@endphp
 
 {{-- ========================================================================= --}}
 {{-- 1. TAMPILAN INTERAKTIF WEB (Disembunyikan Otomatis Saat Dicetak / Print)   --}}
@@ -98,7 +111,7 @@
         </div>
 
         <div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
-            <span class="font-caption-sm-medium text-caption-sm-medium text-on-surface-variant uppercase tracking-wider">Rata-rata Waktu Tanggap</span>
+            <span class="font-caption-sm-medium text-caption-sm-medium text-on-surface-variant uppercase tracking-wider">Rata-rata Waktu Penyelesaian</span>
             <div class="mt-2 flex items-baseline gap-2">
                 <span class="font-headline-lg text-headline-lg text-primary font-bold">{{ $kpi['rata_rata_waktu'] }}</span>
                 <span class="font-caption-sm text-caption-sm text-on-surface-variant">per Tiket</span>
@@ -108,10 +121,34 @@
 
     {{-- Tabel Kinerja per Teknisi --}}
     <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden border border-outline-variant/10 flex flex-col">
-        <div class="p-space-md border-b border-surface-container">
-            <h2 class="font-title-md text-title-md text-primary font-semibold">Tabel Kinerja Tim Teknisi</h2>
-            <p class="text-caption-sm text-on-surface-variant mt-0.5">Ringkasan penugasan dan evaluasi per personil teknisi asrama.</p>
-        </div>
+        <form method="GET" action="{{ route('pimpinan.kinerja-teknisi.index') }}" class="p-space-md flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm border-b border-surface-container">
+            <div>
+                <h2 class="font-title-md text-title-md text-primary font-semibold">Tabel Kinerja Tim Teknisi</h2>
+                <p class="text-caption-sm text-on-surface-variant mt-0.5">Ringkasan penugasan dan evaluasi per personil teknisi asrama.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <input id="search-teknisi" name="search" value="{{ $filters['search'] }}" type="search" placeholder="Cari nama teknisi, keahlian..." class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none focus:ring-2 focus:ring-secondary/20 w-full sm:w-56">
+
+                <select name="status_beban" onchange="this.form.submit()" class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none cursor-pointer">
+                    <option value="semua" @selected($filters['status_beban'] === 'semua')>Semua Beban Kerja</option>
+                    <option value="tersedia" @selected($filters['status_beban'] === 'tersedia')>Tersedia</option>
+                    <option value="bertugas" @selected($filters['status_beban'] === 'bertugas')>Sedang Bertugas</option>
+                </select>
+
+                <select name="periode" onchange="this.form.submit()" class="px-3 py-1.5 bg-surface-container-low rounded-lg font-body-md text-body-md text-on-surface outline-none cursor-pointer">
+                    @foreach ($periodeLabels as $pVal => $pLabel)
+                        <option value="{{ $pVal }}" @selected($filters['periode'] === $pVal)>{{ $pLabel }}</option>
+                    @endforeach
+                </select>
+
+                @if ($filters['periode'] !== 'semua' || $filters['status_beban'] !== 'semua' || $filters['search'] !== '')
+                    <a href="{{ route('pimpinan.kinerja-teknisi.index') }}" class="px-2.5 py-1.5 rounded-lg bg-surface-container text-on-surface-variant hover:text-primary text-[12px] font-medium transition-colors">
+                        Reset
+                    </a>
+                @endif
+            </div>
+        </form>
 
         <div class="overflow-x-auto">
             <table class="w-full text-left text-body-md border-collapse">
@@ -128,8 +165,9 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-surface-container">
-                    @foreach ($teknisiList as $t)
-                        <tr class="hover:bg-surface-container-low/30 transition-colors">
+                    @forelse ($teknisiList as $t)
+                        <tr class="teknisi-row hover:bg-surface-container-low/30 transition-colors"
+                            data-keyword="{{ strtolower($t['nama_lengkap'] . ' ' . $t['spesialisasi'] . ' ' . ($t['kontak'] ?? '')) }}">
                             <td class="py-3 px-space-md">
                                 <strong class="text-primary text-[13px] block">{{ $t['nama_lengkap'] }}</strong>
                                 <span class="text-[11px] text-outline">{{ $t['kontak'] }}</span>
@@ -157,14 +195,20 @@
                                 </span>
                             </td>
                             <td class="py-3 px-space-md text-center">
-                                <button type="button" 
+                                <button type="button"
                                     onclick='openTeknisiModal(@json($t))'
                                     class="px-2.5 py-1 text-[12px] font-medium text-primary bg-surface-container hover:bg-surface-container-high rounded transition-colors cursor-pointer">
                                     Lihat Detail
                                 </button>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="8" class="py-10 px-space-md text-center text-on-surface-variant text-body-md">
+                                Data kinerja teknisi tidak tersedia pada kriteria yang dipilih.
+                            </td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -190,7 +234,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-surface-container">
-                    @foreach ($riwayatPekerjaan as $log)
+                    @forelse ($riwayatPekerjaan as $log)
                         <tr class="hover:bg-surface-container-low/30 transition-colors">
                             <td class="py-3 px-space-md font-mono text-[13px] font-semibold text-secondary">
                                 {{ $log['nomor_tiket'] }}
@@ -209,12 +253,18 @@
                                 {{ $log['durasi'] }}
                             </td>
                             <td class="py-3 px-space-md text-right">
-                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-success-container text-success">
+                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium {{ $log['sla_badge'] ?? 'bg-success-container text-success' }}">
                                     {{ $log['status_sla'] }}
                                 </span>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="6" class="py-8 px-space-md text-center text-on-surface-variant text-caption-sm">
+                                Belum ada riwayat pekerjaan berstatus selesai pada periode ini.
+                            </td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -226,7 +276,7 @@
 {{-- 2. DOKUMEN CETAK RESMI (Hanya Muncul Saat Mencetak / PDF - Resmi & Rapi)    --}}
 {{-- ========================================================================= --}}
 <div class="hidden print:block font-serif text-black leading-tight">
-    
+
     {{-- Kop Surat Resmi Universitas Andalas --}}
     <div class="flex items-center justify-between pb-3 mb-4 kop-border">
         <div class="flex items-center gap-4">
@@ -243,7 +293,11 @@
     {{-- Judul Laporan Formal --}}
     <div class="text-center my-4">
         <h1 class="text-[13pt] font-bold uppercase underline tracking-wide">REKAPITULASI EVALUASI KINERJA TIM TEKNISI ASRAMA</h1>
-        <p class="text-[9.5pt] text-gray-800 mt-1">Nomor Dokumen: AR/EVAL-TEKNISI/{{ date('Y/m') }}/01 &bull; Tanggal Cetak: {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}</p>
+        <p class="text-[9.5pt] text-gray-800 mt-1">
+            Nomor Dokumen: AR/EVAL-TEKNISI/{{ date('Y/m') }}/01 &bull;
+            Periode: {{ $periodeLabels[$filters['periode']] ?? 'Seluruh Periode' }} &bull;
+            Tanggal Cetak: {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}
+        </p>
     </div>
 
     {{-- I. Ringkasan Metrik Tim --}}
@@ -255,15 +309,15 @@
                     <th>Total Personil Teknisi</th>
                     <th>Pekerjaan Diselesaikan</th>
                     <th>Rata-rata Kepatuhan SLA (%)</th>
-                    <th>Rata-rata Waktu Tanggap</th>
+                    <th>Rata-rata Waktu Penyelesaian</th>
                 </tr>
             </thead>
             <tbody>
                 <tr class="text-center font-medium">
                     <td>{{ $kpi['total_teknisi'] }} Personil</td>
                     <td>{{ $kpi['total_diselesaikan'] }} Pekerjaan</td>
-                    <td><strong>{{ $kpi['rata_rata_sla'] }}% (Tepat Waktu)</strong></td>
-                    <td>{{ $kpi['rata_rata_waktu'] }} / Tiket</td>
+                    <td><strong>{{ $kpi['rata_rata_sla'] }}%</strong></td>
+                    <td>{{ $kpi['rata_rata_waktu'] }}</td>
                 </tr>
             </tbody>
         </table>
@@ -287,7 +341,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($teknisiList as $index => $t)
+                @forelse ($teknisiList as $index => $t)
                     <tr>
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td>
@@ -302,7 +356,11 @@
                         <td class="text-center">{{ $t['rata_waktu'] }}</td>
                         <td class="text-center text-[9pt]">{{ $t['status_tugas'] }}</td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="9" class="text-center py-4">Data personil teknisi tidak tersedia.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
@@ -323,7 +381,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach ($riwayatPekerjaan as $index => $log)
+                @forelse ($riwayatPekerjaan as $index => $log)
                     <tr>
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td class="text-center font-mono font-semibold text-[9pt]">{{ $log['nomor_tiket'] }}</td>
@@ -336,7 +394,11 @@
                         <td class="text-center">{{ $log['durasi'] }}</td>
                         <td class="text-center font-semibold">{{ $log['status_sla'] }}</td>
                     </tr>
-                @endforeach
+                @empty
+                    <tr>
+                        <td colspan="7" class="text-center py-4">Belum ada riwayat pekerjaan selesai.</td>
+                    </tr>
+                @endforelse
             </tbody>
         </table>
     </div>
@@ -354,7 +416,7 @@
             <p>Padang, {{ \Carbon\Carbon::now()->locale('id')->translatedFormat('d F Y') }}</p>
             <p class="font-bold">Kepala UPT Asrama Mahasiswa</p>
             <div class="h-20"></div>
-            <p class="font-bold underline">Dr. Eng. Ir. H. Pimpinan Asrama, M.T.</p>
+            <p class="font-bold underline">{{ auth()->user()?->nama_lengkap ?? 'Prof. Dr. Ir. H. Mansyur, M.T.' }}</p>
             <p class="text-[8.5pt]">NIP. 197405201999031001</p>
         </div>
     </div>
@@ -364,7 +426,7 @@
 {{-- Modal Detail Kinerja Teknisi (Read-Only Pimpinan) --}}
 <div id="modal-detail-teknisi" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs print:hidden">
     <div class="bg-surface-container-lowest rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl border border-outline-variant/10 overflow-hidden">
-        
+
         {{-- Header Modal --}}
         <div class="p-space-md border-b border-surface-container flex items-center justify-between bg-surface-container-low/40">
             <div>
@@ -427,9 +489,7 @@
                                 <th class="py-2 px-3 text-right">Status</th>
                             </tr>
                         </thead>
-                        <tbody id="modal-teknisi-tbody" class="divide-y divide-surface-container">
-                            {{-- Dinamis diisi JS --}}
-                        </tbody>
+                        <tbody id="modal-teknisi-tbody" class="divide-y divide-surface-container"></tbody>
                     </table>
                 </div>
             </div>
@@ -453,6 +513,19 @@
 
 @push('scripts')
 <script>
+    const searchTeknisiInput = document.getElementById('search-teknisi');
+    const teknisiRows = document.querySelectorAll('.teknisi-row');
+
+    if (searchTeknisiInput && teknisiRows.length > 0) {
+        searchTeknisiInput.addEventListener('input', function() {
+            const q = this.value.toLowerCase().trim();
+            teknisiRows.forEach(row => {
+                const kw = row.dataset.keyword || '';
+                row.style.display = (!q || kw.includes(q)) ? '' : 'none';
+            });
+        });
+    }
+
     const modalTeknisi = document.getElementById('modal-detail-teknisi');
 
     function openTeknisiModal(t) {
@@ -470,7 +543,6 @@
         document.getElementById('modal-teknisi-sla').textContent = t.kepatuhan_sla + '%';
         document.getElementById('modal-teknisi-waktu').textContent = t.rata_waktu;
 
-        // Render riwayat tiket
         const tbody = document.getElementById('modal-teknisi-tbody');
         tbody.innerHTML = '';
         if (t.riwayat_tiket && Array.isArray(t.riwayat_tiket) && t.riwayat_tiket.length > 0) {
@@ -497,7 +569,7 @@
             });
         } else {
             const tr = document.createElement('tr');
-            tr.innerHTML = '<td colspan="4" class="py-3 px-3 text-center text-outline">Belum ada riwayat tiket tercatat.</td>';
+            tr.innerHTML = '<td colspan="4" class="py-3 px-3 text-center text-outline">Belum ada riwayat tiket tercatat untuk personil ini.</td>';
             tbody.appendChild(tr);
         }
 

@@ -17,17 +17,26 @@ class PenugasanPerbaikan extends Model
     protected $fillable = [
         'id_pengguna',
         'id_laporan',
+        'spesialisasi',
+        'wilayah_tugas',
         'nomor_identitas',
         'pekerjaan',
         'jenis_kelamin',
         'status_KIPK',
         'alamat_asal',
+        'catatan',
+        'alasan_tertunda',
+        'bukti_perbaikan',
+        'waktu_penugasan',
+        'waktu_perubahan',
     ];
 
     protected function casts(): array
     {
         return [
             'status_KIPK' => 'boolean',
+            'waktu_penugasan' => 'datetime',
+            'waktu_perubahan' => 'datetime',
         ];
     }
 

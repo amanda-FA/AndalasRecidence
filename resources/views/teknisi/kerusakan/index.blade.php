@@ -130,7 +130,7 @@
                     </tr>
                 </thead>
                 <tbody id="teknisi-report-rows" class="divide-y divide-surface-container">
-                    @foreach ($reports as $item)
+                    @forelse ($reports as $item)
                         <tr class="report-row hover:bg-surface-container-low/30 transition-colors"
                             data-ticket="{{ strtolower($item['nomor_tiket']) }}"
                             data-gedung="{{ strtolower($item['gedung_nama']) }}"
@@ -188,7 +188,13 @@
                                 </button>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="8" class="py-10 px-space-md text-center text-on-surface-variant text-body-md">
+                                Belum ada laporan kerusakan fasilitas yang ditugaskan atau masuk saat ini.
+                            </td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
@@ -250,13 +256,32 @@
                 </div>
 
                 <div id="modal-photo-box" hidden>
-                    <span class="font-medium text-primary block mb-1">Foto Kondisi:</span>
+                    <span class="font-medium text-primary block mb-1">Foto Kondisi Awal:</span>
                     <img id="modal-photo-img" src="" alt="Dokumentasi Kerusakan" class="max-h-48 rounded object-cover border border-surface-container">
+                </div>
+
+                <div id="modal-bukti-box" hidden>
+                    <span class="font-medium text-primary block mb-1">Bukti Perbaikan:</span>
+                    <img id="modal-bukti-img" src="" alt="Bukti Perbaikan" class="max-h-48 rounded object-cover border border-surface-container" hidden>
+                    <a id="modal-bukti-pdf" href="#" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container-low text-secondary font-medium hover:underline" hidden>
+                        <span class="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+                        <span>Lihat Dokumen Bukti Perbaikan (.PDF)</span>
+                    </a>
+                </div>
+
+                <div id="modal-alasan-box" hidden class="p-2.5 bg-error-container/50 rounded text-error">
+                    <span class="font-semibold">Alasan Penundaan:</span>
+                    <span id="modal-alasan-text"></span>
                 </div>
 
                 <div>
                     <span class="font-medium text-primary block mb-1">Catatan Pengerjaan:</span>
                     <p id="modal-catatan" class="text-on-surface-variant p-2 bg-surface-container-low rounded"></p>
+                </div>
+
+                <div id="modal-linimasa-box" hidden>
+                    <span class="font-medium text-primary block mb-1">Riwayat Penanganan:</span>
+                    <div id="modal-linimasa-list" class="space-y-1.5"></div>
                 </div>
             </div>
 
@@ -268,7 +293,7 @@
                     <button type="button" id="modal-btn-cetak" class="px-3 py-1.5 rounded border border-outline-variant hover:bg-surface-container-low text-primary text-caption-sm font-medium cursor-pointer">
                         Cetak Surat Tugas PK (.PDF)
                     </button>
-                    <button type="button" id="modal-btn-ubah-status" class="px-3.5 py-1.5 rounded bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary text-caption-sm font-medium cursor-pointer">
+                    <button type="button" id="modal-btn-ubah-status" class="px-3.5 py-1.5 rounded bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary text-caption-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                         Ubah Status Perbaikan
                     </button>
                 </div>
@@ -382,17 +407,76 @@
             photoImg.src = item.foto;
         } else {
             photoBox.hidden = true;
+            photoImg.removeAttribute('src');
+        }
+
+        const buktiBox = document.getElementById('modal-bukti-box');
+        const buktiImg = document.getElementById('modal-bukti-img');
+        const buktiPdf = document.getElementById('modal-bukti-pdf');
+        if (item.bukti_perbaikan_url) {
+            buktiBox.hidden = false;
+            if (item.bukti_is_pdf) {
+                buktiImg.hidden = true;
+                buktiPdf.hidden = false;
+                buktiPdf.href = item.bukti_perbaikan_url;
+            } else {
+                buktiPdf.hidden = true;
+                buktiImg.hidden = false;
+                buktiImg.src = item.bukti_perbaikan_url;
+            }
+        } else {
+            buktiBox.hidden = true;
+            buktiImg.hidden = true;
+            buktiPdf.hidden = true;
+        }
+
+        const alasanBox = document.getElementById('modal-alasan-box');
+        if (item.alasan_tertunda) {
+            alasanBox.hidden = false;
+            document.getElementById('modal-alasan-text').textContent = item.alasan_tertunda;
+        } else {
+            alasanBox.hidden = true;
         }
 
         document.getElementById('modal-catatan').textContent = item.catatan_teknisi || 'Belum ada catatan pekerjaan.';
+
+        const linimasaBox = document.getElementById('modal-linimasa-box');
+        const linimasaList = document.getElementById('modal-linimasa-list');
+        linimasaList.innerHTML = '';
+        if (Array.isArray(item.linimasa) && item.linimasa.length > 0) {
+            linimasaBox.hidden = false;
+            item.linimasa.forEach(step => {
+                const rowEl = document.createElement('div');
+                rowEl.className = 'p-2 rounded bg-surface-container-low flex items-start justify-between gap-2';
+                rowEl.innerHTML = `
+                    <div>
+                        <strong class="text-primary block">${step.tahap}</strong>
+                        <span class="text-on-surface-variant text-[11px]">${step.keterangan || ''}</span>
+                    </div>
+                    <span class="text-[11px] text-outline whitespace-nowrap">${step.waktu}</span>
+                `;
+                linimasaList.appendChild(rowEl);
+            });
+        } else {
+            linimasaBox.hidden = true;
+        }
 
         document.getElementById('modal-btn-cetak').onclick = function() {
             window.open(`/teknisi/laporan-kerusakan/${item.id_laporan}/cetak-pk`, '_blank');
         };
 
-        document.getElementById('modal-btn-ubah-status').onclick = function() {
-            window.location.href = `/teknisi/laporan-kerusakan/${item.id_laporan}/ubah-status`;
-        };
+        const btnUbahStatus = document.getElementById('modal-btn-ubah-status');
+        if (item.status_perbaikan === 'selesai') {
+            btnUbahStatus.disabled = true;
+            btnUbahStatus.title = 'Laporan sudah selesai diperbaiki dan tidak dapat diubah kembali';
+            btnUbahStatus.onclick = null;
+        } else {
+            btnUbahStatus.disabled = false;
+            btnUbahStatus.title = '';
+            btnUbahStatus.onclick = function() {
+                window.location.href = `/teknisi/laporan-kerusakan/${item.id_laporan}/ubah-status`;
+            };
+        }
 
         detailDialog.showModal();
     }

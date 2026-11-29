@@ -117,11 +117,11 @@
                     </tr>
                     <tr class="py-1">
                         <td class="text-gray-500 py-0.5">Fasilitator Gedung</td>
-                        <td>: {{ $report['fasilitator_nama'] }}</td>
+                        <td>: {{ $report['fasilitator_nama'] ?? 'Pengelola Gedung Asrama' }}</td>
                     </tr>
                     <tr class="py-1">
                         <td class="text-gray-500 py-0.5">Tingkat Urgensi</td>
-                        <td class="font-bold text-red-700">: {{ $report['urgensi'] }}</td>
+                        <td class="font-bold text-red-700">: {{ $report['urgensi'] ?? 'Standar' }}</td>
                     </tr>
                     <tr class="py-1">
                         <td class="text-gray-500 py-0.5">Tanggal Lapor</td>
@@ -169,19 +169,23 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach ($report['suku_cadang'] as $idx => $part)
+                    @forelse (($report['suku_cadang'] ?? []) as $idx => $part)
                         <tr class="border-b border-gray-100">
                             <td class="p-2 text-center">{{ $idx + 1 }}</td>
                             <td class="p-2 font-medium">{{ $part['nama'] }}</td>
                             <td class="p-2">{{ $part['qty'] }}</td>
                             <td class="p-2">{{ $part['status'] }}</td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="4" class="p-2 text-center text-gray-500">Menyesuaikan hasil pemeriksaan lapangan</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
             <div>
                 <span class="text-gray-500 block">Instruksi / Catatan Awal Teknisi:</span>
-                <p class="mt-1 text-gray-800">{{ $report['catatan_teknisi'] }}</p>
+                <p class="mt-1 text-gray-800">{{ filled($report['catatan_teknisi'] ?? null) ? $report['catatan_teknisi'] : 'Lakukan pemeriksaan teknis sesuai SOP pemeliharaan fasilitas asrama.' }}</p>
             </div>
         </div>
 
@@ -192,7 +196,7 @@
                 <div class="h-20 flex items-end justify-center">
                     <p class="font-bold text-gray-900 border-b border-gray-900 pb-0.5 inline-block min-w-[120px]">{{ $report['pelapor_nama'] }}</p>
                 </div>
-                <p class="text-[10px] text-gray-500 mt-1">{{ $report['pelapor_identitas'] }}</p>
+                <p class="text-[10px] text-gray-500 mt-1">{{ $report['pelapor_identitas'] ?? '-' }}</p>
             </div>
 
             <div>
@@ -200,7 +204,7 @@
                 <div class="h-20 flex items-end justify-center">
                     <p class="font-bold text-gray-900 border-b border-gray-900 pb-0.5 inline-block min-w-[120px]">{{ $report['teknisi_nama'] }}</p>
                 </div>
-                <p class="text-[10px] text-gray-500 mt-1">ID Teknisi: TKN-04</p>
+                <p class="text-[10px] text-gray-500 mt-1">ID Teknisi: TKN-{{ str_pad((string) ($teknisi->id_pengguna ?? $report['teknisi_id'] ?? 1), 2, '0', STR_PAD_LEFT) }}</p>
             </div>
 
             <div>
