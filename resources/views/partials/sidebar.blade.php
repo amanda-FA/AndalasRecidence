@@ -127,6 +127,69 @@
                 @endif
             @endrole
 
+            {{-- Menu General Officer (GO) --}}
+            @hasanyrole('GO|General Officer')
+                @if (Route::has('go.dashboard'))
+                    <a href="{{ route('go.dashboard') }}"
+                       class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.dashboard') ? $activeClass : $inactiveClass }}">
+                        <span class="material-symbols-outlined text-[20px]">
+                            dashboard
+                        </span>
+                        <span class="font-body-md text-body-md">
+                            Dashboard GO
+                        </span>
+                    </a>
+                @endif
+
+                @if (Route::has('go.pengecekan-kamar.index'))
+                    <a href="{{ route('go.pengecekan-kamar.index') }}"
+                       class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.pengecekan-kamar.*') ? $activeClass : $inactiveClass }}">
+                        <span class="material-symbols-outlined text-[20px]">
+                            door_open
+                        </span>
+                        <span class="font-body-md text-body-md">
+                            Pengecekan Kamar
+                        </span>
+                    </a>
+                @endif
+
+                @if (Route::has('go.laporan-kerusakan.index'))
+                    <a href="{{ route('go.laporan-kerusakan.index') }}"
+                       class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.laporan-kerusakan.*') ? $activeClass : $inactiveClass }}">
+                        <span class="material-symbols-outlined text-[20px]">
+                            build
+                        </span>
+                        <span class="font-body-md text-body-md">
+                            Laporan Kerusakan
+                        </span>
+                    </a>
+                @endif
+
+                @if (Route::has('go.riwayat-pengecekan.index'))
+                    <a href="{{ route('go.riwayat-pengecekan.index') }}"
+                       class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.riwayat-pengecekan.*') ? $activeClass : $inactiveClass }}">
+                        <span class="material-symbols-outlined text-[20px]">
+                            history
+                        </span>
+                        <span class="font-body-md text-body-md">
+                            Riwayat Pengecekan
+                        </span>
+                    </a>
+                @endif
+
+                @if (Route::has('go.profil.index'))
+                    <a href="{{ route('go.profil.index') }}"
+                       class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.profil.*') ? $activeClass : $inactiveClass }}">
+                        <span class="material-symbols-outlined text-[20px]">
+                            badge
+                        </span>
+                        <span class="font-body-md text-body-md">
+                            Profil Petugas
+                        </span>
+                    </a>
+                @endif
+            @endhasanyrole
+
             {{-- Menu Admin Layanan --}}
             @role('Admin Layanan')
                 @if (Route::has('periode.index'))

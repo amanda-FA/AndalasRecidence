@@ -18,6 +18,7 @@ class RiwayatPengecekanController extends Controller
             'pengguna',
         ])->where('status_verifikasi', 'selesai')
           ->orderByDesc('tanggal_cek')
+          ->orderByDesc('id_pengecekan')
           ->get();
 
         $totalDiperiksa = $pengecekans->count();
@@ -52,11 +53,15 @@ class RiwayatPengecekanController extends Controller
             $item->kamar = (object)[
                 'nomor_kamar' => $kamar?->nomor_kamar ?? '-',
             ];
+            $catatanLower = strtolower((string) ($cek->catatan ?? ''));
             $item->tanggal_audit = $cek->tanggal_cek ?? now();
             $item->kondisi = $cek->kondisi_kamar ?? 'baik';
-            $item->kunci_fisik = !empty($checkout?->suratCheckout);
-            $item->rfid_valid = !empty($checkout?->suratBebasAsrama);
-            $item->validasi = !empty($checkout?->suratBebasAsrama);
+            $item->kunci_fisik = !empty($checkout?->suratCheckout)
+                || (!str_contains($catatanLower, 'kunci belum') && !str_contains($catatanLower, 'kunci hilang'));
+            $item->rfid_valid = !empty($checkout?->suratBebasAsrama)
+                || (!str_contains($catatanLower, 'rfid bermasalah') && !str_contains($catatanLower, 'rfid hilang'));
+            $item->validasi = !empty($checkout?->suratBebasAsrama)
+                || in_array($checkout?->status_pengajuan, ['disetujui', 'selesai'], true);
             $item->petugas = (object)[
                 'nama_lengkap' => $cek->pengguna?->nama_lengkap ?? '-',
             ];

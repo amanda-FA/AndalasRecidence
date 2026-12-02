@@ -14,32 +14,41 @@ class SimpanLaporanKerusakanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'id_fasilitas' => 'required|exists:fasilitas,id_fasilitas',
+            'id_fasilitas' => 'nullable|exists:fasilitas,id_fasilitas',
             'id_pengajuan' => 'nullable|exists:pengajuan_checkout,id_pengajuan',
+            'sumber_temuan' => 'nullable|in:checkout,routine,resident',
+            'id_gedung' => 'nullable|required_without:id_fasilitas|exists:gedung,id_gedung',
+            'id_kamar' => 'nullable|exists:kamar,id_kamar',
+            'penghuni_terkait' => 'nullable|string|max:255',
+            'kategori_kerusakan' => 'nullable|string|max:50',
+            'nama_komponen' => 'nullable|required_without:id_fasilitas|string|max:150',
             'judul_kerusakan' => 'required|string|max:255',
             'deskripsi' => 'required|string|min:10|max:3000',
             'tingkat_urgensi' => 'nullable|in:reguler,mendesak,darurat',
+            'dampak_operasional' => 'nullable|in:sedang,kritis',
             'kode_aset' => 'nullable|string|max:100',
-            'tim_teknisi' => 'nullable|string|max:50',
+            'tim_teknisi' => 'nullable|string|max:100',
             'catatan_disposisi' => 'nullable|string|max:1000',
-            'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'foto_jarak_dekat' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'foto_sudut_ruang' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'foto_ruang' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'foto_tambahan' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'foto_jarak_dekat' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'foto_sudut_ruang' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'foto_ruang' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'foto_tambahan' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
         ];
     }
 
     public function messages(): array
     {
         return [
-            'id_fasilitas.required' => 'Fasilitas atau inventaris kamar wajib dipilih.',
+            'id_gedung.required_without' => 'Nama Asrama / Gedung wajib dipilih.',
+            'id_gedung.exists' => 'Gedung yang dipilih tidak valid di database.',
+            'nama_komponen.required_without' => 'Nama spesifik komponen / unit yang rusak wajib diisi.',
             'id_fasilitas.exists' => 'Fasilitas yang dipilih tidak valid di database.',
-            'judul_kerusakan.required' => 'Judul atau ringkasan kerusakan wajib diisi.',
-            'deskripsi.required' => 'Deskripsi lengkap gejala & hasil pemeriksaan wajib diisi.',
-            'deskripsi.min' => 'Deskripsi gejala minimal berisi 10 karakter.',
+            'judul_kerusakan.required' => 'Ringkasan judul masalah wajib diisi.',
+            'deskripsi.required' => 'Uraian gejala kerusakan wajib diisi.',
+            'deskripsi.min' => 'Uraian gejala minimal berisi 10 karakter.',
             'foto.image' => 'File foto bukti harus berupa gambar valid (jpg, jpeg, png, webp).',
-            'foto.max' => 'Ukuran file foto maksimal 5 MB.',
+            'foto.max' => 'Ukuran file foto maksimal 10 MB.',
         ];
     }
 }
