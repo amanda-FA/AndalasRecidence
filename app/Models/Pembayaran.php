@@ -11,16 +11,30 @@ class Pembayaran extends Model
     use HasFactory;
 
     protected $table = 'pembayaran';
+
     protected $primaryKey = 'id_pembayaran';
+
     public $timestamps = false;
 
     protected $fillable = [
+
+        // Atribut pembayaran sebelumnya
         'id_pendaftaran',
         'jumlah',
         'metode_bayar',
         'bukti_bayar',
         'tanggal_bayar',
         'status_pembayaran',
+
+        // Atribut integrasi Midtrans
+        'midtrans_order_id',
+        'midtrans_transaction_id',
+        'midtrans_status',
+        'bank',
+        'va_number',
+        'expired_at',
+        'paid_at',
+
     ];
 
     protected function casts(): array
@@ -28,11 +42,17 @@ class Pembayaran extends Model
         return [
             'jumlah' => 'decimal:2',
             'tanggal_bayar' => 'date',
+            'expired_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 
     public function pendaftaranHunian(): BelongsTo
     {
-        return $this->belongsTo(PendaftaranHunian::class, 'id_pendaftaran', 'id_pendaftaran');
+        return $this->belongsTo(
+            PendaftaranHunian::class,
+            'id_pendaftaran',
+            'id_pendaftaran'
+        );
     }
 }

@@ -24,6 +24,15 @@
         : null;
 
     $statusBayar = $pembayaran?->status_pembayaran;
+    $statusMidtrans = $pembayaran?->midtrans_status;
+    $sudahLunas = $statusBayar === 'lunas';
+    $sandboxBerhasil = $statusMidtrans === 'settlement' && $pembayaran?->paid_at !== null;
+    $vaGagal = in_array($statusMidtrans, ['expire', 'cancel', 'deny'], true);
+    $vaTersedia = $terverifikasi && $statusMidtrans === 'pending'
+        && filled($pembayaran?->va_number);
+    $vaKedaluwarsa = $vaTersedia && $pembayaran->expired_at
+        && \Illuminate\Support\Carbon::parse($pembayaran->expired_at)->isPast();
+
 
     $pembiayaanKhusus = in_array($status, [
         'pembiayaan_kipk',
@@ -64,6 +73,11 @@
         $status === 'kategori_belum_dikenali' =>
             'Kategori Belum Dikenali',
 
+        $sandboxBerhasil => 'Pembayaran Sandbox Berhasil',
+        $vaGagal => 'Transaksi VA Tidak Aktif',
+        $sudahLunas => 'Lunas',
+        $vaKedaluwarsa => 'VA Kedaluwarsa — Perlu Verifikasi',
+        $vaTersedia => 'Menunggu Pembayaran VA',
         $statusBayar === 'simulasi_lunas' =>
             'Lunas (Simulasi)',
 
@@ -88,6 +102,11 @@
         $pembiayaanKhusus => 'verified_user',
         $status === 'pembayaran_belum_diaktifkan' => 'schedule',
         $status === 'kategori_belum_dikenali' => 'help',
+        $sandboxBerhasil => 'check_circle',
+        $vaGagal => 'error',
+        $sudahLunas => 'check_circle',
+        $vaKedaluwarsa => 'warning',
+        $vaTersedia => 'hourglass_top',
         $statusBayar === 'simulasi_lunas' => 'check_circle',
         $statusBayar === 'simulasi_gagal' => 'error',
         $statusBayar === 'menunggu' => 'hourglass_top',
@@ -100,6 +119,11 @@
         $pembiayaanKhusus => 'bg-blue-100 text-blue-800',
         $status === 'pembayaran_belum_diaktifkan' =>
             'bg-amber-100 text-amber-800',
+        $sandboxBerhasil => 'bg-green-100 text-green-800',
+        $vaGagal => 'bg-red-100 text-red-800',
+        $sudahLunas => 'bg-green-100 text-green-800',
+        $vaKedaluwarsa => 'bg-red-100 text-red-800',
+        $vaTersedia => 'bg-amber-100 text-amber-800',
         $statusBayar === 'simulasi_lunas' =>
             'bg-green-100 text-green-800',
         $statusBayar === 'simulasi_gagal' =>
@@ -116,6 +140,11 @@
         !$terverifikasi =>
             'Pembayaran tersedia setelah pendaftaran terverifikasi.',
 
+        $sandboxBerhasil => 'Pembayaran pengujian berhasil diverifikasi melalui Midtrans. Bukan pelunasan resmi.',
+        $vaGagal => 'Transaksi VA berakhir. Pembayaran ulang belum tersedia.',
+        $sudahLunas => 'Tagihan tercatat lunas.',
+        $vaKedaluwarsa => 'Batas waktu VA telah lewat. Status gateway perlu diperiksa sebelum pembayaran ulang.',
+        $vaTersedia => 'Virtual Account tersedia untuk pengujian melalui simulator Midtrans.',
         $statusBayar === 'simulasi_lunas' =>
             'Simulasi pembayaran berhasil. Tidak ada transaksi uang sungguhan.',
 
@@ -123,7 +152,7 @@
             'Simulasi pembayaran gagal. Silakan lakukan pengujian kembali.',
 
         $statusBayar === 'menunggu' =>
-            'Tagihan telah diterbitkan dan menunggu simulasi pembayaran.',
+            'Tagihan telah diterbitkan dan menunggu pembayaran melalui Midtrans Sandbox.',
 
         $statusBayar === 'menunggu_kipk' =>
             'Invoice Rp0 sementara. Pembiayaan KIP-K belum dinyatakan lunas.',
@@ -135,6 +164,7 @@
     };
 
     $namaMetode = match ($pembayaran?->metode_bayar) {
+        'virtual_account' => 'BNI Virtual Account (Sandbox)',
         'simulasi_va' => 'Virtual Account (Simulasi)',
         'simulasi_qris' => 'QRIS (Simulasi)',
         'simulasi_loket' => 'Loket (Simulasi)',
@@ -269,7 +299,7 @@
 
                 <p class="font-caption-sm text-caption-sm
                           text-secondary-fixed-dim mt-space-sm">
-                    Kanal pembayaran belum terintegrasi
+                    Midtrans Sandbox — khusus pengujian
                 </p>
 
             </div>
@@ -506,6 +536,19 @@
 
                     </div>
 
+                @elseif ($sandboxBerhasil)
+                    <div class="mt-space-lg rounded-xl bg-green-50 text-green-800 p-4">
+                        <p class="font-semibold">Pembayaran Sandbox Berhasil</p>
+                        <p class="mt-2">Rp {{ number_format($pembayaran->jumlah, 0, ',', '.') }}</p>
+                        <p class="mt-2 text-sm">Status Midtrans: settlement</p>
+                        <p class="text-sm">Order ID: {{ $pembayaran->midtrans_order_id }}</p>
+                        <p class="text-sm">Waktu settlement (WIB): {{ $pembayaran->paid_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i:s') }}</p>
+                        <p class="mt-2 text-sm">Tidak ada uang sungguhan yang ditransfer. Tagihan resmi belum lunas.</p>
+                    </div>
+                @elseif ($vaGagal)
+                    <div class="mt-space-lg rounded-xl bg-red-50 text-red-800 p-4">
+                        Status Midtrans: {{ $statusMidtrans }}. Pembayaran ulang belum tersedia.
+                    </div>
                 @elseif ($statusBayar === 'simulasi_lunas')
 
                     <div class="mt-space-lg rounded-xl bg-green-50
@@ -535,7 +578,7 @@
 
                 @elseif (!$isLocal)
                     <div class="mt-space-lg rounded-xl bg-surface-container-low p-4">
-                        Kanal pembayaran belum terintegrasi. Simulasi hanya tersedia di lingkungan lokal.
+                        Pembayaran Sandbox hanya tersedia di lingkungan lokal.
                     </div>
 
                 @elseif ($dapatTerbitkanTagihan)
@@ -568,103 +611,116 @@
                                 receipt_long
                             </span>
 
-                            Terbitkan Tagihan Pengujian
+                            Terbitkan Tagihan
 
                         </button>
 
                     </form>
 
-                @elseif ($dapatSimulasi)
-
-                    @if ($statusBayar === 'simulasi_gagal')
-
-                        <div class="mt-space-lg rounded-xl bg-red-50
-                                    text-red-800 p-4">
-
-                            Simulasi sebelumnya gagal.
-                            Kamu dapat mencoba kembali.
-
-                        </div>
-
-                    @endif
-
-                    <div class="mt-space-lg rounded-xl bg-amber-50
-                                text-amber-800 p-4">
-
-                        Pembayaran ini hanya simulasi.
-                        Sistem belum terhubung ke bank
-                        atau Payment Gateway.
-
+                @elseif ($sudahLunas)
+                    <div class="mt-space-lg rounded-xl bg-green-50 text-green-800 p-4">
+                        Tagihan tercatat lunas.
                     </div>
-
-                    <form method="POST"
-                          action="{{ route('pembayaran.simulasi') }}"
+                @elseif ($vaTersedia && ($dapatBuatVA ?? false))
+                    <div class="mt-space-lg rounded-xl bg-surface-container-low p-4 flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="font-semibold">BNI Virtual Account</span>
+                            <span class="rounded-full bg-amber-100 text-amber-800 px-3 py-1 text-xs">Sandbox</span>
+                        </div>
+                        <p class="text-sm text-on-surface-variant">Nomor Virtual Account</p>
+                        <input id="nomor-va" readonly value="{{ $pembayaran->va_number }}"
+                               class="w-full rounded-xl bg-surface-container-lowest px-4 py-3 font-mono text-lg" aria-label="Nomor Virtual Account">
+                        <button type="button" id="salin-va" class="rounded-xl border border-outline-variant px-4 py-2 font-medium">Salin Nomor VA</button>
+                        <p id="salin-va-info" role="status" class="text-sm"></p>
+                        <p class="text-sm">Order ID: {{ $pembayaran->midtrans_order_id }}</p>
+                        @if ($pembayaran->expired_at)
+                            <p class="text-sm">Batas waktu: {{ $pembayaran->expired_at }}</p>
+                        @endif
+                        @if ($vaKedaluwarsa)
+                            <p class="rounded-xl bg-red-50 text-red-800 p-3">Batas waktu telah lewat. Jangan bayar atau membuat VA baru sebelum status transaksi diperiksa.</p>
+                        @else
+                            <a href="https://simulator.sandbox.midtrans.com/" target="_blank" rel="noopener noreferrer"
+                               class="rounded-xl bg-secondary text-on-secondary px-4 py-3 text-center font-medium">Buka Simulator Midtrans</a>
+                            <p class="text-sm">Gunakan simulator, bukan aplikasi mobile banking atau ATM sungguhan.</p>
+                        @endif
+                        <p id="status-sync-info" role="status" class="rounded-xl bg-amber-50 text-amber-800 p-3 text-sm">Memeriksa status pembayaran otomatis...</p>
+                        <button type="button" id="cek-status-va" class="rounded-xl border border-outline-variant px-4 py-2 font-medium">Periksa Status Pembayaran</button>
+                    </div>
+                    <script>
+                        document.getElementById('salin-va').addEventListener('click', async function () {
+                            const input = document.getElementById('nomor-va');
+                            const info = document.getElementById('salin-va-info');
+                            try {
+                                await navigator.clipboard.writeText(input.value);
+                                info.textContent = 'Nomor VA berhasil disalin.';
+                            } catch (error) {
+                                input.focus(); input.select();
+                                info.textContent = 'Silakan salin nomor VA secara manual.';
+                            }
+                        });
+                        (() => {
+                            const button = document.getElementById('cek-status-va');
+                            const info = document.getElementById('status-sync-info');
+                            let busy = false;
+                            let stopped = false;
+                            let timer;
+                            async function sync() {
+                                if (busy || stopped) return;
+                                clearTimeout(timer);
+                                busy = true;
+                                button.disabled = true;
+                                try {
+                                    const response = await fetch(@json(route('pembayaran.status')), {
+                                        method: 'POST',
+                                        credentials: 'same-origin',
+                                        headers: {
+                                            'Accept': 'application/json',
+                                            'Content-Type': 'application/json',
+                                            'X-CSRF-TOKEN': @json(csrf_token())
+                                        },
+                                        body: JSON.stringify({id_pembayaran: @json($pembayaran->id_pembayaran)})
+                                    });
+                                    if ([401, 403, 404, 409, 419].includes(response.status)) {
+                                        stopped = true;
+                                        info.textContent = 'Pemeriksaan dihentikan. Muat ulang halaman.';
+                                        return;
+                                    }
+                                    if (!response.ok) throw new Error('sync failed');
+                                    const data = await response.json();
+                                    if (['settlement', 'expire', 'cancel', 'deny'].includes(data.midtrans_status)) {
+                                        stopped = true;
+                                        window.location.reload();
+                                        return;
+                                    }
+                                    info.textContent = 'Menunggu pembayaran. Status diperiksa otomatis setiap 10 detik.';
+                                } catch (error) {
+                                    info.textContent = 'Status belum dapat diperiksa. Sistem akan mencoba kembali.';
+                                } finally {
+                                    busy = false;
+                                    button.disabled = stopped;
+                                    if (!stopped) timer = setTimeout(sync, 10000);
+                                }
+                            }
+                            button.addEventListener('click', sync);
+                            sync();
+                        })();
+                    </script>
+                @elseif ($dapatBuatVA ?? false)
+                    <div class="mt-space-lg rounded-xl bg-amber-50 text-amber-800 p-4">
+                        Mode Sandbox. Jangan melakukan transfer uang sungguhan.
+                    </div>
+                    <form method="POST" action="{{ route('pembayaran.virtual-account') }}"
                           class="flex flex-col gap-space-md mt-space-lg">
-
                         @csrf
-
-                        <input type="hidden"
-                               name="id_pendaftaran"
-                               value="{{ $pendaftaran->id_pendaftaran }}">
-
-                        <label for="metode" class="font-medium">
-                            Metode pembayaran simulasi
-                        </label>
-
-                        <select id="metode"
-                                name="metode"
-                                required
-                                class="rounded-xl bg-surface-container-low
-                                       px-4 py-3">
-
-                            <option value="va">
-                                Virtual Account
-                            </option>
-
-                            <option value="qris">
-                                QRIS
-                            </option>
-
-                            <option value="loket">
-                                Loket
-                            </option>
-
+                        <input type="hidden" name="id_pendaftaran" value="{{ $pendaftaran->id_pendaftaran }}">
+                        <label for="bank" class="font-medium">Pilih bank</label>
+                        <select id="bank" name="bank" required class="rounded-xl bg-surface-container-low px-4 py-3">
+                            <option value="bni">BNI Virtual Account</option>
                         </select>
-
-                        <label for="hasil" class="font-medium">
-                            Skenario pengujian
-                        </label>
-
-                        <select id="hasil"
-                                name="hasil"
-                                required
-                                class="rounded-xl bg-surface-container-low
-                                       px-4 py-3">
-
-                            <option value="berhasil">
-                                Berhasil
-                            </option>
-
-                            <option value="gagal">
-                                Gagal
-                            </option>
-
-                        </select>
-
-                        <button type="submit"
-                                class="rounded-xl bg-secondary
-                                       text-on-secondary px-4 py-3
-                                       font-medium flex items-center
-                                       justify-center gap-2">
-
-                            <span class="material-symbols-outlined">
-                                payments
-                            </span>
-
-                            Simulasikan Pembayaran
-
+                        <button type="submit" class="rounded-xl bg-secondary text-on-secondary px-4 py-3 font-medium flex items-center justify-center gap-2">
+                            <span class="material-symbols-outlined">payments</span>
+                            {{ $pembayaran?->midtrans_order_id ? 'Lanjutkan Permintaan VA' : 'Buat Virtual Account' }}
                         </button>
-
                     </form>
 
                 @else
@@ -726,9 +782,7 @@
                             </summary>
 
                             <p class="text-on-surface-variant mt-space-sm">
-                                Nomor Virtual Account akan tersedia
-                                setelah integrasi layanan pembayaran.
-                                Saat ini hanya tersedia simulasi.
+                                Terbitkan tagihan, pilih BNI, lalu buat Virtual Account. Gunakan nomor VA pada simulator Midtrans Sandbox.
                             </p>
 
                         </details>
@@ -742,9 +796,7 @@
                             </summary>
 
                             <p class="text-on-surface-variant mt-space-sm">
-                                Kode QR pembayaran akan diterbitkan
-                                oleh layanan pembayaran setelah
-                                integrasi dilakukan.
+                                QRIS belum diaktifkan. Pengujian saat ini menggunakan BNI Virtual Account.
                             </p>
 
                         </details>
@@ -758,8 +810,7 @@
                             </summary>
 
                             <p class="text-on-surface-variant mt-space-sm">
-                                Pembayaran melalui loket masih
-                                berupa simulasi pengujian sistem.
+                                Pembayaran melalui loket belum tersedia pada integrasi ini.
                             </p>
 
                         </details>
@@ -773,10 +824,7 @@
                             </summary>
 
                             <p class="text-on-surface-variant mt-space-sm">
-                                Status simulasi tidak menunjukkan
-                                pelunasan resmi. Pada versi terintegrasi,
-                                status pembayaran akan diperbarui
-                                setelah transaksi diverifikasi.
+                                Status diperiksa otomatis dari Midtrans selama halaman pembayaran VA terbuka. Sandbox bukan pelunasan resmi.
                             </p>
 
                         </details>

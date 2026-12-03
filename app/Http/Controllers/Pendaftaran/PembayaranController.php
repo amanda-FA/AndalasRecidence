@@ -7,6 +7,8 @@ use App\Models\Client;
 use App\Models\Pembayaran;
 use App\Models\PendaftaranHunian;
 use App\Services\PembayaranService;
+use App\Services\MidtransService;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -51,6 +53,7 @@ class PembayaranController extends Controller
 
         $dapatTerbitkanTagihan = false;
         $dapatSimulasi = false;
+        $dapatBuatVA = false;
 
         $isLocal = app()->environment('local');
 
@@ -185,9 +188,9 @@ class PembayaranController extends Controller
             && $service->dapatMembayarMandiri($kategori)
             && $pembayaran
         ) {
-            $dapatSimulasi = $this->tagihanDapatDisimulasikan(
-                $pembayaran
-            );
+            $dapatBuatVA = in_array($pembayaran->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
+                && $pembayaran->jumlah > 0
+                && $pembayaran->tanggal_bayar === null;
         }
 
         /*
@@ -207,6 +210,7 @@ class PembayaranController extends Controller
             'skema',
             'dapatTerbitkanTagihan',
             'dapatSimulasi',
+            'dapatBuatVA',
             'isLocal'
         ));
     }
@@ -305,186 +309,98 @@ class PembayaranController extends Controller
     }
 
     /**
-     * Memeriksa kelayakan simulasi pembayaran.
+     * Endpoint lama dipertahankan agar Blade lama tidak gagal mencari route.
+     * Simulasi internal tidak lagi diizinkan.
      */
-    private function tagihanDapatDisimulasikan(
-        Pembayaran $bayar
-    ): bool {
-        return in_array(
-            $bayar->status_pembayaran,
-            [
-                'menunggu',
-                'simulasi_gagal',
-            ],
-            true
-        )
-            && in_array(
-                $bayar->metode_bayar,
-                [
-                    'belum_dipilih',
-                    'simulasi_va',
-                    'simulasi_qris',
-                    'simulasi_loket',
-                ],
-                true
-            )
-            && $bayar->tanggal_bayar === null
-            && $bayar->bukti_bayar === null
-            && $bayar->jumlah > 0;
+    public function simulasi()
+    {
+        abort(403, 'Gunakan pembayaran melalui Midtrans Sandbox.');
     }
 
-    /**
-     * Melakukan simulasi pembayaran.
-     */
-    public function simulasi(
-        Request $request,
-        PembayaranService $service
-    ) {
-        /*
-         * Simulasi tidak boleh dijalankan
-         * di lingkungan production.
-         */
-
-        abort_unless(
-            app()->environment('local'),
-            403
-        );
-
+    /** Membuat atau mengambil kembali Virtual Account BNI. */
+    public function buatVirtualAccount(Request $request, PembayaranService $service)
+    {
         $data = $request->validate([
             'id_pendaftaran' => 'required|integer',
-            'metode' => 'required|in:va,qris,loket',
-            'hasil' => 'required|in:berhasil,gagal',
+            'bank' => 'required|in:bni',
         ]);
 
         $client = $this->client($request);
+        $pendaftaran = PendaftaranHunian::where('id_client', $client->id_client)
+            ->where('id_pendaftaran', $data['id_pendaftaran'])
+            ->firstOrFail();
+
+        if ($pendaftaran->status_pendaftaran !== 'terverifikasi'
+            || !$service->dapatMembayarMandiri($service->getKategori($client))) {
+            return back()->withErrors(['pembayaran' => 'Pendaftaran tidak memenuhi syarat pembayaran mandiri.']);
+        }
 
         try {
-
-            DB::transaction(function () use (
-                $data,
-                $client,
-                $service
-            ) {
-
-                /*
-                 * Mengunci data pendaftaran agar
-                 * tidak diproses secara bersamaan.
-                 */
-
-                $record = PendaftaranHunian::with(
-                    'client.jenisClient'
-                )
-                    ->where(
-                        'id_client',
-                        $client->id_client
-                    )
-                    ->where(
-                        'id_pendaftaran',
-                        $data['id_pendaftaran']
-                    )
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                $kategori = $service->getKategori(
-                    $record->client
-                );
-
-                /*
-                 * Validasi status pendaftaran dan
-                 * kategori pembayaran mandiri.
-                 */
-
-                if (
-                    $record->status_pendaftaran !== 'terverifikasi'
-                    || ! $service->dapatMembayarMandiri($kategori)
-                ) {
-
-                    throw new \DomainException(
-                        'Pendaftaran belum memenuhi '
-                        . 'syarat simulasi pembayaran.'
-                    );
+            $tagihan = $service->terbitkanTagihan($pendaftaran);
+            $tagihan = DB::transaction(function () use ($tagihan, $data) {
+                $bayar = Pembayaran::whereKey($tagihan->id_pembayaran)->lockForUpdate()->firstOrFail();
+                if (!in_array($bayar->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
+                    || $bayar->jumlah <= 0 || $bayar->tanggal_bayar !== null) {
+                    throw new \DomainException('Tagihan tidak dapat diproses kembali.');
                 }
-
-                /*
-                 * Mengunci tagihan pembayaran.
-                 */
-
-                $bayar = Pembayaran::where(
-                    'id_pendaftaran',
-                    $record->id_pendaftaran
-                )
-                    ->latest('id_pembayaran')
-                    ->lockForUpdate()
-                    ->first();
-
-                if (! $bayar) {
-
-                    throw new \DomainException(
-                        'Tagihan pembayaran belum tersedia.'
-                    );
+                if (!$bayar->midtrans_order_id) {
+                    $bayar->update([
+                        'midtrans_order_id' => 'AR-' . $bayar->id_pembayaran . '-' . Str::upper(Str::random(12)),
+                        'bank' => $data['bank'],
+                        'midtrans_status' => 'initiated',
+                    ]);
                 }
+                return $bayar;
+            });
 
-                /*
-                 * Mencegah simulasi terhadap tagihan
-                 * lunas, pembiayaan khusus, atau
-                 * pembayaran yang tidak valid.
-                 */
-
-                if (! $this->tagihanDapatDisimulasikan($bayar)) {
-
-                    throw new \DomainException(
-                        'Tagihan tidak dapat diproses '
-                        . 'melalui simulasi.'
-                    );
+            $midtrans = app(MidtransService::class);
+            try {
+                $response = $midtrans->getTransactionStatus($tagihan->midtrans_order_id);
+            } catch (\Exception $e) {
+                // SDK Midtrans menyertakan HTTP status dalam pesan exception.
+                if (!preg_match('/HTTP status code: 404\b/i', $e->getMessage()) && (int) $e->getCode() !== 404) {
+                    throw $e;
                 }
+                $response = $midtrans->createVirtualAccount($tagihan, $tagihan->midtrans_order_id, $tagihan->bank);
+            }
 
-                /*
-                 * Menyimpan hasil simulasi.
-                 *
-                 * Tidak mengisi tanggal bayar maupun
-                 * bukti bayar karena tidak ada
-                 * transaksi keuangan sebenarnya.
-                 */
+            if (($response['order_id'] ?? null) !== $tagihan->midtrans_order_id
+                || !is_numeric($response['gross_amount'] ?? null)
+                || (float) $response['gross_amount'] !== (float) $tagihan->jumlah) {
+                throw new \RuntimeException('Data transaksi tidak sesuai.');
+            }
 
+            if (($response['transaction_status'] ?? null) !== 'pending') {
+                return back()->withErrors(['pembayaran' => 'Transaksi tidak berstatus pending. Jangan membuat transaksi baru sebelum status diperiksa.']);
+            }
+
+            $vaNumber = $response['va_numbers'][0]['va_number'] ?? null;
+            if (!$vaNumber || ($response['va_numbers'][0]['bank'] ?? null) !== $tagihan->bank) {
+                throw new \RuntimeException('Virtual Account belum tersedia.');
+            }
+
+            DB::transaction(function () use ($tagihan, $response, $vaNumber) {
+                $bayar = Pembayaran::whereKey($tagihan->id_pembayaran)->lockForUpdate()->firstOrFail();
+                if ($bayar->midtrans_order_id !== $response['order_id']
+                    || !in_array($bayar->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
+                    || $bayar->tanggal_bayar !== null) {
+                    return;
+                }
                 $bayar->update([
-                    'metode_bayar' =>
-                        'simulasi_' . $data['metode'],
-
-                    'status_pembayaran' =>
-                        $data['hasil'] === 'berhasil'
-                            ? 'simulasi_lunas'
-                            : 'simulasi_gagal',
+                    'midtrans_transaction_id' => $response['transaction_id'] ?? null,
+                    'midtrans_status' => 'pending',
+                    'metode_bayar' => 'virtual_account',
+                    'va_number' => $vaNumber,
+                    'expired_at' => $response['expiry_time'] ?? null,
                 ]);
             });
 
+            return redirect()->route('pembayaran.index')->with('success', 'Virtual Account tersedia.');
         } catch (\DomainException $e) {
-
-            return back()->withErrors([
-                'pembayaran' => $e->getMessage(),
-            ]);
+            return back()->withErrors(['pembayaran' => $e->getMessage()]);
+        } catch (\Exception $e) {
+            // Jangan menampilkan credential atau respons mentah gateway kepada Client.
+            return back()->withErrors(['pembayaran' => 'Transaksi Midtrans belum berhasil diproses. Silakan periksa konfigurasi dan status transaksi.']);
         }
-
-        /*
-         * Menampilkan pesan sesuai hasil simulasi.
-         */
-
-        if ($data['hasil'] === 'gagal') {
-
-            return redirect()
-                ->route('pembayaran.index')
-                ->with(
-                    'warning',
-                    'Simulasi pembayaran gagal. '
-                    . 'Silakan mencoba kembali.'
-                );
-        }
-
-        return redirect()
-            ->route('pembayaran.index')
-            ->with(
-                'success',
-                'Simulasi pembayaran berhasil. '
-                . 'Tidak ada uang yang ditransfer.'
-            );
     }
 }
