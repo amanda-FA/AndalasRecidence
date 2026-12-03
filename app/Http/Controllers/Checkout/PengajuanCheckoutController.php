@@ -98,6 +98,88 @@ class PengajuanCheckoutController extends Controller
             'status_deposit' => $checkout?->status_deposit ?? 'Belum ada pengajuan',
         ];
 
+        // Data hasil pemeriksaan GO
+        $pengecekanModel = $checkout?->pengecekan;
+        $petugasGo = $pengecekanModel?->pengguna;
+
+        // Status RFID berdasarkan hasil pemeriksaan GO
+        $statusRfid = match ($pengecekanModel?->rfid_valid) {
+            'valid' => 'Valid',
+            'kendala' => 'Ada Kendala',
+            default => 'Belum Diverifikasi',
+        };
+
+        // Kondisi kunci fisik berdasarkan hasil pemeriksaan GO
+        $statusKunci = match ($pengecekanModel?->kunci_fisik) {
+            'lengkap' => 'Lengkap',
+            'sebagian' => 'Sebagian',
+            'hilang' => 'Hilang',
+            default => 'Belum Diverifikasi',
+        };
+
+        // Status keseluruhan serah terima akses
+        $statusSerahTerima = (
+            $pengecekanModel?->rfid_valid === 'valid'
+            && $pengecekanModel?->kunci_fisik === 'lengkap'
+        )
+            ? 'Lengkap'
+            : 'Perlu Tindak Lanjut';
+
+        $nomorAudit = $checkout
+            ? '#CHK-' . now()->format('Y') . '-'
+                . str_pad($checkout->id_pengajuan, 4, '0', STR_PAD_LEFT)
+            : '-';
+
+        $denda = $checkout?->denda_kerusakan ?? 0;
+        $deposit = $checkout?->nominal_deposit ?? 0;
+
+        // Data inspeksi dan hasil pemeriksaan GO
+        $inspeksi = [
+            'petugas' => $petugasGo?->nama_lengkap ?? 'Belum ditugaskan',
+            'role_petugas' => 'General Officer (GO)',
+            'nip_petugas' => '-',
+            'no_registrasi' => $nomorAudit,
+
+            'tanggal_cek' => $pengecekanModel?->tanggal_cek
+                ? Carbon::parse($pengecekanModel->tanggal_cek)
+                    ->translatedFormat('d F Y')
+                : 'Belum diperiksa',
+
+            'kondisi_aset' => $pengecekanModel?->kondisi_kamar
+                ? ucwords(str_replace('_', ' ', $pengecekanModel->kondisi_kamar))
+                : 'Belum diperiksa',
+
+            'total_komponen' => null,
+            'komponen_baik' => null,
+            'komponen_rusak' => null,
+
+            'temuan_denda' => $denda,
+            'temuan_denda_formatted' => 'Rp ' . number_format($denda, 0, ',', '.'),
+
+            'catatan' => $pengecekanModel?->catatan
+                ?? 'Belum ada catatan pemeriksaan.',
+
+            // Data RFID dan kunci fisik dari hasil pemeriksaan GO
+            'serah_terima_akses' => [
+                'kartu_rfid' => $statusRfid,
+                'kunci_fisik' => $statusKunci,
+                'status' => $statusSerahTerima,
+            ],
+
+            // Data pengembalian deposit dari pengajuan
+            'deposit_refund' => [
+                'nominal' => $deposit,
+                'nominal_formatted' => 'Rp ' . number_format($deposit, 0, ',', '.'),
+                'bank' => $checkout?->nama_bank ?? '-',
+                'nomor_rekening' => $checkout?->nomor_rekening ?? '-',
+                'atas_nama' => $checkout?->nama_pemilik_rekening ?? '-',
+                'status' => $checkout?->status_deposit ?? 'Belum ada pengajuan',
+                'keterangan' => $checkout
+                    ? 'Informasi pengembalian mengikuti status pengajuan.'
+                    : 'Belum terdapat pengajuan pengembalian deposit.',
+            ],
+        ];
+
         // Status tahapan Check-out
         $statusCurrent = $checkout?->status_pengajuan;
         $suratBebasModel = $checkout?->suratBebasAsrama;
@@ -113,6 +195,9 @@ class PengajuanCheckoutController extends Controller
             $tahap2Status = 'done';
             $tahap3Status = 'in_progress';
         } elseif ($statusCurrent === PengajuanCheckout::STATUS_DISETUJUI) {
+            $tahap2Status = 'done';
+            $tahap3Status = 'done';
+        } elseif ($statusCurrent === PengajuanCheckout::STATUS_DITOLAK) {
             $tahap2Status = 'done';
             $tahap3Status = 'done';
         }
@@ -187,66 +272,21 @@ class PengajuanCheckoutController extends Controller
             ],
         ];
 
-        // Data hasil pemeriksaan GO
-        $pengecekanModel = $checkout?->pengecekan;
-        $petugasGo = $pengecekanModel?->pengguna;
-
-        $nomorAudit = $checkout
-            ? '#CHK-' . now()->format('Y') . '-'
-                . str_pad($checkout->id_pengajuan, 4, '0', STR_PAD_LEFT)
-            : '-';
-
-        $denda = $checkout?->denda_kerusakan ?? 0;
-        $deposit = $checkout?->nominal_deposit ?? 0;
-
-        $inspeksi = [
-            'petugas' => $petugasGo?->nama_lengkap ?? 'Belum ditugaskan',
-            'role_petugas' => 'General Officer (GO)',
-            'nip_petugas' => '-',
-            'no_registrasi' => $nomorAudit,
-            'tanggal_cek' => $pengecekanModel?->tanggal_cek
-                ? Carbon::parse($pengecekanModel->tanggal_cek)
-                    ->translatedFormat('d F Y')
-                : 'Belum diperiksa',
-            'kondisi_aset' => $pengecekanModel?->kondisi_kamar
-                ? ucwords(str_replace('_', ' ', $pengecekanModel->kondisi_kamar))
-                : 'Belum diperiksa',
-            'total_komponen' => null,
-            'komponen_baik' => null,
-            'komponen_rusak' => null,
-            'temuan_denda' => $denda,
-            'temuan_denda_formatted' => 'Rp ' . number_format($denda, 0, ',', '.'),
-            'catatan' => $pengecekanModel?->catatan ?? 'Belum ada catatan pemeriksaan.',
-            'serah_terima_akses' => [
-                'kartu_rfid' => 'Belum ada data serah terima',
-                'kunci_fisik' => 'Belum ada data serah terima',
-                'status' => 'Belum diverifikasi',
-            ],
-            'deposit_refund' => [
-                'nominal' => $deposit,
-                'nominal_formatted' => 'Rp ' . number_format($deposit, 0, ',', '.'),
-                'bank' => $checkout?->nama_bank ?? '-',
-                'nomor_rekening' => $checkout?->nomor_rekening ?? '-',
-                'atas_nama' => $checkout?->nama_pemilik_rekening ?? '-',
-                'status' => $checkout?->status_deposit ?? 'Belum ada pengajuan',
-                'keterangan' => $checkout
-                    ? 'Informasi pengembalian mengikuti status pengajuan.'
-                    : 'Belum terdapat pengajuan pengembalian deposit.',
-            ],
-        ];
-
         // Data SKBA
         $suratBebasModel = $checkout?->suratBebasAsrama;
 
         $suratBebas = [
             'nomor_surat' => $suratBebasModel?->nomor_surat ?? '-',
+
             'tanggal_terbit' => $suratBebasModel?->tanggal_terbit
                 ? Carbon::parse($suratBebasModel->tanggal_terbit)
                     ->translatedFormat('d F Y')
                 : '-',
+
             'status' => $suratBebasModel
                 ? 'Dokumen Telah Diterbitkan'
                 : 'Menunggu Penerbitan',
+
             'integrasi_portal' => '-',
             'pejabat_nama' => '-',
             'pejabat_jabatan' => '-',
@@ -403,10 +443,12 @@ class PengajuanCheckoutController extends Controller
 
         $suratBebas = [
             'nomor_surat' => $suratModel->nomor_surat ?? '-',
+
             'tanggal_terbit' => $suratModel->tanggal_terbit
                 ? Carbon::parse($suratModel->tanggal_terbit)
                     ->translatedFormat('d F Y')
                 : '-',
+
             'pejabat_nama' => '-',
             'pejabat_jabatan' => '-',
             'pejabat_nip' => '-',
