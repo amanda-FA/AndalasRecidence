@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Check-out & Bebas Asrama - Andalas Residence')
@@ -29,7 +30,8 @@
                 <span class="material-symbols-outlined text-[18px]">edit_calendar</span>
                 <span>{{ $checkout ? 'Perbarui Rencana Check-out' : 'Formulir Rencana Check-out' }}</span>
             </button>
-            <button type="button" onclick="openSkbaModal()" class="inline-flex items-center gap-2 px-space-lg py-2.5 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md font-medium shadow-brand-action transition-all cursor-pointer">
+
+            <button type="button" onclick="openSkbaModal()" {{ empty($suratBebas['is_ready']) ? 'disabled' : '' }} class="inline-flex items-center gap-2 px-space-lg py-2.5 rounded-xl bg-secondary hover:bg-secondary/90 disabled:opacity-50 disabled:cursor-not-allowed text-on-secondary font-label-md text-label-md font-medium shadow-brand-action transition-all cursor-pointer">
                 <span class="material-symbols-outlined text-[18px]">workspace_premium</span>
                 <span>Lihat Surat Bebas (SKBA)</span>
             </button>
@@ -77,27 +79,27 @@
         </div>
     @endif
 
-    {{-- Notice Sesuai Business Process Terbaru --}}
+    {{-- Informasi Alur Check-out --}}
     <div class="rounded-2xl bg-secondary-fixed/50 border border-secondary/20 p-space-md sm:p-space-lg flex items-start gap-space-md">
         <div class="w-10 h-10 rounded-xl bg-secondary/10 text-secondary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[24px]">verified</span>
         </div>
         <div class="flex-1 min-w-0">
             <h4 class="font-label-md text-label-md font-bold text-primary flex items-center gap-2">
-                <span>Alur Otomasi Bebas Asrama Terintegrasi</span>
-                <span class="px-2 py-0.5 rounded-full bg-secondary text-on-secondary text-[10px] uppercase font-bold tracking-wider">Business Process Baru</span>
+                <span>Alur Check-out &amp; Bebas Asrama</span>
+                <span class="px-2 py-0.5 rounded-full bg-secondary text-on-secondary text-[10px] uppercase font-bold tracking-wider">Informasi</span>
             </h4>
             <p class="text-body-md text-on-surface-variant mt-1 leading-relaxed">
-                Anda hanya perlu mengajukan <strong>1 kali pengajuan check-out</strong>. Sistem secara otomatis menyambungkan hasil audit kamar fisik staf General Officer (GO) ke persetujuan Fasilitator. <strong>Surat Bebas Asrama (SKBA) langsung terbit otomatis tanpa perlu pengajuan terpisah</strong> dan langsung tersinkronisasi ke portal akademik kampus.
+                Anda cukup mengajukan check-out melalui halaman ini. Setelah pemeriksaan General Officer (GO) selesai, pengajuan diteruskan kepada Fasilitator untuk mendapatkan keputusan. SKBA tersedia setelah surat diterbitkan dan datanya tercatat di sistem.
             </p>
         </div>
     </div>
 
-    {{-- 1. Banner Hunian Aktif --}}
+    {{-- 1. Banner Hunian --}}
     <section class="rounded-3xl bg-gradient-to-br from-primary-container via-[#18265e] to-secondary text-on-primary shadow-brand-card overflow-hidden relative isolate" aria-labelledby="banner-hunian-title">
         <span class="material-symbols-outlined absolute -right-6 -bottom-10 text-[220px] text-white/[0.04] -z-10 pointer-events-none select-none">apartment</span>
+
         <div class="p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
-            {{-- Top Tag & Status --}}
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 text-primary-fixed text-caption-sm-medium">
                     <span class="material-symbols-outlined text-[16px]">home_pin</span>
@@ -105,23 +107,24 @@
                 </div>
 
                 <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[12px] font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
                     <span>Status Finansial: {{ $hunian['status_finansial'] }}</span>
                 </div>
             </div>
 
-            {{-- Main Room & Occupant Info --}}
             <div class="checkout-identity-grid grid grid-cols-1 gap-6 items-center">
                 <div class="flex items-center gap-4 sm:gap-6 min-w-0">
                     <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0 shadow-inner">
                         <span class="material-symbols-outlined text-[36px] sm:text-[44px] text-primary-fixed">meeting_room</span>
                     </div>
+
                     <div>
                         <div class="flex items-center gap-3">
                             <span class="text-caption-sm uppercase tracking-widest text-primary-fixed-dim font-medium">Nomor Kamar &amp; Alokasi Bed</span>
                         </div>
                         <h2 id="banner-hunian-title" class="font-headline-lg text-[32px] sm:text-[40px] font-bold tracking-tight text-white mt-0.5">
-                            Kamar {{ $hunian['nomor_kamar'] }} <span class="text-primary-fixed-dim font-normal text-[24px] sm:text-[30px]">· {{ $hunian['bed'] }}</span>
+                            Kamar {{ $hunian['nomor_kamar'] }}
+                            <span class="text-primary-fixed-dim font-normal text-[24px] sm:text-[30px]">· {{ $hunian['bed'] }}</span>
                         </h2>
                         <p class="text-body-md text-primary-fixed/90 font-medium flex items-center gap-2 mt-1">
                             <span class="material-symbols-outlined text-[18px]">domain</span>
@@ -147,7 +150,7 @@
                 </div>
             </div>
 
-            {{-- Lease Dates & Highlights Bar --}}
+            {{-- Tanggal dan Informasi Deposit --}}
             <div class="pt-space-md border-t border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-4 text-primary-fixed">
                 <div>
                     <span class="text-[11px] text-primary-fixed-dim block uppercase tracking-wider">Tanggal Masuk</span>
@@ -163,9 +166,9 @@
                 </div>
                 <div>
                     <span class="text-[11px] text-primary-fixed-dim block uppercase tracking-wider">Status Tanggungan</span>
-                    <span class="text-label-md font-semibold text-emerald-300 mt-0.5 flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[16px]">check_circle</span>
-                        <span>Lunas 100%</span>
+                    <span class="text-label-md font-semibold {{ $hunian['bebas_tunggakan'] ? 'text-emerald-300' : 'text-amber-300' }} mt-0.5 flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[16px]">{{ $hunian['bebas_tunggakan'] ? 'check_circle' : 'warning' }}</span>
+                        <span>{{ $hunian['bebas_tunggakan'] ? 'Bebas Tunggakan' : 'Masih Ada Tunggakan' }}</span>
                     </span>
                 </div>
             </div>
@@ -178,18 +181,17 @@
             <div>
                 <h3 id="automation-flow-title" class="font-headline-sm text-headline-sm text-primary font-bold flex items-center gap-2">
                     <span class="material-symbols-outlined text-secondary text-[26px]">linear_scale</span>
-                    <span>Tahapan Automasi Check-out &amp; Penerbitan Surat Bebas</span>
+                    <span>Tahapan Check-out &amp; Penerbitan Surat Bebas</span>
                 </h3>
-                <p class="text-body-md text-on-surface-variant mt-1">Status progres otomatis dari pengajuan mahasiswa hingga dokumen bebas asrama diterbitkan.</p>
+                <p class="text-body-md text-on-surface-variant mt-1">Status progres berdasarkan tahapan pengajuan dan penerbitan dokumen.</p>
             </div>
 
-            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 text-caption-sm font-semibold border border-emerald-200 self-start sm:self-auto">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Alur Selesai (100% Tervalidasi)</span>
+            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low text-on-surface-variant text-caption-sm font-semibold border border-outline-variant/30 self-start sm:self-auto">
+                <span class="w-2 h-2 rounded-full {{ $progressCheckout === 100 ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>
+                <span>Progres {{ $progressCheckout }}%</span>
             </span>
         </div>
 
-        {{-- Stepper Grid --}}
         <div class="checkout-stepper-grid grid grid-cols-1 md:grid-cols-2 gap-4 relative">
             @foreach($tahapan as $t)
                 <div class="rounded-2xl p-space-md border transition-all duration-200 relative flex flex-col justify-between {{ $t['status'] === 'done' ? 'bg-surface-container-lowest border-emerald-200/80 shadow-xs' : 'bg-surface-container-low/50 border-outline-variant/20' }}">
@@ -198,10 +200,14 @@
                             <div class="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-[14px] {{ $t['status'] === 'done' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-surface-container text-on-surface-variant' }}">
                                 <span class="material-symbols-outlined text-[20px]">{{ $t['ikon'] }}</span>
                             </div>
-                            <span class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full {{ $t['status'] === 'done' ? 'bg-emerald-100 text-emerald-800' : 'bg-surface-container text-on-surface-variant' }}">
+
+                            <span class="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full {{ $t['status'] === 'done' ? 'bg-emerald-100 text-emerald-800' : ($t['status'] === 'in_progress' ? 'bg-amber-100 text-amber-800' : 'bg-surface-container text-on-surface-variant') }}">
                                 @if($t['status'] === 'done')
                                     <span class="material-symbols-outlined text-[13px]">done</span>
                                     <span>Selesai</span>
+                                @elseif($t['status'] === 'in_progress')
+                                    <span class="material-symbols-outlined text-[13px]">schedule</span>
+                                    <span>Diproses</span>
                                 @else
                                     <span>Menunggu</span>
                                 @endif
@@ -211,10 +217,7 @@
                         <span class="text-[11px] font-bold text-secondary tracking-wider uppercase block">Tahap 0{{ $t['urutan'] }}</span>
                         <h4 class="font-headline-sm text-[16px] font-bold text-primary mt-0.5 leading-snug">{{ $t['judul'] }}</h4>
                         <p class="text-[12px] font-medium text-on-surface-variant mt-0.5">{{ $t['subjudul'] }}</p>
-
-                        <p class="text-caption-sm text-on-surface-variant/90 mt-2.5 leading-relaxed">
-                            {{ $t['keterangan'] }}
-                        </p>
+                        <p class="text-caption-sm text-on-surface-variant/90 mt-2.5 leading-relaxed">{{ $t['keterangan'] }}</p>
                     </div>
 
                     <div class="mt-4 pt-3 border-t border-outline-variant/10 flex items-center justify-between text-[11px] text-on-surface-variant">
@@ -222,17 +225,24 @@
                             <span class="material-symbols-outlined text-[14px]">schedule</span>
                             <span>{{ $t['waktu'] }}</span>
                         </span>
-                        <span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+
+                        @if($t['status'] === 'done')
+                            <span class="material-symbols-outlined text-emerald-600 text-[18px]">check_circle</span>
+                        @elseif($t['status'] === 'in_progress')
+                            <span class="material-symbols-outlined text-amber-600 text-[18px]">pending</span>
+                        @else
+                            <span class="material-symbols-outlined text-on-surface-variant/50 text-[18px]">radio_button_unchecked</span>
+                        @endif
                     </div>
                 </div>
             @endforeach
         </div>
     </section>
 
-    {{-- 3 & 4. Grid Dua Kolom: Hasil Inspeksi Fisik (GO) & Penerbitan Otomatis SKBA --}}
+    {{-- 3. Hasil Inspeksi GO dan SKBA --}}
     <div class="checkout-details-grid grid grid-cols-1 gap-space-xl items-start">
 
-        {{-- Kolom Kiri (Lg:col-span-7): Hasil Inspeksi Kamar Fisik --}}
+        {{-- Hasil Inspeksi Kamar Fisik --}}
         <section class="rounded-3xl bg-surface-container-lowest border border-outline-variant/15 p-space-lg sm:p-space-xl shadow-brand-card flex flex-col gap-space-lg" aria-labelledby="inspection-card-title">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-space-sm border-b border-surface-container">
                 <div class="flex items-center gap-3">
@@ -250,30 +260,32 @@
                 </span>
             </div>
 
-            {{-- Info Petugas Pemeriksa & Tanggal --}}
+            {{-- Petugas dan Tanggal Pemeriksaan --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-surface-container-low/60 rounded-2xl p-space-md border border-outline-variant/10">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-primary-container text-white flex items-center justify-center font-bold text-[14px]">
-                        RP
+                        {{ $inspeksi['petugas'] !== 'Belum ditugaskan' ? strtoupper(substr($inspeksi['petugas'], 0, 1)) : '?' }}
                     </div>
                     <div>
                         <span class="text-[11px] uppercase tracking-wider text-on-surface-variant font-medium">Staf General Officer (GO)</span>
                         <p class="font-bold text-primary text-[15px]">{{ $inspeksi['petugas'] }}</p>
-                        <p class="text-[11px] text-on-surface-variant">{{ $inspeksi['nip_petugas'] }} · Staf Lapangan</p>
+                        <p class="text-[11px] text-on-surface-variant">{{ $inspeksi['nip_petugas'] !== '-' ? $inspeksi['nip_petugas'] : 'Staf Lapangan' }}</p>
                     </div>
                 </div>
 
                 <div class="sm:border-l sm:border-outline-variant/20 sm:pl-4 flex flex-col justify-center">
                     <span class="text-[11px] uppercase tracking-wider text-on-surface-variant font-medium">Waktu Selesai Pengecekan</span>
                     <p class="font-bold text-primary text-[15px] mt-0.5">{{ $inspeksi['tanggal_cek'] }}</p>
-                    <span class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-0.5">
-                        <span class="material-symbols-outlined text-[13px]">verified</span>
-                        <span>Berita Acara Digital Divalidasi</span>
-                    </span>
+                    @if($inspeksi['tanggal_cek'] !== 'Belum diperiksa')
+                        <span class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-0.5">
+                            <span class="material-symbols-outlined text-[13px]">verified</span>
+                            <span>Pemeriksaan tercatat</span>
+                        </span>
+                    @endif
                 </div>
             </div>
 
-            {{-- Metrik Penilaian Aset & Kunci --}}
+            {{-- Metrik Pemeriksaan --}}
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-space-md flex flex-col gap-1">
                     <div class="flex items-center justify-between text-emerald-800">
@@ -281,7 +293,7 @@
                         <span class="material-symbols-outlined text-[18px]">verified</span>
                     </div>
                     <p class="font-headline-sm text-[20px] font-bold text-emerald-900 mt-1">{{ $inspeksi['kondisi_aset'] }}</p>
-                    <span class="text-[11px] text-emerald-700">9 dari 9 fasilitas lolos audit</span>
+                    <span class="text-[11px] text-emerald-700">Berdasarkan hasil pemeriksaan GO</span>
                 </div>
 
                 <div class="rounded-2xl border border-secondary/20 bg-secondary-fixed/30 p-space-md flex flex-col gap-1">
@@ -290,7 +302,7 @@
                         <span class="material-symbols-outlined text-[18px]">savings</span>
                     </div>
                     <p class="font-headline-sm text-[20px] font-bold text-primary mt-1">{{ $inspeksi['temuan_denda_formatted'] }}</p>
-                    <span class="text-[11px] text-on-surface-variant">Bebas beban ganti rugi</span>
+                    <span class="text-[11px] text-on-surface-variant">{{ $inspeksi['temuan_denda'] > 0 ? 'Terdapat denda kerusakan' : 'Tidak ada denda tercatat' }}</span>
                 </div>
 
                 <div class="rounded-2xl border border-outline-variant/20 bg-surface-container-low p-space-md flex flex-col gap-1">
@@ -298,8 +310,8 @@
                         <span class="text-[11px] font-bold uppercase tracking-wider">Akses &amp; RFID</span>
                         <span class="material-symbols-outlined text-[18px]">key</span>
                     </div>
-                    <p class="font-headline-sm text-[20px] font-bold text-primary mt-1">Diserahkan</p>
-                    <span class="text-[11px] text-emerald-700 font-medium">Kunci &amp; Kartu RFID lengkap</span>
+                    <p class="font-headline-sm text-[20px] font-bold text-primary mt-1">{{ $inspeksi['serah_terima_akses']['status'] }}</p>
+                    <span class="text-[11px] text-on-surface-variant font-medium">Mengikuti hasil validasi GO</span>
                 </div>
             </div>
 
@@ -309,28 +321,38 @@
                     <span class="material-symbols-outlined text-[16px] text-secondary">vpn_key</span>
                     <span>Validasi Serah Terima Kunci &amp; Akses Ruangan</span>
                 </span>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-caption-sm text-on-surface-variant">
                     <div class="p-2.5 rounded-xl bg-surface-container-low flex items-center justify-between">
                         <span>Kartu Akses RFID:</span>
-                        <span class="font-semibold text-primary">RFID-MNP-0202A (Valid)</span>
+                        <span class="font-semibold {{ $inspeksi['serah_terima_akses']['kartu_rfid'] === 'Valid' ? 'text-emerald-700' : 'text-error' }}">
+                            {{ $inspeksi['serah_terima_akses']['kartu_rfid'] }}
+                        </span>
                     </div>
+
                     <div class="p-2.5 rounded-xl bg-surface-container-low flex items-center justify-between">
                         <span>Kunci Master Kamar:</span>
-                        <span class="font-semibold text-primary">1 Kunci Fisik (Lengkap)</span>
+                        <span class="font-semibold {{ $inspeksi['serah_terima_akses']['kunci_fisik'] === 'Lengkap' ? 'text-emerald-700' : 'text-error' }}">
+                            {{ $inspeksi['serah_terima_akses']['kunci_fisik'] }}
+                        </span>
                     </div>
                 </div>
-                <p class="text-[11px] text-on-surface-variant italic mt-1">Catatan GO: "{{ $inspeksi['catatan'] }}"</p>
+
+                <p class="text-[11px] text-on-surface-variant italic mt-1">
+                    Catatan GO: "{{ $inspeksi['catatan'] }}"
+                </p>
             </div>
 
-            {{-- Refund Dana Deposit Jaminan --}}
+            {{-- Pengembalian Deposit --}}
             <div class="rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-r from-emerald-50 to-teal-50/40 p-space-md sm:p-space-lg flex flex-col gap-space-sm">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-emerald-700 text-[22px]">account_balance_wallet</span>
                         <span class="font-bold text-emerald-950 text-[15px]">Pencairan Kembali Deposit Jaminan</span>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white font-bold text-[11px] uppercase tracking-wider">
-                        {{ $inspeksi['deposit_refund']['status'] }}
+
+                    <span class="px-2.5 py-1 rounded-full {{ strtoupper($inspeksi['deposit_refund']['status']) === 'MENUNGGU_PENCAIRAN' ? 'bg-amber-100 text-amber-800' : 'bg-surface-container text-on-surface-variant' }} font-bold text-[11px] uppercase tracking-wider">
+                        {{ str_replace('_', ' ', $inspeksi['deposit_refund']['status']) }}
                     </span>
                 </div>
 
@@ -340,7 +362,9 @@
                         <p class="font-headline-md text-[24px] font-bold text-emerald-900 leading-tight">
                             {{ $inspeksi['deposit_refund']['nominal_formatted'] }}
                         </p>
-                        <span class="text-[11px] text-emerald-700">Dikembalikan 100% tanpa potongan</span>
+                        <span class="text-[11px] text-on-surface-variant">
+                            {{ $inspeksi['deposit_refund']['keterangan'] }}
+                        </span>
                     </div>
 
                     <div class="bg-white/80 rounded-xl p-3 border border-emerald-200">
@@ -353,9 +377,8 @@
             </div>
         </section>
 
-        {{-- Kolom Kanan (Lg:col-span-5): Penerbitan Otomatis Surat Bebas Asrama (SKBA) --}}
+        {{-- Informasi SKBA --}}
         <section class="rounded-3xl bg-surface-container-lowest border-2 border-secondary/30 p-space-lg sm:p-space-xl shadow-brand-card flex flex-col gap-space-lg relative overflow-hidden" aria-labelledby="skba-card-title">
-            {{-- Decorative seal watermark --}}
             <span class="material-symbols-outlined absolute -right-6 -bottom-10 text-[180px] text-secondary/[0.04] pointer-events-none select-none">verified</span>
 
             <div class="flex items-center justify-between pb-space-sm border-b border-surface-container">
@@ -365,19 +388,18 @@
                     </div>
                     <div>
                         <h3 id="skba-card-title" class="font-headline-sm text-headline-sm text-primary font-bold">Surat Bebas Asrama</h3>
-                        <p class="text-caption-sm text-on-surface-variant mt-0.5">Dokumen Resmi Terbit Otomatis</p>
+                        <p class="text-caption-sm text-on-surface-variant mt-0.5">Informasi penerbitan dokumen</p>
                     </div>
                 </div>
 
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
-                    <span class="material-symbols-outlined text-[13px]">check_circle</span>
-                    <span>Terbit Resmi</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full {{ $suratBebas['is_ready'] ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }} text-[11px] font-bold">
+                    <span class="material-symbols-outlined text-[13px]">{{ $suratBebas['is_ready'] ? 'check_circle' : 'schedule' }}</span>
+                    <span>{{ $suratBebas['is_ready'] ? 'Terbit' : 'Belum Terbit' }}</span>
                 </span>
             </div>
 
-            {{-- Card Dokumen Resmi --}}
+            {{-- Informasi Dokumen --}}
             <div class="rounded-2xl border border-secondary/20 bg-gradient-to-br from-surface-container-lowest via-surface-container-low/40 to-secondary-fixed/20 p-space-md sm:p-space-lg flex flex-col gap-space-md relative">
-                {{-- Kop Mini Dokumen --}}
                 <div class="flex items-center gap-3 pb-3 border-b border-outline-variant/20">
                     <img src="{{ asset('images/logo_andalasresidence.png') }}" alt="Logo UNAND" class="w-10 h-10 object-contain rounded-lg bg-white p-1 shadow-xs">
                     <div>
@@ -397,59 +419,61 @@
                         <p class="font-semibold text-primary">{{ $suratBebas['tanggal_terbit'] }}</p>
                     </div>
                     <div>
-                        <span class="text-[11px] text-on-surface-variant uppercase">Otentikasi:</span>
-                        <p class="font-semibold text-emerald-700 flex items-center gap-1">
-                            <span class="material-symbols-outlined text-[14px]">lock</span>
-                            <span>Digital Signature</span>
-                        </p>
+                        <span class="text-[11px] text-on-surface-variant uppercase">Status Dokumen:</span>
+                        <p class="font-semibold text-primary">{{ $suratBebas['is_ready'] ? 'Tercatat di sistem' : 'Belum tersedia' }}</p>
                     </div>
                 </div>
 
-                {{-- Digital Seal Stamp Representation --}}
-                <div class="rounded-xl bg-white p-3 border border-secondary/30 flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-full border-2 border-dashed border-secondary text-secondary flex flex-col items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-[20px]">approval_delegation</span>
+                @if($suratBebas['pejabat_nama'] !== '-' || $suratBebas['pejabat_jabatan'] !== '-')
+                    <div class="rounded-xl bg-white p-3 border border-secondary/30 flex items-center gap-3">
+                        <div class="w-12 h-12 rounded-full border-2 border-dashed border-secondary text-secondary flex flex-col items-center justify-center shrink-0">
+                            <span class="material-symbols-outlined text-[20px]">approval_delegation</span>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-secondary block">Informasi Pejabat Penandatangan</span>
+                            <p class="text-[12px] font-bold text-primary truncate">{{ $suratBebas['pejabat_nama'] }}</p>
+                            <p class="text-[10px] text-on-surface-variant truncate">{{ $suratBebas['pejabat_jabatan'] }}</p>
+                        </div>
                     </div>
-                    <div class="min-w-0">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-secondary block">Digital Seal Terverifikasi</span>
-                        <p class="text-[12px] font-bold text-primary truncate">{{ $suratBebas['pejabat_nama'] }}</p>
-                        <p class="text-[10px] text-on-surface-variant truncate">{{ $suratBebas['pejabat_jabatan'] }}</p>
-                    </div>
-                </div>
+                @else
+                    <p class="text-[11px] text-on-surface-variant">Informasi tanda tangan digital belum tersedia.</p>
+                @endif
             </div>
 
-            {{-- Integrasi Portal Akademik (KRS & Wisuda) --}}
+            {{-- Integrasi Portal Akademik --}}
             <div class="rounded-2xl bg-secondary-fixed/40 border border-secondary/20 p-space-md flex items-start gap-3">
                 <span class="material-symbols-outlined text-secondary text-[22px] shrink-0 mt-0.5">sync_saved_locally</span>
                 <div>
-                    <h5 class="text-label-md font-bold text-primary">{{ $suratBebas['integrasi_portal'] }}</h5>
+                    <h5 class="text-label-md font-bold text-primary">Status Integrasi Portal Akademik</h5>
                     <p class="text-caption-sm text-on-surface-variant mt-1 leading-relaxed">
-                        Data bebas asrama Anda telah disinkronkan secara real-time ke sistem portal akademik universitas. Anda <strong>tidak perlu mengunggah surat fisik</strong> saat pengisian KRS semester depan atau pendaftaran sidang/wisuda.
+                        Informasi sinkronisasi ke portal akademik belum tersedia pada sistem ini. Silakan ikuti prosedur administrasi kampus yang berlaku dan gunakan SKBA setelah dokumen resmi tersedia.
                     </p>
                 </div>
             </div>
 
-            {{-- Tombol Aksi Utama --}}
+            {{-- Tombol SKBA --}}
             <div class="flex flex-col gap-2.5 pt-2">
-                <a href="{{ route('checkout.surat-bebas.preview') }}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 px-space-lg py-3 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md font-bold shadow-brand-action transition-all cursor-pointer">
-                    <span class="material-symbols-outlined text-[20px]">picture_as_pdf</span>
-                    <span>Unduh Surat Bebas Asrama (.PDF)</span>
-                </a>
+                @if($suratBebas['is_ready'])
+                    <a href="{{ route('checkout.surat-bebas.preview') }}" target="_blank" class="w-full inline-flex items-center justify-center gap-2 px-space-lg py-3 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md font-bold shadow-brand-action transition-all cursor-pointer">
+                        <span class="material-symbols-outlined text-[20px]">picture_as_pdf</span>
+                        <span>Lihat / Cetak Surat Bebas Asrama</span>
+                    </a>
 
-                <button type="button" onclick="openSkbaModal()" class="w-full inline-flex items-center justify-center gap-2 px-space-lg py-3 rounded-xl border border-secondary/30 bg-surface-container-lowest hover:bg-surface-container-low text-secondary font-label-md text-label-md font-semibold transition-colors cursor-pointer">
-                    <span class="material-symbols-outlined text-[20px]">visibility</span>
-                    <span>Lihat Pratinjau Dokumen</span>
-                </button>
+                    <button type="button" onclick="openSkbaModal()" class="w-full inline-flex items-center justify-center gap-2 px-space-lg py-3 rounded-xl border border-secondary/30 bg-surface-container-lowest hover:bg-surface-container-low text-secondary font-label-md text-label-md font-semibold transition-colors cursor-pointer">
+                        <span class="material-symbols-outlined text-[20px]">visibility</span>
+                        <span>Lihat Pratinjau Dokumen</span>
+                    </button>
+                @else
+                    <p class="text-caption-sm text-on-surface-variant">SKBA dapat dilihat setelah surat diterbitkan.</p>
+                @endif
             </div>
         </section>
-
     </div>
 </div>
 
-{{-- MODAL PRATINJAU DOKUMEN SURAT BEBAS ASRAMA (SKBA) --}}
+{{-- MODAL PRATINJAU SKBA --}}
 <div id="skba-preview-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-primary/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="skba-modal-title">
     <div class="bg-surface-container-lowest rounded-3xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-[fadeIn_0.15s_ease-out]">
-        {{-- Modal Header --}}
         <div class="px-space-lg py-space-md border-b border-surface-container flex items-center justify-between bg-surface-container-low/50">
             <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-secondary text-[22px]">description</span>
@@ -460,11 +484,8 @@
             </button>
         </div>
 
-        {{-- Modal Document Content (Official Letter Format) --}}
         <div class="p-space-lg sm:p-space-xl overflow-y-auto flex-1 bg-[#fafafa]">
             <div id="skba-printable-area" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 sm:p-12 text-[#111827] max-w-[680px] mx-auto flex flex-col gap-6 font-serif">
-                
-                {{-- Kop Surat Resmi UNAND --}}
                 <div class="flex items-center gap-4 pb-4 border-b-2 border-double border-gray-800 text-center font-sans">
                     <img src="{{ asset('images/logo_andalasresidence.png') }}" alt="Logo UNAND" class="w-16 h-16 object-contain">
                     <div class="flex-1">
@@ -475,13 +496,11 @@
                     </div>
                 </div>
 
-                {{-- Judul Surat --}}
                 <div class="text-center font-sans mt-2">
                     <h2 class="text-[16px] font-bold uppercase underline tracking-wider text-[#000a39]">SURAT KETERANGAN BEBAS ASRAMA (SKBA)</h2>
                     <p class="text-[13px] font-semibold text-gray-700 mt-0.5">Nomor: {{ $suratBebas['nomor_surat'] }}</p>
                 </div>
 
-                {{-- Isi Surat --}}
                 <div class="text-[13px] leading-relaxed font-sans text-gray-800 flex flex-col gap-4">
                     <p>Kepala Unit Pelaksana Teknis (UPT) Asrama Mahasiswa Universitas Andalas dengan ini menerangkan bahwa:</p>
 
@@ -489,49 +508,42 @@
                         <span class="text-gray-600">Nama Lengkap</span><span>:</span><strong class="text-gray-900">{{ $penghuni['nama'] }}</strong>
                         <span class="text-gray-600">NIM</span><span>:</span><strong class="text-gray-900">{{ $penghuni['nim'] }}</strong>
                         <span class="text-gray-600">Fakultas / Prodi</span><span>:</span><span>{{ $penghuni['fakultas'] }} / {{ $penghuni['prodi'] }}</span>
-                        <span class="text-gray-600">Alokasi Hunian</span><span>:</span><span>{{ $hunian['gedung'] }}, Kamar {{ $hunian['nomor_kamar'] }} ({{ $hunian['bed'] }})</span>
-                        <span class="text-gray-600">Periode Tinggal</span><span>:</span><span>{{ $hunian['periode'] }} (Masuk: {{ $hunian['tanggal_masuk'] }})</span>
+                        <span class="text-gray-600">Alokasi Hunian</span><span>:</span><span>{{ $hunian['gedung'] }}, {{ $hunian['nomor_kamar'] }}</span>
+                        <span class="text-gray-600">Periode Tinggal</span><span>:</span><span>{{ $hunian['tanggal_masuk'] }} sampai {{ $hunian['tanggal_berakhir_sewa'] }}</span>
                     </div>
 
                     <p class="mt-2 text-justify">
-                        Telah secara resmi menyelesaikan masa hunian di Asrama Mahasiswa Universitas Andalas, menyerahkan seluruh inventaris kamar dalam kondisi <strong>Lengkap &amp; Bersih</strong>, melunasi seluruh kewajiban finansial (Bebas Tunggakan), serta telah menyelesaikan serah terima kunci fisik dan kartu akses RFID.
+                        Status penyelesaian pemeriksaan kamar, kewajiban finansial, dan serah terima akses mengikuti data yang tercatat pada Sistem Informasi Andalas Residence.
                     </p>
 
                     <p class="text-justify">
-                        Surat keterangan ini diterbitkan secara otomatis melalui Sistem Informasi Andalas Residence untuk dipergunakan sebagaimana mestinya sebagai bukti pemenuhan syarat bebas asrama pada <strong>Portal Akademik Universitas Andalas (KRS &amp; Wisuda)</strong>.
+                        Surat keterangan ini diterbitkan melalui Sistem Informasi Andalas Residence untuk dipergunakan sesuai kebutuhan administrasi bebas asrama.
                     </p>
                 </div>
 
-                {{-- Tanda Tangan & Digital Seal --}}
                 <div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t border-gray-100 font-sans text-[12px] items-end">
                     <div class="flex flex-col gap-2">
                         <div class="w-24 h-24 border border-gray-300 p-1 bg-white rounded-lg flex flex-col items-center justify-center">
-                            <span class="material-symbols-outlined text-[48px] text-gray-800">qr_code_2</span>
-                            <span class="text-[8px] font-mono text-gray-500">AUTHENTIC</span>
+                            <span class="material-symbols-outlined text-[48px] text-gray-800">description</span>
+                            <span class="text-[8px] font-mono text-gray-500">DOKUMEN</span>
                         </div>
-                        <p class="text-[10px] text-gray-500">Scan QR Code untuk verifikasi otentikasi dokumen secara online.</p>
+                        <p class="text-[10px] text-gray-500">Pratinjau dokumen. Informasi autentikasi digital belum tersedia.</p>
                     </div>
 
                     <div class="text-right flex flex-col items-end">
                         <p>Padang, {{ $suratBebas['tanggal_terbit'] }}</p>
-                        <p class="font-bold text-[#000a39]">{{ $suratBebas['pejabat_jabatan'] }},</p>
-                        <div class="my-2 px-3 py-1.5 rounded-lg border border-secondary/30 bg-secondary-fixed/30 text-secondary text-right inline-block">
-                            <span class="text-[10px] font-bold uppercase tracking-wider block">Ditandatangani secara Digital</span>
-                            <span class="text-[9px] font-mono block text-gray-600">{{ $suratBebas['verification_code'] }}</span>
-                        </div>
-                        <p class="font-bold underline text-gray-900 mt-1">{{ $suratBebas['pejabat_nama'] }}</p>
+                        <p class="font-bold text-[#000a39]">{{ $suratBebas['pejabat_jabatan'] }}</p>
+                        <p class="font-bold underline text-gray-900 mt-8">{{ $suratBebas['pejabat_nama'] }}</p>
                         <p class="text-[11px] text-gray-600">NIP. {{ $suratBebas['pejabat_nip'] }}</p>
                     </div>
                 </div>
-
             </div>
         </div>
 
-        {{-- Modal Actions --}}
         <div class="px-space-lg py-space-md border-t border-surface-container bg-surface-container-low/50 flex flex-wrap items-center justify-between gap-3">
             <span class="text-caption-sm text-on-surface-variant flex items-center gap-1.5">
-                <span class="material-symbols-outlined text-emerald-600 text-[18px]">verified</span>
-                <span>Dokumen Sah &amp; Tersambung ke Portal Akademik</span>
+                <span class="material-symbols-outlined text-secondary text-[18px]">description</span>
+                <span>Pratinjau dokumen Surat Bebas Asrama</span>
             </span>
 
             <div class="flex items-center gap-2">
@@ -540,14 +552,14 @@
                 </button>
                 <button type="button" onclick="window.print()" class="px-space-lg py-2 rounded-xl bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md font-bold shadow-brand-action transition-all cursor-pointer inline-flex items-center gap-2">
                     <span class="material-symbols-outlined text-[18px]">print</span>
-                    <span>Cetak / Unduh PDF</span>
+                    <span>Cetak / Simpan PDF</span>
                 </button>
             </div>
         </div>
     </div>
 </div>
 
-{{-- MODAL FORMULIR CHECK-OUT MANDIRI (SINGLE-ENTRY) --}}
+{{-- MODAL FORMULIR CHECK-OUT --}}
 <div id="checkout-form-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-primary/60 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="form-modal-title">
     <div class="bg-surface-container-lowest rounded-3xl shadow-2xl max-w-xl w-full p-space-lg sm:p-space-xl flex flex-col gap-space-lg animate-[fadeIn_0.15s_ease-out]">
         <div class="flex items-center justify-between border-b border-surface-container pb-space-sm">
@@ -595,23 +607,24 @@
             <div class="rounded-2xl border border-outline-variant/20 bg-surface-container-low p-space-md flex flex-col gap-3">
                 <span class="text-label-md font-bold text-primary flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-secondary text-[18px]">account_balance</span>
-                    <span>Rekening Pengembalian Dana Deposit (Rp 50.000)</span>
+                    <span>Rekening Pengembalian Dana Deposit (Rp {{ number_format($hunian['nominal_deposit'], 0, ',', '.') }})</span>
                 </span>
-                
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div class="flex flex-col gap-1">
                         <label for="nama_bank" class="text-caption-sm font-medium text-on-surface-variant">Bank Tujuan</label>
-                        <input type="text" id="nama_bank" name="nama_bank" value="{{ old('nama_bank', $checkout?->nama_bank ?? 'Bank Nagari') }}" class="px-3 py-2 rounded-lg border border-outline-variant/40 bg-white text-body-md">
+                        <input type="text" id="nama_bank" name="nama_bank" value="{{ old('nama_bank', $checkout?->nama_bank ?? '') }}" required class="px-3 py-2 rounded-lg border border-outline-variant/40 bg-white text-body-md">
                     </div>
+
                     <div class="flex flex-col gap-1">
                         <label for="nomor_rekening" class="text-caption-sm font-medium text-on-surface-variant">Nomor Rekening</label>
-                        <input type="text" id="nomor_rekening" name="nomor_rekening" value="{{ old('nomor_rekening', $checkout?->nomor_rekening ?? '2100.0210.45892-1') }}" class="px-3 py-2 rounded-lg border border-outline-variant/40 bg-white text-body-md font-mono">
+                        <input type="text" id="nomor_rekening" name="nomor_rekening" value="{{ old('nomor_rekening', $checkout?->nomor_rekening ?? '') }}" required class="px-3 py-2 rounded-lg border border-outline-variant/40 bg-white text-body-md font-mono">
                     </div>
                 </div>
 
                 <div class="flex flex-col gap-1">
                     <label for="nama_pemilik_rekening" class="text-caption-sm font-medium text-on-surface-variant">Nama Pemilik Rekening</label>
-                    <input type="text" id="nama_pemilik_rekening" name="nama_pemilik_rekening" value="{{ old('nama_pemilik_rekening', $checkout?->nama_pemilik_rekening ?? $penghuni['nama']) }}" class="px-3 py-2 rounded-lg border border-outline-variant/40 bg-white text-body-md">
+                    <input type="text" id="nama_pemilik_rekening" name="nama_pemilik_rekening" value="{{ old('nama_pemilik_rekening', $checkout?->nama_pemilik_rekening ?? $penghuni['nama']) }}" required class="px-3 py-2 rounded-lg border border-outline-variant/40 bg-white text-body-md">
                 </div>
             </div>
 
@@ -630,6 +643,7 @@
 <script>
     function openSkbaModal() {
         const modal = document.getElementById('skba-preview-modal');
+
         if (modal) {
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -638,6 +652,7 @@
 
     function closeSkbaModal() {
         const modal = document.getElementById('skba-preview-modal');
+
         if (modal) {
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -646,6 +661,7 @@
 
     function openCheckoutModal() {
         const modal = document.getElementById('checkout-form-modal');
+
         if (modal) {
             modal.classList.remove('hidden');
             modal.classList.add('flex');
@@ -654,6 +670,7 @@
 
     function closeCheckoutModal() {
         const modal = document.getElementById('checkout-form-modal');
+
         if (modal) {
             modal.classList.add('hidden');
             modal.classList.remove('flex');

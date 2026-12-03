@@ -21,6 +21,8 @@ class Pengecekan extends Model
         'tanggal_cek',
         'kondisi_kamar',
         'catatan',
+        'rfid_valid',
+        'kunci_fisik',
         'status_verifikasi',
     ];
 
@@ -33,16 +35,28 @@ class Pengecekan extends Model
 
     public function pengguna(): BelongsTo
     {
-        return $this->belongsTo(Pengguna::class, 'id_pengguna', 'id_pengguna');
+        return $this->belongsTo(
+            Pengguna::class,
+            'id_pengguna',
+            'id_pengguna'
+        );
     }
 
     public function pengajuanCheckout(): BelongsTo
     {
-        return $this->belongsTo(PengajuanCheckout::class, 'id_pengajuan', 'id_pengajuan');
+        return $this->belongsTo(
+            PengajuanCheckout::class,
+            'id_pengajuan',
+            'id_pengajuan'
+        );
     }
 
     public function detailPengecekans(): HasMany
     {
-        return $this->hasMany(DetailPengecekan::class, 'id_pengecekan', 'id_pengecekan');
+        return $this->hasMany(
+            DetailPengecekan::class,
+            'id_pengecekan',
+            'id_pengecekan'
+        );
     }
 }

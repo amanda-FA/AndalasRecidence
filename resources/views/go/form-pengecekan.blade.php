@@ -1,3 +1,4 @@
+
 @extends('layouts.app')
 
 @section('title', 'Form Pengecekan Kamar - Andalas Residence')
@@ -17,6 +18,10 @@
         : '-';
     $isAuditSelesai = $pengecekan && $pengecekan->status_verifikasi === 'selesai';
 
+    // Ambil status RFID dan kunci dari database atau input lama.
+    $rfidStatus = old('rfid_valid', $pengecekan?->rfid_valid);
+    $kunciStatus = old('kunci_fisik', $pengecekan?->kunci_fisik);
+
     $statusPengajuanMap = [
         'diajukan' => ['label' => 'Menunggu Audit GO', 'class' => 'bg-amber-500/15 text-amber-800 border-amber-500/30'],
         'audit_go' => ['label' => 'Dalam Pemeriksaan GO', 'class' => 'bg-secondary/10 text-secondary border-secondary/20'],
@@ -25,7 +30,11 @@
         'disetujui' => ['label' => 'Disetujui Fasilitator', 'class' => 'bg-success-container text-on-success-container border-success/30'],
         'ditolak' => ['label' => 'Ditolak', 'class' => 'bg-error-container text-on-error-container border-error/30'],
     ];
-    $statusBadgeInfo = $statusPengajuanMap[$checkout->status_pengajuan] ?? ['label' => ucfirst($checkout->status_pengajuan ?? 'Proses'), 'class' => 'bg-surface-container text-on-surface-variant border-outline-variant/30'];
+
+    $statusBadgeInfo = $statusPengajuanMap[$checkout->status_pengajuan] ?? [
+        'label' => ucfirst($checkout->status_pengajuan ?? 'Proses'),
+        'class' => 'bg-surface-container text-on-surface-variant border-outline-variant/30'
+    ];
 
     $sections = [
         [
@@ -290,7 +299,7 @@
           class="flex flex-col gap-space-lg">
         @csrf
 
-        {{-- Checklist Digital Pemeriksaan Fisik & Fasilitas Terstruktur (Bagian A, B, C) --}}
+        {{-- Checklist Digital Pemeriksaan Fisik & Fasilitas Terstruktur --}}
         @foreach ($sections as $section)
             <section class="rounded-2xl bg-surface-container-lowest border border-outline-variant/30 p-space-lg shadow-brand-card">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-md mb-space-sm border-b border-outline-variant/20">
@@ -311,16 +320,23 @@
                 <div class="flex flex-col divide-y divide-outline-variant/20">
                     @foreach ($section['items'] as $item)
                         @php
-                            $currentStatus = old($section['fieldPrefix'] . '.' . $item['id'], $savedChecklist[$item['id']] ?? 'baik');
+                            $currentStatus = old(
+                                $section['fieldPrefix'] . '.' . $item['id'],
+                                $savedChecklist[$item['id']] ?? 'baik'
+                            );
 
-                            // Cari tiket laporan kerusakan aktif di DB yang terkait komponen ini
                             $matchedTicket = $tiketsTerkait->first(function ($t) use ($item) {
-                                $haystack = strtolower(($t->fasilitas?->nama_fasilitas ?? '') . ' ' . ($t->deskripsi ?? ''));
+                                $haystack = strtolower(
+                                    ($t->fasilitas?->nama_fasilitas ?? '') . ' ' .
+                                    ($t->deskripsi ?? '')
+                                );
+
                                 foreach ($item['keywords'] as $kw) {
                                     if (str_contains($haystack, $kw)) {
                                         return true;
                                     }
                                 }
+
                                 return false;
                             });
 
@@ -382,7 +398,7 @@
                                 </div>
                             </div>
 
-                            {{-- Panel Tiket Kerusakan Terhubung / Aksi Pelaporan Kerusakan --}}
+                            {{-- Panel Tiket Kerusakan --}}
                             <div class="damage-action {{ $currentStatus !== 'baik' ? 'flex' : 'hidden' }} flex-col sm:flex-row sm:items-center justify-between gap-space-md rounded-xl bg-amber-500/10 border border-amber-500/35 p-space-md ml-0 sm:ml-11">
                                 <div class="flex items-start gap-space-sm">
                                     <span class="material-symbols-outlined text-amber-700 text-[22px] mt-0.5 shrink-0">report_problem</span>
@@ -457,21 +473,31 @@
                                 <span class="font-mono text-body-md font-bold text-primary">{{ $rfidCode }}</span>
                             </div>
                         </div>
-                        <span id="rfid-status-pill" class="px-2.5 py-1 rounded-full bg-success-container text-on-success-container text-[11px] font-semibold">
-                            Terbaca Valid di Reader Petugas
+                        <span id="rfid-status-pill"
+                              class="px-2.5 py-1 rounded-full text-[11px] font-semibold {{ $rfidStatus === 'valid' ? 'bg-success-container text-on-success-container' : ($rfidStatus === 'kendala' ? 'bg-error-container text-on-error-container' : 'bg-surface-container text-on-surface-variant') }}">
+                            {{ $rfidStatus === 'valid' ? 'Terbaca Valid di Reader Petugas' : ($rfidStatus === 'kendala' ? 'Kendala / Perlu Verifikasi' : 'Belum Diverifikasi') }}
                         </span>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
                         <label class="flex items-center gap-2 p-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest has-[:checked]:border-secondary has-[:checked]:bg-secondary/10 cursor-pointer transition-all">
-                            <input type="radio" name="rfid_valid" value="valid" class="accent-secondary access-radio" checked>
+                            <input type="radio"
+                                   name="rfid_valid"
+                                   value="valid"
+                                   class="accent-secondary access-radio"
+                                   {{ $rfidStatus === 'valid' ? 'checked' : '' }}>
                             <div>
                                 <span class="font-label-md text-label-md text-on-surface block">Terbaca Valid</span>
                                 <span class="font-caption-sm text-caption-sm text-on-surface-variant block">Frekuensi terbaca &amp; diserahkan</span>
                             </div>
                         </label>
+
                         <label class="flex items-center gap-2 p-3 rounded-xl border border-outline-variant/40 bg-surface-container-lowest has-[:checked]:border-error has-[:checked]:bg-error-container/40 cursor-pointer transition-all">
-                            <input type="radio" name="rfid_valid" value="kendala" class="accent-error access-radio">
+                            <input type="radio"
+                                   name="rfid_valid"
+                                   value="kendala"
+                                   class="accent-error access-radio"
+                                   {{ $rfidStatus === 'kendala' ? 'checked' : '' }}>
                             <div>
                                 <span class="font-label-md text-label-md text-error block">Bermasalah / Hilang</span>
                                 <span class="font-caption-sm text-caption-sm text-on-surface-variant block">Tidak terbaca atau tertinggal</span>
@@ -496,15 +522,29 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm">
                         <label class="flex items-center gap-2 p-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest has-[:checked]:border-secondary has-[:checked]:bg-secondary/10 cursor-pointer transition-all">
-                            <input type="radio" name="kunci_fisik" value="lengkap" class="accent-secondary access-radio" checked>
+                            <input type="radio"
+                                   name="kunci_fisik"
+                                   value="lengkap"
+                                   class="accent-secondary access-radio"
+                                   {{ $kunciStatus === 'lengkap' ? 'checked' : '' }}>
                             <span class="font-label-md text-label-md text-on-surface">Lengkap</span>
                         </label>
+
                         <label class="flex items-center gap-2 p-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest has-[:checked]:border-amber-600 has-[:checked]:bg-amber-500/15 cursor-pointer transition-all">
-                            <input type="radio" name="kunci_fisik" value="sebagian" class="accent-amber-600 access-radio">
+                            <input type="radio"
+                                   name="kunci_fisik"
+                                   value="sebagian"
+                                   class="accent-amber-600 access-radio"
+                                   {{ $kunciStatus === 'sebagian' ? 'checked' : '' }}>
                             <span class="font-label-md text-label-md text-amber-800">Sebagian</span>
                         </label>
+
                         <label class="flex items-center gap-2 p-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest has-[:checked]:border-error has-[:checked]:bg-error-container/40 cursor-pointer transition-all">
-                            <input type="radio" name="kunci_fisik" value="hilang" class="accent-error access-radio">
+                            <input type="radio"
+                                   name="kunci_fisik"
+                                   value="hilang"
+                                   class="accent-error access-radio"
+                                   {{ $kunciStatus === 'hilang' ? 'checked' : '' }}>
                             <span class="font-label-md text-label-md text-error">Hilang</span>
                         </label>
                     </div>
@@ -512,7 +552,7 @@
             </div>
         </section>
 
-        {{-- Dokumentasi Foto Bukti Lapangan (Grid 4 Slot) --}}
+        {{-- Dokumentasi Foto Bukti Lapangan --}}
         <section class="rounded-2xl bg-surface-container-lowest border border-outline-variant/30 p-space-lg shadow-brand-card">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-md mb-space-md border-b border-outline-variant/20">
                 <div class="flex items-center gap-space-sm">
@@ -608,7 +648,9 @@
                 <div class="rounded-xl border border-secondary/25 bg-secondary/10 p-space-md">
                     <span class="font-caption-sm text-caption-sm text-secondary block">Status Kunci &amp; RFID</span>
                     <span id="summary-kunci" class="font-title-md text-[16px] text-primary font-bold mt-1.5 block">
-                        Lengkap &amp; Valid
+                        {{ $rfidStatus && $kunciStatus
+                            ? (($rfidStatus === 'valid' && $kunciStatus === 'lengkap') ? 'Lengkap & Valid' : 'Perlu Tindak Lanjut')
+                            : 'Belum Diverifikasi' }}
                     </span>
                 </div>
             </div>
@@ -674,6 +716,7 @@
     function submitDraft() {
         const form = document.getElementById('form-audit');
         if (!form) return;
+
         form.action = '{{ route('go.pengecekan-kamar.draft', $checkout->id_pengajuan) }}';
         form.submit();
     }
@@ -689,6 +732,7 @@
         const btnText = card.querySelector('.slot-btn-text');
 
         const reader = new FileReader();
+
         reader.onload = function (e) {
             if (img && placeholder) {
                 img.src = e.target.result;
@@ -696,12 +740,14 @@
                 placeholder.classList.add('hidden');
             }
         };
+
         reader.readAsDataURL(file);
 
         if (badge) {
             badge.textContent = 'Foto Terlampir';
             badge.className = 'slot-badge px-2 py-0.5 rounded-full bg-success-container text-on-success-container text-[10px] font-semibold';
         }
+
         if (btnText) {
             btnText.textContent = 'Ganti Foto';
         }
@@ -730,22 +776,27 @@
 
                 if (val === 'baik') {
                     baikCount++;
+
                     if (damageAction) {
                         damageAction.classList.remove('flex');
                         damageAction.classList.add('hidden');
                     }
+
                     if (damageBadge) {
                         damageBadge.classList.remove('inline-flex');
                         damageBadge.classList.add('hidden');
                     }
                 } else {
                     rusakCount++;
+
                     if (val === 'rusak_berat') hasRusakBerat = true;
                     if (val === 'rusak_ringan') hasRusakRingan = true;
+
                     if (damageAction) {
                         damageAction.classList.remove('hidden');
                         damageAction.classList.add('flex');
                     }
+
                     if (damageBadge) {
                         damageBadge.classList.remove('hidden');
                         damageBadge.classList.add('inline-flex');
@@ -755,17 +806,29 @@
 
             if (summaryBaik) summaryBaik.textContent = baikCount;
             if (summaryRusak) summaryRusak.textContent = rusakCount;
+
             if (kondisiInput) {
-                kondisiInput.value = hasRusakBerat ? 'rusak_berat' : (hasRusakRingan ? 'rusak_ringan' : 'baik');
+                kondisiInput.value = hasRusakBerat
+                    ? 'rusak_berat'
+                    : (hasRusakRingan ? 'rusak_ringan' : 'baik');
             }
 
+            // Status RFID dan kunci.
+            // Jika belum dipilih, jangan dianggap valid atau lengkap.
             const rfidChecked = document.querySelector('input[name="rfid_valid"]:checked');
             const kunciChecked = document.querySelector('input[name="kunci_fisik"]:checked');
-            const isRfidOk = !rfidChecked || rfidChecked.value === 'valid';
-            const isKunciOk = !kunciChecked || kunciChecked.value === 'lengkap';
+
+            const isRfidSelected = !!rfidChecked;
+            const isKunciSelected = !!kunciChecked;
+
+            const isRfidOk = rfidChecked?.value === 'valid';
+            const isKunciOk = kunciChecked?.value === 'lengkap';
 
             if (rfidPill) {
-                if (isRfidOk) {
+                if (!isRfidSelected) {
+                    rfidPill.textContent = 'Belum Diverifikasi';
+                    rfidPill.className = 'px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant text-[11px] font-semibold';
+                } else if (isRfidOk) {
                     rfidPill.textContent = 'Terbaca Valid di Reader Petugas';
                     rfidPill.className = 'px-2.5 py-1 rounded-full bg-success-container text-on-success-container text-[11px] font-semibold';
                 } else {
@@ -775,7 +838,9 @@
             }
 
             if (summaryKunci) {
-                if (isRfidOk && isKunciOk) {
+                if (!isRfidSelected || !isKunciSelected) {
+                    summaryKunci.textContent = 'Belum Diverifikasi';
+                } else if (isRfidOk && isKunciOk) {
                     summaryKunci.textContent = 'Lengkap & Valid';
                 } else if (!isRfidOk && !isKunciOk) {
                     summaryKunci.textContent = 'Akses & Kunci Terkendala';
@@ -790,17 +855,23 @@
         document.querySelectorAll('.audit-radio, .access-radio').forEach(el => {
             el.addEventListener('change', recalculateAuditSummary);
         });
+
         recalculateAuditSummary();
 
-        // Running Audit Timer
+        // Running Audit Timer.
         let seconds = 0;
         const timerEl = document.getElementById('timer');
+
         setInterval(() => {
             seconds++;
+
             const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
             const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
             const s = String(seconds % 60).padStart(2, '0');
-            if (timerEl) timerEl.textContent = `${h}:${m}:${s}`;
+
+            if (timerEl) {
+                timerEl.textContent = `${h}:${m}:${s}`;
+            }
         }, 1000);
     });
 </script>
