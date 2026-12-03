@@ -13,11 +13,24 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [PreventStaleFormPages::class]);
-        $middleware->redirectUsersTo(fn () => route('portal'));
+
+        $middleware->web(append: [
+            PreventStaleFormPages::class
+        ]);
+
+        $middleware->redirectUsersTo(
+            fn () => route('portal')
+        );
+
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
         ]);
+
+        // Pengecualian CSRF khusus notifikasi Midtrans.
+        $middleware->validateCsrfTokens(except: [
+            'midtrans/webhook',
+        ]);
+
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

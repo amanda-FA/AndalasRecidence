@@ -1,5 +1,9 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\PreventStaleFormPages;
+use App\Http\Controllers\Pendaftaran\MidtransWebhookController;
+
 require __DIR__.'/modules/landing.php';
 
 require __DIR__.'/modules/auth.php';
@@ -16,3 +20,19 @@ require __DIR__.'/modules/checkout.php';
 require __DIR__.'/modules/verifikasi_checkout.php';
 
 require __DIR__.'/modules/go.php';
+
+/*
+|--------------------------------------------------------------------------
+| Midtrans Sandbox Webhook
+|--------------------------------------------------------------------------
+*/
+
+Route::post('/midtrans/webhook', [
+    MidtransWebhookController::class,
+    'handle'
+])
+    ->withoutMiddleware([
+        PreventStaleFormPages::class,
+    ])
+    ->middleware('throttle:60,1')
+    ->name('midtrans.webhook');
