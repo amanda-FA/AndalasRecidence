@@ -102,7 +102,14 @@ class VerifikasiPendaftaranController extends Controller
         $input = $request->validate(['id_gedung' => ['nullable', 'integer', 'exists:gedung,id_gedung'], 'tanggal_masuk' => ['nullable', 'date'], 'rencana_keluar' => ['nullable', 'date', 'after_or_equal:tanggal_masuk'], 'tersedia' => ['nullable', 'boolean']]);
         $start = $input['tanggal_masuk'] ?? today()->toDateString();
         $end = $input['rencana_keluar'] ?? today()->addMonths(6)->toDateString();
-        $buildings = Gedung::whereIn('jenis_penghuni', $service->allowedBuildingTypes($pendaftaran->client))->whereHas('kamars')->orderBy('nama_gedung')->get();
+        $buildings = Gedung::whereIn('jenis_penghuni', $service->allowedBuildingTypes($pendaftaran->client))
+            ->where(function ($q) use ($pendaftaran) {
+                $q->whereDoesntHave('eligibleJenisClients')
+                    ->orWhereHas('eligibleJenisClients', fn ($jc) => $jc->where('jenis_client.id_jenis_client', $pendaftaran->client->id_jenis_client));
+            })
+            ->whereHas('kamars')
+            ->orderBy('nama_gedung')
+            ->get();
         $building = $buildings->firstWhere('id_gedung', $input['id_gedung'] ?? null) ?? $buildings->first();
         $rooms = $building ? $building->kamars()->with('tipeKamar')->orderBy('nomor_kamar')->get()->map(function ($room) use ($service, $start, $end) {
             $room->setAttribute('occupied_beds', $service->occupiedBeds($room, $start, $end));
