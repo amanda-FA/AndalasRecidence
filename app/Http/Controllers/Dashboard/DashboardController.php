@@ -152,6 +152,7 @@ class DashboardController extends Controller
             'persentase_okupansi' => $persentaseOkupansi,
             'persentase_tersedia' => $persentaseTersedia,
             'kamar_perbaikan' => Kamar::where('status_kamar', 'perbaikan')->count(),
+            'total_kamar' => $gedungList->sum('kamar'),
             'total_gedung' => $gedungList->count(),
         ];
 
@@ -181,15 +182,17 @@ class DashboardController extends Controller
             }
         }
 
-        $formatPersen = fn (int $count): string => $totalTerisi > 0
-            ? number_format(($count / $totalTerisi) * 100, 1) . '%'
-            : '0.0%';
+        $calcPct = fn (int $count): float => $totalTerisi > 0
+            ? round(($count / $totalTerisi) * 100, 1)
+            : 0.0;
+
+        $formatPersen = fn (int $count): string => number_format($calcPct($count), 1) . '%';
 
         $komposisi = [
-            ['label' => 'Reguler & S1 Non-Maba', 'jumlah' => $komposisiCounts['reguler'], 'persen' => $formatPersen($komposisiCounts['reguler']), 'dot' => 'bg-secondary'],
-            ['label' => 'Mahasiswa KIP-K', 'jumlah' => $komposisiCounts['kipk'], 'persen' => $formatPersen($komposisiCounts['kipk']), 'dot' => 'bg-[#2E9E5B]'],
-            ['label' => 'Internasional & Summer', 'jumlah' => $komposisiCounts['internasional'], 'persen' => $formatPersen($komposisiCounts['internasional']), 'dot' => 'bg-secondary-fixed-dim'],
-            ['label' => 'Non Mahasiswa (Umum)', 'jumlah' => $komposisiCounts['umum'], 'persen' => $formatPersen($komposisiCounts['umum']), 'dot' => 'bg-on-primary-fixed-variant'],
+            ['label' => 'Reguler & S1 Non-Maba', 'jumlah' => $komposisiCounts['reguler'], 'pct' => $calcPct($komposisiCounts['reguler']), 'persen' => $formatPersen($komposisiCounts['reguler']), 'dot' => 'bg-secondary', 'stroke' => 'text-secondary'],
+            ['label' => 'Mahasiswa KIP-K', 'jumlah' => $komposisiCounts['kipk'], 'pct' => $calcPct($komposisiCounts['kipk']), 'persen' => $formatPersen($komposisiCounts['kipk']), 'dot' => 'bg-[#2E9E5B]', 'stroke' => 'text-[#2E9E5B]'],
+            ['label' => 'Internasional & Summer', 'jumlah' => $komposisiCounts['internasional'], 'pct' => $calcPct($komposisiCounts['internasional']), 'persen' => $formatPersen($komposisiCounts['internasional']), 'dot' => 'bg-secondary-fixed-dim', 'stroke' => 'text-secondary-fixed-dim'],
+            ['label' => 'Non Mahasiswa (Umum)', 'jumlah' => $komposisiCounts['umum'], 'pct' => $calcPct($komposisiCounts['umum']), 'persen' => $formatPersen($komposisiCounts['umum']), 'dot' => 'bg-on-primary-fixed-variant', 'stroke' => 'text-on-primary-fixed-variant'],
         ];
 
         return compact(
