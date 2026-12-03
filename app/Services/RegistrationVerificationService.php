@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\{
     Client,
+    Gedung,
     JenisBerkas,
     Kamar,
     PendaftaranHunian,
@@ -100,6 +101,21 @@ class RegistrationVerificationService
         };
     }
 
+    public function isBuildingEligibleForClient(?Gedung $building, Client $client): bool
+    {
+        if (! $building || ! in_array($building->jenis_penghuni, $this->allowedBuildingTypes($client), true)) {
+            return false;
+        }
+
+        if (! $building->eligibleJenisClients()->exists()) {
+            return true;
+        }
+
+        return $building->eligibleJenisClients()
+            ->where('jenis_client.id_jenis_client', $client->id_jenis_client)
+            ->exists();
+    }
+
     public function verify(
         PendaftaranHunian $registration,
         int $adminId,
@@ -178,11 +194,7 @@ class RegistrationVerificationService
 
                 if (
                     $room->id_gedung != $assignment['id_gedung'] ||
-                    !in_array(
-                        $room->gedung->jenis_penghuni,
-                        $this->allowedBuildingTypes($client),
-                        true
-                    ) ||
+                    ! $this->isBuildingEligibleForClient($room->gedung, $client) ||
                     $room->status_kamar !== 'tersedia' ||
                     $assignment['nomor_bed'] > $capacity ||
                     $assignment['nomor_bed'] < 1
@@ -278,11 +290,7 @@ class RegistrationVerificationService
 
                 if (
                     $room->status_kamar !== 'tersedia' ||
-                    !in_array(
-                        $room->gedung->jenis_penghuni,
-                        $this->allowedBuildingTypes($client),
-                        true
-                    ) ||
+                    ! $this->isBuildingEligibleForClient($room->gedung, $client) ||
                     $occupied >= $capacity
                 ) {
                     throw ValidationException::withMessages([
