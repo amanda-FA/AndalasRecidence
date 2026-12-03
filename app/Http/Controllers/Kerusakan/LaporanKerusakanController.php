@@ -24,7 +24,14 @@ class LaporanKerusakanController extends Controller
     {
         $placement = PenempatanKamar::forUser($request->user()->getAuthIdentifier())->current()->with('kamar.gedung')->first();
         $models = LaporanKerusakan::where('id_pengguna', $request->user()->getAuthIdentifier())
-            ->with(['pengguna', 'fasilitas.kamar.gedung', 'fasilitas.gedung', 'penugasanPerbaikans' => fn ($query) => $query->orderByDesc('id_perbaikan'), 'penugasanPerbaikans.pengguna'])
+            ->with([
+                'pengguna',
+                'fasilitas.kamar.gedung',
+                'fasilitas.gedung',
+                'penugasanPerbaikans' => fn ($query) => $query->orderByDesc('id_perbaikan'),
+                'penugasanPerbaikans.pengguna',
+                'riwayatPerbaikans.pengguna',
+            ])
             ->orderByDesc('tanggal_lapor')->orderByDesc('id_laporan')->get();
         $availableIds = $placement ? $this->availableFacilities($placement)->pluck('id_fasilitas') : collect();
         $facilities = Fasilitas::whereIn('id_fasilitas', $availableIds->merge($models->pluck('id_fasilitas'))->unique())
@@ -40,8 +47,50 @@ class LaporanKerusakanController extends Controller
                 ]];
             })->all();
         $reports = $models->map(function ($report): array {
-            $technician = $report->penugasanPerbaikans->first()?->pengguna?->nama_lengkap;
-            $photo = $report->foto && $this->photoDisk($report->foto) ? route('kerusakan.photo', $report) : null;
+            $penugasan = $report->penugasanPerbaikans->first();
+            $riwayats = $report->riwayatPerbaikans ?? collect();
+            $technician = $penugasan?->pengguna?->nama_lengkap;
+            $photo = $report->foto && $this->photoDisk($report->foto) ? route('kerusakan.photo', $report, false) : null;
+
+            $firstWorkLog = $riwayats->first(fn ($r) => in_array(strtolower($r->status_perbaikan), ['dalam_pengerjaan', 'diproses', 'tertunda', 'selesai'], true));
+            $latestLog = $riwayats->last();
+
+            $tanggalDisposisi = $penugasan?->waktu_penugasan?->toDateString()
+                ?? $riwayats->first()?->waktu_perubahan?->toDateString();
+            $tanggalPengerjaan = $firstWorkLog?->waktu_perubahan?->toDateString()
+                ?? $penugasan?->waktu_perubahan?->toDateString();
+
+            $catatanTeknisi = $penugasan?->catatan ?? $latestLog?->catatan;
+            $alasanTertunda = $penugasan?->alasan_tertunda ?? $latestLog?->alasan_tertunda;
+
+            $photos = [];
+            if ($photo) {
+                $photos[] = [
+                    'src' => $photo,
+                    'label' => 'Foto laporan',
+                    'title' => 'Kondisi yang dilaporkan',
+                    'description' => 'Foto kondisi awal yang dilampirkan pada laporan kerusakan.',
+                    'date' => $report->tanggal_lapor->toDateString(),
+                    'source' => $report->pengguna?->nama_lengkap ?? 'Pelapor',
+                ];
+            }
+
+            $buktiPath = $penugasan?->bukti_perbaikan
+                ?? $riwayats->whereNotNull('bukti_perbaikan')->last()?->bukti_perbaikan;
+            $buktiIsImage = $buktiPath && ! str_ends_with(strtolower($buktiPath), '.pdf');
+            if ($buktiPath && $buktiIsImage && $this->photoDisk($buktiPath)) {
+                $buktiDate = $penugasan?->waktu_perubahan?->toDateString()
+                    ?? $report->tanggal_selesai?->toDateString()
+                    ?? $report->tanggal_lapor->toDateString();
+                $photos[] = [
+                    'src' => route('kerusakan.bukti', $report, false),
+                    'label' => 'Bukti perbaikan',
+                    'title' => 'Dokumentasi penanganan teknisi',
+                    'description' => $catatanTeknisi ?: 'Foto bukti pemeriksaan atau perbaikan fasilitas oleh teknisi.',
+                    'date' => $buktiDate,
+                    'source' => $technician ?? 'Teknisi Pemeliharaan',
+                ];
+            }
 
             return [
                 'id_laporan' => $report->id_laporan,
@@ -53,20 +102,18 @@ class LaporanKerusakanController extends Controller
                 'status_perbaikan' => $report->status_perbaikan,
                 'tanggal_selesai' => $report->tanggal_selesai?->toDateString(),
                 'teknisi' => $technician,
-                // Skema saat ini tidak menyimpan tanggal disposisi/pengerjaan atau foto per tahap.
-                'tanggal_disposisi' => null,
-                'tanggal_pengerjaan' => null,
-                'photos' => $photo ? [[
-                    'src' => $photo, 'label' => 'Foto laporan', 'title' => 'Kondisi yang dilaporkan',
-                    'description' => 'Foto yang dilampirkan pada laporan kerusakan.',
-                    'date' => $report->tanggal_lapor->toDateString(), 'source' => $report->pengguna?->nama_lengkap ?? 'Pelapor',
-                ]] : [],
+                'tanggal_disposisi' => $tanggalDisposisi,
+                'tanggal_pengerjaan' => $tanggalPengerjaan,
+                'catatan_teknisi' => $catatanTeknisi,
+                'alasan_tertunda' => $alasanTertunda,
+                'photos' => $photos,
             ];
         })->all();
         $statuses = [
             'diajukan' => ['label' => 'Laporan Diajukan', 'stage' => 1, 'warna' => 'bg-surface-container-low text-secondary'],
             'ditugaskan' => ['label' => 'Disposisi & Teknisi', 'stage' => 2, 'warna' => 'bg-primary-fixed text-on-primary-fixed-variant'],
             'dalam_pengerjaan' => ['label' => 'Dalam Pengerjaan', 'stage' => 3, 'warna' => 'bg-[#fff3df] text-[#99620a]'],
+            'tertunda' => ['label' => 'Tertunda', 'stage' => 3, 'warna' => 'bg-error-container text-error'],
             'selesai' => ['label' => 'Selesai', 'stage' => 4, 'warna' => 'bg-success-container text-success'],
         ];
         foreach ($models->pluck('status_perbaikan')->unique() as $value) {
@@ -158,6 +205,48 @@ class LaporanKerusakanController extends Controller
         $disk = $laporan->foto ? $this->photoDisk($laporan->foto) : null;
         abort_unless($disk, 404);
 
-        return Storage::disk($disk)->response($laporan->foto, null, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return $this->streamStoredFile($disk, $laporan->foto);
+    }
+
+    public function bukti(Request $request, LaporanKerusakan $laporan): StreamedResponse
+    {
+        abort_unless((int) $laporan->id_pengguna === (int) $request->user()->getAuthIdentifier(), 404);
+        $laporan->loadMissing([
+            'penugasanPerbaikans' => fn ($query) => $query->orderByDesc('id_perbaikan'),
+            'riwayatPerbaikans',
+        ]);
+
+        $buktiPath = $laporan->penugasanPerbaikans->first()?->bukti_perbaikan
+            ?? $laporan->riwayatPerbaikans->whereNotNull('bukti_perbaikan')->last()?->bukti_perbaikan;
+
+        $disk = $buktiPath ? $this->photoDisk($buktiPath) : null;
+        abort_unless($disk && $buktiPath, 404);
+
+        return $this->streamStoredFile($disk, $buktiPath);
+    }
+
+    private function streamStoredFile(string $disk, string $path): StreamedResponse
+    {
+        $mimeType = Storage::disk($disk)->mimeType($path) ?: 'application/octet-stream';
+        $size = Storage::disk($disk)->size($path);
+        $filename = basename($path);
+
+        return response()->stream(function () use ($disk, $path) {
+            if (! app()->runningUnitTests() && ob_get_level() > 0 && ob_get_length() > 0) {
+                ob_clean();
+            }
+
+            $stream = Storage::disk($disk)->readStream($path);
+            if (is_resource($stream)) {
+                fpassthru($stream);
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => $mimeType,
+            'Content-Length' => $size,
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

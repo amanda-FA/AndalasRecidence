@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\GO\SimpanPengecekanRequest;
 use App\Models\DetailPengecekan;
 use App\Models\Fasilitas;
+use App\Models\Gedung;
+use App\Models\LaporanKerusakan;
 use App\Models\PengajuanCheckout;
 use App\Models\Pengecekan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PengecekanKamarGOController extends Controller
 {
@@ -19,21 +22,41 @@ class PengecekanKamarGOController extends Controller
      */
     public function index(Request $request)
     {
-        $statusFilter = $request->query('status', 'semua');
+        $statusFilter = $request->query('status', '');
+        $gedungFilter = $request->query('gedung', 'all');
+        $sort = $request->query('sort', 'terbaru');
         $search = $request->query('search');
+
+        $gedungList = Gedung::orderBy('nama_gedung')->pluck('nama_gedung', 'id_gedung');
 
         $query = PengajuanCheckout::with([
             'penempatanKamar.kamar.gedung',
             'penempatanKamar.pendaftaranHunian.client.pengguna',
             'pengecekan.pengguna',
-        ]);
+        ])
+        ->whereIn('status_pengajuan', [
+            PengajuanCheckout::STATUS_DIAJUKAN,
+            PengajuanCheckout::STATUS_AUDIT_GO,
+            'dalam_pengecekan',
+        ])
+        ->whereDoesntHave('pengecekan', function ($q) {
+            $q->where('status_verifikasi', 'selesai');
+        });
 
         if ($search) {
-            $query->whereHas('penempatanKamar.pendaftaranHunian.client.pengguna', function ($q) use ($search) {
-                $q->where('nama_lengkap', 'like', "%{$search}%")
-                    ->orWhere('username', 'like', "%{$search}%");
-            })->orWhereHas('penempatanKamar.kamar', function ($q) use ($search) {
-                $q->where('nomor_kamar', 'like', "%{$search}%");
+            $query->where(function ($outer) use ($search) {
+                $outer->whereHas('penempatanKamar.pendaftaranHunian.client.pengguna', function ($q) use ($search) {
+                    $q->where('nama_lengkap', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%");
+                })->orWhereHas('penempatanKamar.kamar', function ($q) use ($search) {
+                    $q->where('nomor_kamar', 'like', "%{$search}%");
+                });
+            });
+        }
+
+        if ($gedungFilter && $gedungFilter !== 'all') {
+            $query->whereHas('penempatanKamar.kamar', function ($q) use ($gedungFilter) {
+                $q->where('id_gedung', $gedungFilter);
             });
         }
 
@@ -41,25 +64,25 @@ class PengecekanKamarGOController extends Controller
             $query->where('status_pengajuan', PengajuanCheckout::STATUS_DIAJUKAN);
         } elseif ($statusFilter === 'sedang_diperiksa') {
             $query->whereIn('status_pengajuan', [PengajuanCheckout::STATUS_AUDIT_GO, 'dalam_pengecekan']);
-        } elseif ($statusFilter === 'selesai') {
-            $query->whereIn('status_pengajuan', [
-                PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN,
-                PengajuanCheckout::STATUS_DISETUJUI,
-                'selesai',
-            ]);
         }
 
-        $allCheckouts = (clone $query)->orderByDesc('tanggal_pengajuan')->get();
+        $query->orderBy('tanggal_pengajuan', $sort === 'terlama' ? 'asc' : 'desc')
+              ->orderBy('id_pengajuan', $sort === 'terlama' ? 'asc' : 'desc');
+        $allCheckouts = $query->get();
 
         $stats = [
-            'total' => PengajuanCheckout::count(),
-            'menunggu' => PengajuanCheckout::where('status_pengajuan', PengajuanCheckout::STATUS_DIAJUKAN)->count(),
-            'sedang_diperiksa' => PengajuanCheckout::whereIn('status_pengajuan', [PengajuanCheckout::STATUS_AUDIT_GO, 'dalam_pengecekan'])->count(),
-            'selesai' => PengajuanCheckout::whereIn('status_pengajuan', [
-                PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN,
-                PengajuanCheckout::STATUS_DISETUJUI,
-                'selesai',
-            ])->count(),
+            'total' => PengajuanCheckout::whereIn('status_pengajuan', [
+                PengajuanCheckout::STATUS_DIAJUKAN,
+                PengajuanCheckout::STATUS_AUDIT_GO,
+                'dalam_pengecekan',
+            ])->whereDoesntHave('pengecekan', fn ($q) => $q->where('status_verifikasi', 'selesai'))->count(),
+            'menunggu' => PengajuanCheckout::where('status_pengajuan', PengajuanCheckout::STATUS_DIAJUKAN)
+                ->whereDoesntHave('pengecekan', fn ($q) => $q->where('status_verifikasi', 'selesai'))
+                ->count(),
+            'sedang_diperiksa' => PengajuanCheckout::whereIn('status_pengajuan', [PengajuanCheckout::STATUS_AUDIT_GO, 'dalam_pengecekan'])
+                ->whereDoesntHave('pengecekan', fn ($q) => $q->where('status_verifikasi', 'selesai'))
+                ->count(),
+            'selesai' => Pengecekan::where('status_verifikasi', 'selesai')->count(),
         ];
 
         // Format data untuk view
@@ -72,26 +95,34 @@ class PengecekanKamarGOController extends Controller
             $pengecekan = $checkout->pengecekan;
 
             $statusPengajuan = $checkout->status_pengajuan;
+            $statusSlug = 'menunggu';
             $statusLabel = 'Menunggu Pengecekan';
             $statusBadge = 'bg-[#C97D1A]/10 text-[#C97D1A] border-[#C97D1A]/20';
 
             if (in_array($statusPengajuan, [PengajuanCheckout::STATUS_AUDIT_GO, 'dalam_pengecekan'], true)) {
+                $statusSlug = 'sedang_diperiksa';
                 $statusLabel = 'Sedang Diperiksa';
                 $statusBadge = 'bg-secondary/10 text-secondary border-secondary/20';
             } elseif (in_array($statusPengajuan, [PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN, PengajuanCheckout::STATUS_DISETUJUI, 'selesai'], true)) {
+                $statusSlug = 'selesai';
                 $statusLabel = 'Pemeriksaan Selesai';
                 $statusBadge = 'bg-success/10 text-success border-success/20';
             }
 
+            $tglFormat = $checkout->tanggal_rencanaKeluar ? Carbon::parse($checkout->tanggal_rencanaKeluar)->translatedFormat('d M Y') : '-';
+
             return [
                 'id_pengajuan' => $checkout->id_pengajuan,
                 'no_audit' => '#CHK-' . now()->format('Y') . '-' . str_pad($checkout->id_pengajuan, 4, '0', STR_PAD_LEFT),
+                'nama' => $pengguna?->nama_lengkap ?? 'Mahasiswa',
                 'nama_mahasiswa' => $pengguna?->nama_lengkap ?? 'Mahasiswa',
                 'nim' => $client?->nomor_identitas ?? '-',
                 'gedung' => $gedung?->nama_gedung ?? 'Gedung Asrama',
                 'kamar' => $kamar?->nomor_kamar ?? '-',
                 'bed' => $penempatan?->nomor_bed ? 'Bed ' . chr(64 + $penempatan->nomor_bed) : 'Bed A',
-                'tanggal_rencanaKeluar' => $checkout->tanggal_rencanaKeluar ? Carbon::parse($checkout->tanggal_rencanaKeluar)->translatedFormat('d M Y') : '-',
+                'tanggal_checkout_formatted' => $tglFormat,
+                'tanggal_rencanaKeluar' => $tglFormat,
+                'status' => $statusSlug,
                 'status_pengajuan' => $statusPengajuan,
                 'status_label' => $statusLabel,
                 'status_badge' => $statusBadge,
@@ -101,7 +132,7 @@ class PengecekanKamarGOController extends Controller
             ];
         });
 
-        return view('go.pengecekan-kamar', compact('antrean', 'stats', 'statusFilter'));
+        return view('go.pengecekan-kamar', compact('antrean', 'stats', 'statusFilter', 'gedungList', 'gedungFilter', 'sort'));
     }
 
     /**
@@ -154,16 +185,67 @@ class PengecekanKamarGOController extends Controller
         $fasilitasKamar = $kamar?->fasilitas ?? collect();
         $nomorAudit = '#CHK-' . now()->format('Y') . '-' . str_pad($checkout->id_pengajuan, 4, '0', STR_PAD_LEFT);
 
+        $gedungPrefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $gedung?->nama_gedung ?? 'ASR') ?: 'ASR', 0, 3));
+        $bedLetter = $penempatan?->nomor_bed ? chr(64 + $penempatan->nomor_bed) : 'A';
+        $rfidCode = sprintf('RFID-%s-%s%s', $gedungPrefix, str_pad((string) ($kamar?->nomor_kamar ?? '000'), 4, '0', STR_PAD_LEFT), $bedLetter);
+
+        // Map saved checklist states from detail_pengecekan
+        $savedChecklist = [];
+        $keywordMap = [
+            'dinding_plafon' => ['dinding', 'plafon'],
+            'pintu_handel'   => ['pintu', 'handel'],
+            'jendela_lantai' => ['jendela', 'keramik'],
+            'tempat_tidur'   => ['tempat tidur', 'dipan', 'kasur'],
+            'lemari_pakaian' => ['lemari'],
+            'meja_kursi'     => ['meja', 'kursi'],
+            'ac_split'       => ['ac split', 'ac'],
+            'kelistrikan'    => ['kelistrikan', 'sakelar', 'lampu', 'mcb'],
+            'sanitasi'       => ['kamar mandi', 'sanitasi'],
+        ];
+
+        if ($pengecekan) {
+            foreach ($pengecekan->detailPengecekans as $detail) {
+                $haystack = strtolower(($detail->fasilitas?->nama_fasilitas ?? '') . ' ' . ($detail->keterangan ?? ''));
+                foreach ($keywordMap as $itemKey => $keywords) {
+                    foreach ($keywords as $kw) {
+                        if (str_contains($haystack, $kw)) {
+                            if ($detail->kondisi === 'rusak') {
+                                $savedChecklist[$itemKey] = str_contains($haystack, 'rusak berat') ? 'rusak_berat' : 'rusak_ringan';
+                            } else {
+                                $savedChecklist[$itemKey] = 'baik';
+                            }
+                            break 2;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Ambil tiket laporan kerusakan terkait pengajuan/kamar ini
+        $tiketsTerkait = LaporanKerusakan::with('fasilitas')
+            ->where(function ($q) use ($nomorAudit, $kamar) {
+                $q->where('deskripsi', 'like', "%{$nomorAudit}%");
+                if ($kamar) {
+                    $q->orWhereHas('fasilitas', fn ($fq) => $fq->where('id_kamar', $kamar->id_kamar));
+                }
+            })
+            ->latest('id_laporan')
+            ->get();
+
         return view('go.form-pengecekan', compact(
             'checkout',
             'penempatan',
             'kamar',
             'gedung',
+            'client',
             'pengguna',
             'pengecekan',
             'petugas',
             'fasilitasKamar',
-            'nomorAudit'
+            'nomorAudit',
+            'rfidCode',
+            'savedChecklist',
+            'tiketsTerkait'
         ));
     }
 
@@ -186,6 +268,8 @@ class PengecekanKamarGOController extends Controller
                     'status_verifikasi' => 'draft',
                 ]
             );
+
+            $this->simpanFotoLapangan($request, $checkout->id_pengajuan);
 
             // Simpan catatan dan status draf
             $pengecekan->update([
@@ -226,17 +310,27 @@ class PengecekanKamarGOController extends Controller
                 ]
             );
 
+            $this->simpanFotoLapangan($request, $checkout->id_pengajuan);
+
             // Simpan detail checklist fasilitas
             $hasilKondisi = $this->simpanDetailChecklist($pengecekan, $checkout, $request->all());
 
             // Tentukan kesimpulan kondisi kamar (baik, rusak_ringan, rusak_berat)
             $kondisiAkhir = $request->kondisi_kamar ?: $hasilKondisi;
 
+            $catatanFinal = trim((string) ($request->catatan ?? ''));
+            if ($request->input('rfid_valid') === 'kendala' && !str_contains(strtolower($catatanFinal), 'rfid bermasalah')) {
+                $catatanFinal = trim($catatanFinal . ' [RFID Bermasalah]');
+            }
+            if (in_array($request->input('kunci_fisik'), ['sebagian', 'hilang'], true) && !str_contains(strtolower($catatanFinal), 'kunci belum')) {
+                $catatanFinal = trim($catatanFinal . ' [Kunci Belum Lengkap]');
+            }
+
             $pengecekan->update([
                 'id_pengguna' => $user->id_pengguna,
                 'tanggal_cek' => Carbon::today('Asia/Jakarta'),
                 'kondisi_kamar' => $kondisiAkhir,
-                'catatan' => $request->catatan ?? '',
+                'catatan' => $catatanFinal,
                 'status_verifikasi' => 'selesai',
             ]);
 
@@ -246,8 +340,26 @@ class PengecekanKamarGOController extends Controller
             ]);
 
             return redirect()->route('go.pengecekan-kamar.index')
-                ->with('success', 'Pemeriksaan kamar berhasil difinalisasi dan diteruskan ke Fasilitator untuk persetujuan bebas asrama.');
+                ->with('success', 'Pemeriksaan kamar berhasil diselesaikan, dipindahkan ke Riwayat Pengecekan, dan diteruskan ke Fasilitator.');
         });
+    }
+
+    /**
+     * Menyimpan file dokumentasi foto lapangan ke storage public.
+     */
+    private function simpanFotoLapangan(Request $request, int $idPengajuan): void
+    {
+        if (!$request->hasFile('foto_lapangan')) {
+            return;
+        }
+
+        foreach ($request->file('foto_lapangan') as $slot => $file) {
+            if ($file && $file->isValid()) {
+                $ext = $file->getClientOriginalExtension() ?: 'jpg';
+                $filename = $slot . '_' . time() . '.' . $ext;
+                Storage::disk('public')->putFileAs("pengecekan/{$idPengajuan}", $file, $filename);
+            }
+        }
     }
 
     /**

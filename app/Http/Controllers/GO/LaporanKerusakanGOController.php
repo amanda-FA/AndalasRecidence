@@ -5,6 +5,8 @@ namespace App\Http\Controllers\GO;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GO\SimpanLaporanKerusakanRequest;
 use App\Models\Fasilitas;
+use App\Models\Gedung;
+use App\Models\Kamar;
 use App\Models\LaporanKerusakan;
 use App\Models\PengajuanCheckout;
 use Carbon\Carbon;
@@ -24,6 +26,7 @@ class LaporanKerusakanGOController extends Controller
             'fasilitas.kamar.gedung',
             'fasilitas.gedung',
             'pengguna',
+            'penugasanPerbaikans' => fn ($q) => $q->orderByDesc('id_perbaikan'),
             'penugasanPerbaikans.pengguna',
         ]);
 
@@ -31,12 +34,12 @@ class LaporanKerusakanGOController extends Controller
             $query->where('status_perbaikan', $statusFilter);
         }
 
-        $laporans = $query->orderByDesc('tanggal_lapor')->get();
+        $laporans = $query->orderByDesc('tanggal_lapor')->orderByDesc('id_laporan')->get();
 
         $stats = [
             'total' => LaporanKerusakan::count(),
             'menunggu_disposisi' => LaporanKerusakan::where('status_perbaikan', 'diajukan')->count(),
-            'dalam_perbaikan' => LaporanKerusakan::whereIn('status_perbaikan', ['ditugaskan', 'dalam_pengerjaan'])->count(),
+            'dalam_perbaikan' => LaporanKerusakan::whereIn('status_perbaikan', ['ditugaskan', 'dalam_pengerjaan', 'tertunda'])->count(),
             'selesai' => LaporanKerusakan::where('status_perbaikan', 'selesai')->count(),
         ];
 
@@ -50,14 +53,16 @@ class LaporanKerusakanGOController extends Controller
                 'diajukan' => ['label' => 'Menunggu Disposisi', 'color' => 'bg-error/10 text-error'],
                 'ditugaskan' => ['label' => 'Ditugaskan ke Teknisi', 'color' => 'bg-secondary/10 text-secondary'],
                 'dalam_pengerjaan' => ['label' => 'Dalam Perbaikan', 'color' => 'bg-[#C97D1A]/10 text-[#C97D1A]'],
+                'tertunda' => ['label' => 'Tertunda', 'color' => 'bg-error/10 text-error'],
                 'selesai' => ['label' => 'Selesai Diperbaiki', 'color' => 'bg-success/10 text-success'],
             ];
 
             $st = $statusMap[$laporan->status_perbaikan] ?? ['label' => ucfirst($laporan->status_perbaikan), 'color' => 'bg-surface-container text-on-surface'];
+            $tahunTiket = $laporan->tanggal_lapor ? Carbon::parse($laporan->tanggal_lapor)->format('Y') : now()->format('Y');
 
             return [
                 'id_laporan' => $laporan->id_laporan,
-                'nomor_tiket' => 'TKT-' . now()->format('Y') . '-' . str_pad($laporan->id_laporan, 4, '0', STR_PAD_LEFT),
+                'nomor_tiket' => 'TKT-' . $tahunTiket . '-' . str_pad($laporan->id_laporan, 4, '0', STR_PAD_LEFT),
                 'fasilitas' => $fasilitas?->nama_fasilitas ?? 'Fasilitas Hunian',
                 'kamar' => $kamar?->nomor_kamar ?? '-',
                 'gedung' => $gedung?->nama_gedung ?? '-',
@@ -70,7 +75,9 @@ class LaporanKerusakanGOController extends Controller
             ];
         });
 
-        return view('go.laporan-kerusakan', compact('stats', 'tikets', 'statusFilter'));
+        $fasilitasList = Fasilitas::with(['kamar', 'gedung'])->where('aktif', 1)->get();
+
+        return view('go.laporan-kerusakan', compact('stats', 'tikets', 'statusFilter', 'fasilitasList'));
     }
 
     /**
@@ -79,7 +86,7 @@ class LaporanKerusakanGOController extends Controller
     public function create(Request $request)
     {
         $idPengajuan = $request->query('pengajuan_id');
-        $komponen = $request->query('komponen', 'ac_split');
+        $komponen = $request->query('komponen', 'ac');
 
         $checkout = null;
         if ($idPengajuan) {
@@ -90,36 +97,50 @@ class LaporanKerusakanGOController extends Controller
             ])->find($idPengajuan);
         }
 
-        if (!$checkout) {
-            $checkout = PengajuanCheckout::with([
-                'penempatanKamar.kamar.gedung',
-                'penempatanKamar.pendaftaranHunian.client.pengguna',
-                'pengecekan',
-            ])->first();
-        }
-
         $penempatan = $checkout?->penempatanKamar;
         $kamar = $penempatan?->kamar;
         $gedung = $kamar?->gedung;
         $client = $penempatan?->pendaftaranHunian?->client;
         $pengguna = $client?->pengguna;
-        $nomorAudit = '#CHK-' . now()->format('Y') . '-' . str_pad($checkout?->id_pengajuan ?? 1, 4, '0', STR_PAD_LEFT);
+        $nomorAudit = $checkout
+            ? '#CHK-' . now()->format('Y') . '-' . str_pad($checkout->id_pengajuan, 4, '0', STR_PAD_LEFT)
+            : null;
 
-        // Ambil daftar fasilitas yang tersedia untuk kamar dan gedung ini
-        $fasilitasQuery = Fasilitas::where(function ($q) use ($kamar, $gedung) {
-            if ($kamar) {
-                $q->where('id_kamar', $kamar->id_kamar);
-            }
-            if ($gedung) {
-                $q->orWhere('id_gedung', $gedung->id_gedung);
-            }
+        $gedungs = Gedung::with([
+            'kamars' => fn ($q) => $q->orderBy('nomor_kamar'),
+            'kamars.penempatanKamars' => fn ($q) => $q->where('status_penempatan', 'aktif')
+                ->whereNull('tanggal_keluar')
+                ->with('pendaftaranHunian.client.pengguna'),
+        ])->orderBy('nama_gedung')->get();
+
+        $gedungJson = $gedungs->mapWithKeys(function ($g) {
+            return [
+                $g->id_gedung => [
+                    'id' => $g->id_gedung,
+                    'nama' => $g->nama_gedung,
+                    'keterangan' => $g->keterangan ?? 'Asrama Universitas Andalas',
+                    'kamars' => $g->kamars->map(function ($k) {
+                        $occupants = $k->penempatanKamars->map(function ($pk) {
+                            $cl = $pk->pendaftaranHunian?->client;
+                            $pg = $cl?->pengguna;
+                            if (!$pg) {
+                                return null;
+                            }
+                            return $pg->nama_lengkap . ($cl?->nomor_identitas ? ' (NIM: ' . $cl->nomor_identitas . ')' : '');
+                        })->filter()->values();
+
+                        return [
+                            'id' => $k->id_kamar,
+                            'nomor' => $k->nomor_kamar,
+                            'lantai' => $k->lantai,
+                            'penghuni' => $occupants->isNotEmpty()
+                                ? $occupants->implode(', ')
+                                : 'Belum ada penghuni aktif di kamar ini',
+                        ];
+                    })->values(),
+                ],
+            ];
         });
-
-        $fasilitas = $fasilitasQuery->get();
-
-        if ($fasilitas->isEmpty()) {
-            $fasilitas = Fasilitas::limit(15)->get();
-        }
 
         return view('go.form-laporan-kerusakan', compact(
             'checkout',
@@ -130,7 +151,8 @@ class LaporanKerusakanGOController extends Controller
             'pengguna',
             'nomorAudit',
             'komponen',
-            'fasilitas'
+            'gedungs',
+            'gedungJson'
         ));
     }
 
@@ -141,9 +163,36 @@ class LaporanKerusakanGOController extends Controller
     {
         return DB::transaction(function () use ($request) {
             $user = auth()->user();
-            $fasilitas = Fasilitas::with('kamar')->findOrFail($request->id_fasilitas);
 
-            // Handle upload file foto bukti
+            if ($request->filled('id_fasilitas')) {
+                $fasilitas = Fasilitas::with('kamar.gedung', 'gedung')->findOrFail($request->id_fasilitas);
+            } else {
+                $namaKomponen = trim($request->nama_komponen ?: 'Fasilitas Hunian');
+                $kamarId = $request->filled('id_kamar') ? (int) $request->id_kamar : null;
+                $gedungId = (int) $request->id_gedung;
+
+                // Cari fasilitas yang sudah terdaftar di lokasi dan nama yang sama, atau buat entri baru
+                $fasilitas = Fasilitas::where('id_gedung', $gedungId)
+                    ->where('id_kamar', $kamarId)
+                    ->whereRaw('LOWER(nama_fasilitas) = ?', [strtolower($namaKomponen)])
+                    ->first();
+
+                if (!$fasilitas) {
+                    $fasilitas = Fasilitas::create([
+                        'id_gedung' => $gedungId,
+                        'id_kamar' => $kamarId,
+                        'nama_fasilitas' => $namaKomponen,
+                        'kondisi' => 'Rusak',
+                        'aktif' => 1,
+                        'lingkup' => $kamarId ? 'kamar' : 'gedung',
+                    ]);
+                } else {
+                    $fasilitas->update(['kondisi' => 'Rusak']);
+                }
+                $fasilitas->load('kamar.gedung', 'gedung');
+            }
+
+            // Upload foto utama dan simpan foto tambahan bila ada
             $fotoPath = null;
             if ($request->hasFile('foto')) {
                 $fotoPath = $request->file('foto')->store('kerusakan', 'public');
@@ -157,27 +206,54 @@ class LaporanKerusakanGOController extends Controller
                 $fotoPath = $request->file('foto_tambahan')->store('kerusakan', 'public');
             }
 
-            // Standarisasi Format Deskripsi Kerusakan sesuai Catatan Teknis 2:
-            // "[Pengecekan Kamar #CHK-xxx] {nama_fasilitas} rusak per temuan audit GO: {judul}. {detail} [Urgensi: ...]"
-            $auditRef = $request->id_pengajuan
-                ? ('#CHK-' . now()->format('Y') . '-' . str_pad($request->id_pengajuan, 4, '0', STR_PAD_LEFT))
-                : 'AUDIT-GO';
+            if ($fotoPath) {
+                if ($request->hasFile('foto_ruang') && $request->hasFile('foto')) {
+                    $request->file('foto_ruang')->store('kerusakan', 'public');
+                }
+                if ($request->hasFile('foto_tambahan') && ($request->hasFile('foto') || $request->hasFile('foto_ruang'))) {
+                    $request->file('foto_tambahan')->store('kerusakan', 'public');
+                }
+            }
 
-            $namaFasilitas = $fasilitas->nama_fasilitas;
+            // Standarisasi Format Deskripsi Kerusakan sesuai Catatan Teknis 2
+            $sumberLabels = [
+                'checkout' => 'Pengecekan Kamar',
+                'routine' => 'Pemeriksaan Rutin GO',
+                'resident' => 'Laporan Langsung Penghuni',
+            ];
+            $sumberText = $sumberLabels[$request->sumber_temuan ?? ($request->id_pengajuan ? 'checkout' : 'routine')] ?? 'Temuan GO';
+
+            $auditRef = $request->id_pengajuan
+                ? ('[Pengecekan Kamar #CHK-' . now()->format('Y') . '-' . str_pad($request->id_pengajuan, 4, '0', STR_PAD_LEFT) . ']')
+                : "[Laporan GO - {$sumberText}]";
+
+            $sumber = $request->sumber_temuan ?? ($request->id_pengajuan ? 'checkout' : 'routine');
+            $penghuniTag = ($sumber !== 'routine' && $request->filled('penghuni_terkait') && !str_contains($request->penghuni_terkait, 'Belum ada penghuni aktif'))
+                ? ' [Penghuni: ' . trim($request->penghuni_terkait) . ']'
+                : '';
+
+            $namaFasilitas = $request->nama_komponen ? trim($request->nama_komponen) : $fasilitas->nama_fasilitas;
             $judul = $request->judul_kerusakan ? trim($request->judul_kerusakan) . '. ' : '';
             $detail = trim($request->deskripsi);
-            $urgensi = $request->tingkat_urgensi ? ' [Urgensi: ' . strtoupper($request->tingkat_urgensi) . ']' : '';
+            $kategori = $request->kategori_kerusakan ? ' [Kategori: ' . strtoupper(trim($request->kategori_kerusakan)) . ']' : '';
             $aset = $request->kode_aset ? ' [Kode Aset: ' . trim($request->kode_aset) . ']' : '';
-            $disposisi = $request->catatan_disposisi ? ' [Catatan Disposisi: ' . trim($request->catatan_disposisi) . ']' : '';
+            $urgensi = $request->tingkat_urgensi ? ' [Urgensi: ' . strtoupper($request->tingkat_urgensi) . ']' : '';
+            $dampak = $request->dampak_operasional === 'kritis' ? ' [Dampak: Kamar Butuh Relokasi]' : '';
+            $teknisi = $request->tim_teknisi ? ' [Disposisi: ' . trim($request->tim_teknisi) . ']' : '';
+            $disposisi = $request->catatan_disposisi ? ' [Catatan Alat/Part: ' . trim($request->catatan_disposisi) . ']' : '';
 
             $standardizedDeskripsi = sprintf(
-                '[Pengecekan Kamar %s] Fasilitas %s rusak per temuan audit GO: %s%s%s%s%s',
+                '%s Fasilitas %s rusak per temuan GO: %s%s%s%s%s%s%s%s%s',
                 $auditRef,
                 $namaFasilitas,
                 $judul,
                 $detail,
+                $penghuniTag,
+                $kategori,
                 $aset,
                 $urgensi,
+                $dampak,
+                $teknisi,
                 $disposisi
             );
 
@@ -193,8 +269,9 @@ class LaporanKerusakanGOController extends Controller
             ]);
 
             // Jika fasilitas melekat pada kamar tertentu, perbarui status kamar menjadi dalam_perbaikan
-            if ($fasilitas->kamar) {
-                $fasilitas->kamar->update(['status_kamar' => 'dalam_perbaikan']);
+            $kamarTarget = $fasilitas->kamar ?? ($request->filled('id_kamar') ? Kamar::find($request->id_kamar) : null);
+            if ($kamarTarget) {
+                $kamarTarget->update(['status_kamar' => 'dalam_perbaikan']);
             }
 
             $nomorTiket = 'TKT-' . now()->format('Y') . '-' . str_pad($laporan->id_laporan, 4, '0', STR_PAD_LEFT);

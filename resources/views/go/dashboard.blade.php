@@ -1,110 +1,116 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard General Officer')
+@section('title', 'Dashboard General Officer - Andalas Residence')
 
 @section('navbar-left')
-    <span class="material-symbols-outlined">shield_person</span>
-    <span class="font-title-md">General Officer</span>
+    <div class="flex items-center gap-space-sm text-on-surface">
+        <span class="material-symbols-outlined text-secondary text-[22px]">shield_person</span>
+        <span class="font-title-md text-title-md">General Officer</span>
+    </div>
 @endsection
 
 @section('content')
-<div class="bg-surface-container-lowest min-h-screen" style="padding: var(--space-lg);">
+<div class="w-full max-w-[1280px] mx-auto flex flex-col gap-space-lg">
 
     {{-- Header --}}
-    <div style="margin-bottom: var(--space-xl);">
-        <h1 class="font-headline-lg text-primary" style="margin-bottom: var(--space-xs);">Dashboard General Officer</h1>
-        <p class="font-body-md text-on-surface-variant">Pantau dan kelola seluruh pengecekan kamar asrama secara real-time.</p>
+    <div class="flex flex-col gap-1">
+        <h1 class="font-headline-md text-headline-md lg:text-[28px] text-primary font-bold">Dashboard General Officer</h1>
+        <p class="font-body-md text-body-md text-on-surface-variant">Pantau dan kelola seluruh pengecekan kamar asrama serta tindak lanjut kerusakan fasilitas.</p>
     </div>
 
     {{-- Stat Cards --}}
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-md); margin-bottom: var(--space-xl);">
-
-        {{-- Menunggu Pengecekan --}}
-        <div class="bg-surface-container-lowest" style="border-radius: 16px; padding: var(--space-lg); border: 1px solid var(--outline-variant);">
-            <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
-                <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 24px;">pending_actions</span>
-                <span class="font-label-md text-on-surface-variant">Menunggu Pengecekan</span>
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+        <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30 shadow-brand-card">
+            <div class="flex items-center justify-between">
+                <span class="font-label-md text-label-md text-on-surface-variant">Menunggu Pengecekan</span>
+                <span class="material-symbols-outlined text-amber-600 text-[22px]">pending_actions</span>
             </div>
-            <span class="font-headline-lg text-primary">{{ $stats['menunggu'] ?? 0 }}</span>
+            <p class="text-3xl font-bold text-primary mt-3">{{ $stats['menunggu'] ?? 0 }}</p>
+            <p class="font-caption-sm text-caption-sm text-on-surface-variant mt-1">Antrean baru check-out</p>
         </div>
 
-        {{-- Sedang Diperiksa --}}
-        <div class="bg-surface-container-lowest" style="border-radius: 16px; padding: var(--space-lg); border: 1px solid var(--outline-variant);">
-            <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
-                <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 24px;">search</span>
-                <span class="font-label-md text-on-surface-variant">Sedang Diperiksa</span>
+        <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30 shadow-brand-card">
+            <div class="flex items-center justify-between">
+                <span class="font-label-md text-label-md text-on-surface-variant">Sedang Diperiksa</span>
+                <span class="material-symbols-outlined text-secondary text-[22px]">search</span>
             </div>
-            <span class="font-headline-lg text-primary">{{ $stats['sedang_diperiksa'] ?? 0 }}</span>
+            <p class="text-3xl font-bold text-secondary mt-3">{{ $stats['sedang_diperiksa'] ?? 0 }}</p>
+            <p class="font-caption-sm text-caption-sm text-on-surface-variant mt-1">Audit aktif / draf lapangan</p>
         </div>
 
-        {{-- Pengecekan Selesai --}}
-        <div class="bg-surface-container-lowest" style="border-radius: 16px; padding: var(--space-lg); border: 1px solid var(--outline-variant);">
-            <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
-                <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 24px;">task_alt</span>
-                <span class="font-label-md text-on-surface-variant">Pengecekan Selesai</span>
+        <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30 shadow-brand-card">
+            <div class="flex items-center justify-between">
+                <span class="font-label-md text-label-md text-on-surface-variant">Pengecekan Selesai</span>
+                <span class="material-symbols-outlined text-success text-[22px]">task_alt</span>
             </div>
-            <span class="font-headline-lg text-primary">{{ $stats['selesai'] ?? 0 }}</span>
+            <p class="text-3xl font-bold text-success mt-3">{{ $stats['selesai'] ?? 0 }}</p>
+            <p class="font-caption-sm text-caption-sm text-on-surface-variant mt-1">Diteruskan ke Fasilitator</p>
         </div>
 
-        {{-- Kerusakan Ditemukan --}}
-        <div class="bg-surface-container-lowest" style="border-radius: 16px; padding: var(--space-lg); border: 1px solid var(--outline-variant);">
-            <div style="display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm);">
-                <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 24px;">report_problem</span>
-                <span class="font-label-md text-on-surface-variant">Kerusakan Ditemukan</span>
+        <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30 shadow-brand-card">
+            <div class="flex items-center justify-between">
+                <span class="font-label-md text-label-md text-on-surface-variant">Kerusakan Ditemukan</span>
+                <span class="material-symbols-outlined text-error text-[22px]">report_problem</span>
             </div>
-            <span class="font-headline-lg text-primary">{{ $stats['kerusakan'] ?? 0 }}</span>
+            <p class="text-3xl font-bold text-error mt-3">{{ $stats['kerusakan'] ?? 0 }}</p>
+            <p class="font-caption-sm text-caption-sm text-on-surface-variant mt-1">Total tiket kerusakan tercatat</p>
         </div>
     </div>
 
     {{-- Quick Actions --}}
-    <div style="margin-bottom: var(--space-xl);">
-        <h2 class="font-headline-sm text-primary" style="margin-bottom: var(--space-md);">Aksi Cepat</h2>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-md);">
-
-            <a href="{{ route('go.pengecekan-kamar.index') }}" class="bg-surface-container-lowest" style="display: flex; align-items: center; gap: var(--space-md); padding: var(--space-lg); border-radius: 16px; border: 1px solid var(--outline-variant); text-decoration: none; transition: box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
-                <span class="material-symbols-outlined bg-secondary text-on-secondary" style="padding: var(--space-sm); border-radius: 12px; font-size: 28px;">door_open</span>
+    <div class="flex flex-col gap-space-sm">
+        <h2 class="font-headline-sm text-[18px] text-primary font-bold">Aksi Cepat</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+            <a href="{{ route('go.pengecekan-kamar.index') }}"
+               class="bg-surface-container-lowest flex items-center gap-space-md p-space-lg rounded-2xl border border-outline-variant/30 hover:border-secondary hover:shadow-brand-card transition-all">
+                <span class="material-symbols-outlined bg-secondary text-on-secondary p-space-sm rounded-xl text-[26px] shrink-0">door_open</span>
                 <div>
-                    <span class="font-title-md text-primary" style="display: block;">Pengecekan Kamar</span>
-                    <span class="font-body-md text-on-surface-variant">Mulai inspeksi kamar check-out</span>
+                    <span class="font-title-md text-title-md text-primary block">Antrean Pengecekan Kamar</span>
+                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">Mulai inspeksi kamar check-out</span>
                 </div>
             </a>
 
-            <a href="{{ route('go.laporan-kerusakan.index') }}" class="bg-surface-container-lowest" style="display: flex; align-items: center; gap: var(--space-md); padding: var(--space-lg); border-radius: 16px; border: 1px solid var(--outline-variant); text-decoration: none; transition: box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
-                <span class="material-symbols-outlined bg-secondary text-on-secondary" style="padding: var(--space-sm); border-radius: 12px; font-size: 28px;">build</span>
+            <a href="{{ route('go.laporan-kerusakan.index') }}"
+               class="bg-surface-container-lowest flex items-center gap-space-md p-space-lg rounded-2xl border border-outline-variant/30 hover:border-secondary hover:shadow-brand-card transition-all">
+                <span class="material-symbols-outlined bg-secondary text-on-secondary p-space-sm rounded-xl text-[26px] shrink-0">build</span>
                 <div>
-                    <span class="font-title-md text-primary" style="display: block;">Laporan Kerusakan</span>
-                    <span class="font-body-md text-on-surface-variant">Kelola tiket kerusakan fasilitas</span>
+                    <span class="font-title-md text-title-md text-primary block">Pelaporan Kerusakan</span>
+                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">Kelola tiket kerusakan fasilitas</span>
                 </div>
             </a>
 
-            <a href="{{ route('go.riwayat-pengecekan.index') }}" class="bg-surface-container-lowest" style="display: flex; align-items: center; gap: var(--space-md); padding: var(--space-lg); border-radius: 16px; border: 1px solid var(--outline-variant); text-decoration: none; transition: box-shadow 0.2s;" onmouseover="this.style.boxShadow='0 2px 8px rgba(0,0,0,0.08)'" onmouseout="this.style.boxShadow='none'">
-                <span class="material-symbols-outlined bg-secondary text-on-secondary" style="padding: var(--space-sm); border-radius: 12px; font-size: 28px;">history</span>
+            <a href="{{ route('go.riwayat-pengecekan.index') }}"
+               class="bg-surface-container-lowest flex items-center gap-space-md p-space-lg rounded-2xl border border-outline-variant/30 hover:border-secondary hover:shadow-brand-card transition-all">
+                <span class="material-symbols-outlined bg-secondary text-on-secondary p-space-sm rounded-xl text-[26px] shrink-0">history</span>
                 <div>
-                    <span class="font-title-md text-primary" style="display: block;">Riwayat Pengecekan</span>
-                    <span class="font-body-md text-on-surface-variant">Lihat histori audit kamar</span>
+                    <span class="font-title-md text-title-md text-primary block">Arsip Berita Acara</span>
+                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">Lihat histori audit kamar</span>
                 </div>
             </a>
         </div>
     </div>
 
     {{-- Pengecekan Kamar Terbaru Table --}}
-    <div class="bg-surface-container-lowest" style="border-radius: 16px; border: 1px solid var(--outline-variant); overflow: hidden;">
-        <div style="padding: var(--space-lg); border-bottom: 1px solid var(--outline-variant);">
-            <h2 class="font-headline-sm text-primary">Pengecekan Kamar Terbaru</h2>
+    <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
+        <div class="p-space-lg border-b border-outline-variant/25 flex items-center justify-between gap-space-sm">
+            <h2 class="font-headline-sm text-[18px] text-primary font-bold">Pengecekan Kamar Terbaru</h2>
+            <a href="{{ route('go.pengecekan-kamar.index') }}" class="font-label-md text-label-md text-secondary hover:underline">
+                Lihat Semua Antrean &rarr;
+            </a>
         </div>
 
-        <div style="overflow-x: auto;">
-            <table style="width: 100%; border-collapse: collapse;">
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
                 <thead>
-                    <tr style="border-bottom: 1px solid var(--outline-variant);">
-                        <th class="font-label-md text-on-surface-variant" style="padding: var(--space-sm) var(--space-md); text-align: left;">Pemohon</th>
-                        <th class="font-label-md text-on-surface-variant" style="padding: var(--space-sm) var(--space-md); text-align: left;">Gedung / Kamar</th>
-                        <th class="font-label-md text-on-surface-variant" style="padding: var(--space-sm) var(--space-md); text-align: left;">Tanggal Check-out</th>
-                        <th class="font-label-md text-on-surface-variant" style="padding: var(--space-sm) var(--space-md); text-align: left;">Status</th>
-                        <th class="font-label-md text-on-surface-variant" style="padding: var(--space-sm) var(--space-md); text-align: center;">Aksi</th>
+                    <tr class="border-b border-outline-variant/25 bg-surface-container-low/40">
+                        <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Pemohon</th>
+                        <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Gedung / Kamar</th>
+                        <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Tanggal Check-out</th>
+                        <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Status</th>
+                        <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-center">Aksi</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody class="divide-y divide-outline-variant/20">
                     @forelse ($pengecekanTerbaru as $item)
                         @php
                             $namaPemohon = is_array($item) ? ($item['nama'] ?? '-') : ($item->pengguna->nama_lengkap ?? '-');
@@ -112,67 +118,61 @@
                             $tglCheckout = is_array($item) ? ($item['tanggal_checkout'] ?? '-') : (\Carbon\Carbon::parse($item->tanggal_checkout ?? now())->format('d M Y'));
                             $statusVal = is_array($item) ? ($item['status'] ?? 'menunggu') : ($item->status ?? 'menunggu');
                             $idPengajuan = is_array($item) ? ($item['id_pengajuan'] ?? 1) : ($item->id_pengajuan ?? 1);
+
+                            $badgeClass = match ($statusVal) {
+                                'selesai' => 'bg-success-container text-on-success-container',
+                                'dalam_pengecekan', 'sedang_diperiksa' => 'bg-secondary/15 text-secondary',
+                                default => 'bg-amber-500/15 text-amber-800',
+                            };
+                            $statusLabel = match ($statusVal) {
+                                'selesai' => 'Selesai Pengecekan',
+                                'dalam_pengecekan', 'sedang_diperiksa' => 'Sedang Diperiksa',
+                                default => 'Menunggu Pengecekan',
+                            };
                         @endphp
-                        <tr style="border-bottom: 1px solid var(--outline-variant);">
-                            <td style="padding: var(--space-sm) var(--space-md);">
-                                <div style="display: flex; align-items: center; gap: var(--space-sm);">
-                                    <div class="bg-primary-container" style="width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                                        <span class="font-label-md text-primary">{{ strtoupper(substr($namaPemohon, 0, 1)) }}</span>
+                        <tr class="hover:bg-surface-container-low/30 transition-colors">
+                            <td class="px-space-md py-space-sm">
+                                <div class="flex items-center gap-space-sm">
+                                    <div class="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0">
+                                        <span class="font-label-md text-label-md">{{ strtoupper(substr($namaPemohon, 0, 1)) }}</span>
                                     </div>
-                                    <div>
-                                        <span class="font-body-md text-primary" style="display: block;">{{ $namaPemohon }}</span>
-                                    </div>
+                                    <span class="font-body-md text-body-md text-primary font-medium">{{ $namaPemohon }}</span>
                                 </div>
                             </td>
-                            <td class="font-body-md text-primary" style="padding: var(--space-sm) var(--space-md);">
-                                {{ $gedungKamar }}
-                            </td>
-                            <td class="font-body-md text-on-surface-variant" style="padding: var(--space-sm) var(--space-md);">
-                                {{ $tglCheckout }}
-                            </td>
-                            <td style="padding: var(--space-sm) var(--space-md);">
-                                @php
-                                    $statusColors = [
-                                        'menunggu' => 'background: var(--warning-container); color: var(--on-warning-container);',
-                                        'sedang_diperiksa' => 'background: var(--info-container); color: var(--on-info-container);',
-                                        'dalam_pengecekan' => 'background: var(--info-container); color: var(--on-info-container);',
-                                        'selesai' => 'background: var(--success-container); color: var(--on-success-container);',
-                                    ];
-                                    $statusLabels = [
-                                        'menunggu' => 'Menunggu Pengecekan',
-                                        'sedang_diperiksa' => 'Sedang Diperiksa',
-                                        'dalam_pengecekan' => 'Sedang Diperiksa',
-                                        'selesai' => 'Selesai Pengecekan',
-                                    ];
-                                @endphp
-                                <span class="font-label-md" style="{{ $statusColors[$statusVal] ?? 'background: var(--surface-container); color: var(--on-surface);' }} padding: 4px 12px; border-radius: 999px;">
-                                    {{ $statusLabels[$statusVal] ?? ucfirst($statusVal) }}
+                            <td class="font-body-md text-body-md text-primary px-space-md py-space-sm">{{ $gedungKamar }}</td>
+                            <td class="font-body-md text-body-md text-on-surface-variant px-space-md py-space-sm">{{ $tglCheckout }}</td>
+                            <td class="px-space-md py-space-sm">
+                                <span class="font-label-md text-[12px] px-3 py-1 rounded-full inline-block {{ $badgeClass }}">
+                                    {{ $statusLabel }}
                                 </span>
                             </td>
-                            <td style="padding: var(--space-sm) var(--space-md); text-align: center;">
+                            <td class="px-space-md py-space-sm text-center">
                                 @if ($statusVal === 'menunggu')
-                                    <form action="{{ route('go.pengecekan-kamar.mulai', $idPengajuan) }}" method="POST" style="display: inline;">
+                                    <form action="{{ route('go.pengecekan-kamar.mulai', $idPengajuan) }}" method="POST" class="inline">
                                         @csrf
-                                        <button type="submit" class="bg-secondary text-on-secondary font-label-md" style="display: inline-flex; align-items: center; gap: var(--space-xs); padding: 8px 16px; border-radius: 999px; border: none; cursor: pointer;">
-                                            <span class="material-symbols-outlined" style="font-size: 18px;">play_arrow</span>
-                                            Mulai Periksa
+                                        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md cursor-pointer transition-colors">
+                                            <span class="material-symbols-outlined text-[18px]">play_arrow</span>
+                                            <span>Mulai Periksa</span>
                                         </button>
                                     </form>
                                 @elseif ($statusVal === 'dalam_pengecekan' || $statusVal === 'sedang_diperiksa')
-                                    <a href="{{ route('go.pengecekan-kamar.show', $idPengajuan) }}" class="bg-primary text-on-primary font-label-md" style="display: inline-flex; align-items: center; gap: var(--space-xs); padding: 8px 16px; border-radius: 999px; text-decoration: none;">
-                                        <span class="material-symbols-outlined" style="font-size: 18px;">edit_document</span>
-                                        Lanjutkan Form
+                                    <a href="{{ route('go.pengecekan-kamar.show', $idPengajuan) }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary hover:bg-primary/90 text-on-primary font-label-md text-label-md transition-colors">
+                                        <span class="material-symbols-outlined text-[18px]">edit_document</span>
+                                        <span>Lanjutkan Form</span>
                                     </a>
                                 @else
-                                    <span class="font-caption-sm text-on-surface-variant">—</span>
+                                    <a href="{{ route('go.pengecekan-kamar.show', $idPengajuan) }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-outline-variant/40 text-on-surface-variant hover:text-primary font-caption-sm-medium text-caption-sm-medium transition-colors">
+                                        <span class="material-symbols-outlined text-[16px]">visibility</span>
+                                        <span>Lihat Audit</span>
+                                    </a>
                                 @endif
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" style="padding: var(--space-2xl); text-align: center;">
-                                <span class="material-symbols-outlined text-on-surface-variant" style="font-size: 48px; display: block; margin-bottom: var(--space-sm);">inbox</span>
-                                <span class="font-body-md text-on-surface-variant">Belum ada data pengecekan kamar.</span>
+                            <td colspan="5" class="p-space-2xl text-center">
+                                <span class="material-symbols-outlined text-on-surface-variant/50 text-[48px] block mb-space-sm">inbox</span>
+                                <span class="font-body-md text-body-md text-on-surface-variant">Belum ada data pengecekan kamar.</span>
                             </td>
                         </tr>
                     @endforelse
@@ -180,6 +180,5 @@
             </table>
         </div>
     </div>
-
 </div>
 @endsection

@@ -1,134 +1,141 @@
 @extends('layouts.app')
 
-@section('title', 'Profil General Officer')
+@section('title', 'Profil General Officer - Andalas Residence')
 
 @section('navbar-left')
-    <span class="material-symbols-outlined">person</span>
-    <span class="font-title-md">Profil Saya</span>
+    <div class="flex items-center gap-space-sm text-on-surface">
+        <span class="material-symbols-outlined text-secondary text-[22px]">person</span>
+        <span class="font-title-md text-title-md">Profil Saya</span>
+    </div>
 @endsection
 
 @section('content')
-<div class="bg-surface-container-lowest min-h-screen" style="padding: var(--space-lg);">
+<div class="w-full max-w-[1100px] mx-auto flex flex-col gap-space-lg">
 
     {{-- Header --}}
-    <div style="margin-bottom: var(--space-xl);">
-        <h1 class="font-headline-lg text-primary" style="margin-bottom: var(--space-xs);">Profil Saya</h1>
-        <p class="font-body-md text-on-surface-variant">Kelola informasi pribadi dan keamanan akun Anda.</p>
+    <div class="flex flex-col gap-1">
+        <h1 class="font-headline-md text-headline-md lg:text-[28px] text-primary font-bold">Profil Saya</h1>
+        <p class="font-body-md text-body-md text-on-surface-variant">Kelola informasi kontak operasional dan keamanan akun General Officer Anda.</p>
     </div>
 
     {{-- Identity Card --}}
-    <div class="bg-primary-container" style="border-radius: 16px; padding: var(--space-xl); margin-bottom: var(--space-xl); display: flex; align-items: center; gap: var(--space-lg); flex-wrap: wrap;">
-        <div style="width: 72px; height: 72px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-            <span class="font-headline-lg text-surface-container-lowest">{{ strtoupper(substr(auth()->user()->nama_lengkap ?? 'G', 0, 1)) }}</span>
+    <div class="rounded-2xl bg-gradient-to-br from-primary-container via-[#18265e] to-secondary text-on-primary p-space-xl shadow-brand-card flex items-center gap-space-lg flex-wrap">
+        <div class="w-18 h-18 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+            <span class="font-headline-lg text-[28px] text-on-primary">{{ strtoupper(substr(auth()->user()->nama_lengkap ?? 'G', 0, 1)) }}</span>
         </div>
-        <div style="flex: 1; min-width: 200px;">
-            <h2 class="font-headline-sm text-primary" style="margin-bottom: var(--space-xs);">{{ auth()->user()->nama_lengkap ?? '-' }}</h2>
-            <p class="font-body-md text-on-surface-variant" style="margin-bottom: var(--space-sm);">{{ auth()->user()->email ?? '-' }}</p>
-            <div style="display: flex; gap: var(--space-sm); flex-wrap: wrap;">
-                <span class="font-label-md bg-secondary text-on-secondary" style="padding: 4px 14px; border-radius: 999px;">General Officer</span>
-                <span class="font-label-md" style="background: var(--success-container); color: var(--on-success-container); padding: 4px 14px; border-radius: 999px;">Aktif</span>
+        <div class="flex-1 min-w-[200px]">
+            <h2 class="font-headline-sm text-[22px] text-on-primary font-bold mb-1">{{ auth()->user()->nama_lengkap ?? '-' }}</h2>
+            <p class="font-body-md text-primary-fixed mb-space-sm">{{ auth()->user()->email ?? '-' }}</p>
+            <div class="flex gap-space-sm flex-wrap">
+                <span class="font-label-md text-[12px] bg-white/15 border border-white/20 text-on-primary px-3.5 py-1 rounded-full">General Officer (GO)</span>
+                <span class="font-label-md text-[12px] bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 px-3.5 py-1 rounded-full">Aktif</span>
             </div>
         </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: var(--space-xl);">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
 
         {{-- Contact Info Form --}}
-        <div class="bg-surface-container-lowest" style="border-radius: 16px; border: 1px solid var(--outline-variant); overflow: hidden;">
-            <div style="padding: var(--space-lg); border-bottom: 1px solid var(--outline-variant);">
-                <h3 class="font-title-md text-primary" style="display: flex; align-items: center; gap: var(--space-sm);">
-                    <span class="material-symbols-outlined" style="font-size: 22px;">badge</span>
-                    Informasi Kontak
+        <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
+            <div class="p-space-lg border-b border-outline-variant/25">
+                <h3 class="font-title-md text-title-md text-primary flex items-center gap-space-sm">
+                    <span class="material-symbols-outlined text-secondary text-[22px]">badge</span>
+                    <span>Informasi Kontak Operasional</span>
                 </h3>
             </div>
 
-            <form action="{{ route('go.profil.update') }}" method="POST" style="padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md);">
+            <form action="{{ route('go.profil.update') }}" method="POST" class="p-space-lg flex flex-col gap-space-md">
                 @csrf
                 @method('PUT')
 
                 <div>
-                    <label class="font-label-md text-on-surface-variant" style="display: block; margin-bottom: var(--space-xs);">Nama Lengkap</label>
-                    <input type="text" name="nama_lengkap" value="{{ old('nama_lengkap', auth()->user()->nama_lengkap) }}" class="font-body-md text-primary" style="width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--outline-variant); background: var(--surface-container-lowest);" required>
+                    <label class="font-label-md text-label-md text-on-surface-variant block mb-1">Nama Lengkap</label>
+                    <input type="text" name="nama_lengkap" value="{{ old('nama_lengkap', auth()->user()->nama_lengkap) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-low text-body-md text-primary outline-none focus:ring-2 focus:ring-secondary">
                     @error('nama_lengkap')
-                        <span class="font-caption-sm" style="color: var(--error); margin-top: 4px; display: block;">{{ $message }}</span>
+                        <span class="font-caption-sm text-caption-sm text-error mt-1 block">{{ $message }}</span>
                     @enderror
                 </div>
 
                 <div>
-                    <label class="font-label-md text-on-surface-variant" style="display: block; margin-bottom: var(--space-xs);">No. Handphone</label>
-                    <input type="tel" name="no_hp" value="{{ old('no_hp', auth()->user()->no_hp) }}" class="font-body-md text-primary" style="width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--outline-variant); background: var(--surface-container-lowest);">
+                    <label class="font-label-md text-label-md text-on-surface-variant block mb-1">No. Handphone / WhatsApp</label>
+                    <input type="tel" name="no_hp" value="{{ old('no_hp', auth()->user()->no_hp) }}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-low text-body-md text-primary outline-none focus:ring-2 focus:ring-secondary">
                     @error('no_hp')
-                        <span class="font-caption-sm" style="color: var(--error); margin-top: 4px; display: block;">{{ $message }}</span>
+                        <span class="font-caption-sm text-caption-sm text-error mt-1 block">{{ $message }}</span>
                     @enderror
                 </div>
 
                 <div>
-                    <label class="font-label-md text-on-surface-variant" style="display: block; margin-bottom: var(--space-xs);">Email</label>
-                    <input type="email" name="email" value="{{ old('email', auth()->user()->email) }}" class="font-body-md text-primary" style="width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--outline-variant); background: var(--surface-container-lowest);" required>
+                    <label class="font-label-md text-label-md text-on-surface-variant block mb-1">Email Institusi</label>
+                    <input type="email" name="email" value="{{ old('email', auth()->user()->email) }}" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-low text-body-md text-primary outline-none focus:ring-2 focus:ring-secondary">
                     @error('email')
-                        <span class="font-caption-sm" style="color: var(--error); margin-top: 4px; display: block;">{{ $message }}</span>
+                        <span class="font-caption-sm text-caption-sm text-error mt-1 block">{{ $message }}</span>
                     @enderror
                 </div>
 
-                <button type="submit" class="bg-secondary text-on-secondary font-label-md" style="display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); padding: 10px 20px; border-radius: 999px; border: none; cursor: pointer; align-self: flex-start;">
-                    <span class="material-symbols-outlined" style="font-size: 20px;">save</span>
-                    Simpan Perubahan
+                <button type="submit" class="inline-flex items-center justify-center gap-2 px-space-lg py-2.5 rounded-full bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md font-semibold shadow-brand-action cursor-pointer self-start transition-all">
+                    <span class="material-symbols-outlined text-[18px]">save</span>
+                    <span>Simpan Perubahan</span>
                 </button>
             </form>
         </div>
 
         {{-- Password Change Form --}}
-        <div class="bg-surface-container-lowest" style="border-radius: 16px; border: 1px solid var(--outline-variant); overflow: hidden;">
-            <div style="padding: var(--space-lg); border-bottom: 1px solid var(--outline-variant);">
-                <h3 class="font-title-md text-primary" style="display: flex; align-items: center; gap: var(--space-sm);">
-                    <span class="material-symbols-outlined" style="font-size: 22px;">lock</span>
-                    Ubah Password
+        <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
+            <div class="p-space-lg border-b border-outline-variant/25">
+                <h3 class="font-title-md text-title-md text-primary flex items-center gap-space-sm">
+                    <span class="material-symbols-outlined text-secondary text-[22px]">lock</span>
+                    <span>Perbarui Kata Sandi</span>
                 </h3>
             </div>
 
-            <form action="{{ route('go.profil.password') }}" method="POST" style="padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-md);">
+            <form action="{{ route('go.profil.password') }}" method="POST" class="p-space-lg flex flex-col gap-space-md">
                 @csrf
                 @method('PUT')
 
                 <div>
-                    <label class="font-label-md text-on-surface-variant" style="display: block; margin-bottom: var(--space-xs);">Password Saat Ini</label>
-                    <input type="password" name="current_password" class="font-body-md text-primary" style="width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--outline-variant); background: var(--surface-container-lowest);" required>
+                    <label class="font-label-md text-label-md text-on-surface-variant block mb-1">Kata Sandi Saat Ini</label>
+                    <input type="password" name="current_password" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-low text-body-md text-primary outline-none focus:ring-2 focus:ring-secondary">
                     @error('current_password')
-                        <span class="font-caption-sm" style="color: var(--error); margin-top: 4px; display: block;">{{ $message }}</span>
+                        <span class="font-caption-sm text-caption-sm text-error mt-1 block">{{ $message }}</span>
                     @enderror
                 </div>
 
                 <div>
-                    <label class="font-label-md text-on-surface-variant" style="display: block; margin-bottom: var(--space-xs);">Password Baru</label>
-                    <input type="password" name="password" class="font-body-md text-primary" style="width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--outline-variant); background: var(--surface-container-lowest);" required>
+                    <label class="font-label-md text-label-md text-on-surface-variant block mb-1">Kata Sandi Baru</label>
+                    <input type="password" name="password" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-low text-body-md text-primary outline-none focus:ring-2 focus:ring-secondary">
                     @error('password')
-                        <span class="font-caption-sm" style="color: var(--error); margin-top: 4px; display: block;">{{ $message }}</span>
+                        <span class="font-caption-sm text-caption-sm text-error mt-1 block">{{ $message }}</span>
                     @enderror
                 </div>
 
                 <div>
-                    <label class="font-label-md text-on-surface-variant" style="display: block; margin-bottom: var(--space-xs);">Konfirmasi Password Baru</label>
-                    <input type="password" name="password_confirmation" class="font-body-md text-primary" style="width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--outline-variant); background: var(--surface-container-lowest);" required>
+                    <label class="font-label-md text-label-md text-on-surface-variant block mb-1">Konfirmasi Kata Sandi Baru</label>
+                    <input type="password" name="password_confirmation" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-outline-variant/50 bg-surface-container-low text-body-md text-primary outline-none focus:ring-2 focus:ring-secondary">
                 </div>
 
-                <button type="submit" class="bg-secondary text-on-secondary font-label-md" style="display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs); padding: 10px 20px; border-radius: 999px; border: none; cursor: pointer; align-self: flex-start;">
-                    <span class="material-symbols-outlined" style="font-size: 20px;">key</span>
-                    Ubah Password
+                <button type="submit" class="inline-flex items-center justify-center gap-2 px-space-lg py-2.5 rounded-full bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md font-semibold shadow-brand-action cursor-pointer self-start transition-all">
+                    <span class="material-symbols-outlined text-[18px]">key</span>
+                    <span>Ubah Password</span>
                 </button>
             </form>
         </div>
     </div>
 
     {{-- Logout --}}
-    <div style="margin-top: var(--space-xl); padding-top: var(--space-lg); border-top: 1px solid var(--outline-variant);">
+    <div class="pt-space-md border-t border-outline-variant/25">
         <form action="{{ route('logout') }}" method="POST">
             @csrf
-            <button type="submit" class="font-label-md" style="display: inline-flex; align-items: center; gap: var(--space-xs); padding: 10px 20px; border-radius: 999px; border: 1px solid var(--error); color: var(--error); background: transparent; cursor: pointer;">
-                <span class="material-symbols-outlined" style="font-size: 20px;">logout</span>
-                Keluar dari Akun
+            <button type="submit" class="inline-flex items-center gap-2 px-space-lg py-2.5 rounded-full border border-error text-error hover:bg-error hover:text-on-error font-label-md text-label-md font-semibold cursor-pointer transition-colors">
+                <span class="material-symbols-outlined text-[18px]">logout</span>
+                <span>Keluar dari Sistem</span>
             </button>
         </form>
     </div>
-
 </div>
 @endsection

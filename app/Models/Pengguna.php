@@ -67,7 +67,10 @@ class Pengguna extends Authenticatable
 
     public function hasRole(string|array $roles): bool
     {
-        $roleList = (array) $roles;
+        $roleList = is_string($roles) && str_contains($roles, '|')
+            ? explode('|', $roles)
+            : (array) $roles;
+
         return in_array($this->role?->nama_role, $roleList, true);
     }
 

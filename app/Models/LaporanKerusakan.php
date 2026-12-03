@@ -47,4 +47,11 @@ class LaporanKerusakan extends Model
     {
         return $this->hasMany(PenugasanPerbaikan::class, 'id_laporan', 'id_laporan');
     }
+
+    public function riwayatPerbaikans(): HasMany
+    {
+        return $this->hasMany(RiwayatPerbaikan::class, 'id_laporan', 'id_laporan')
+            ->orderBy('waktu_perubahan')
+            ->orderBy('id_riwayat');
+    }
 }

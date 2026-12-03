@@ -58,8 +58,10 @@ if (damagePage) {
         text('damage-history-count', `Menampilkan ${filtered.length} dari ${reports.length} laporan`);
         const counts = { total: reports.length, menunggu: 0, dalam_pengerjaan: 0, selesai: 0 };
         reports.forEach(report => {
-            if (statuses[report.status_perbaikan].stage <= 2) counts.menunggu++;
-            else counts[report.status_perbaikan]++;
+            const st = statuses[report.status_perbaikan];
+            if (!st || st.stage <= 2) counts.menunggu++;
+            else if (st.stage === 3) counts.dalam_pengerjaan++;
+            else if (st.stage >= 4) counts.selesai++;
         });
         damagePage.querySelectorAll('[data-damage-count]').forEach(element => element.textContent = counts[element.dataset.damageCount]);
     }
@@ -77,7 +79,7 @@ if (damagePage) {
         document.getElementById('damage-documentation-empty').hidden = selectedPhotos.length !== 0;
         grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-4';
         text('damage-documentation-count', `${selectedPhotos.length} foto`);
-        text('damage-documentation-description', 'Foto yang dilampirkan pada laporan kerusakan.');
+        text('damage-documentation-description', 'Foto kondisi laporan dan bukti perbaikan teknisi.');
         selectedPhotos.forEach((photo, index) => {
             const card = evidenceTemplate.content.firstElementChild.cloneNode(true);
             const image = card.querySelector('[data-evidence-image]');
@@ -110,13 +112,19 @@ if (damagePage) {
         text('damage-stage-title', `Tahap ${stage} · ${stepInfo.title}`);
         text('damage-stage-state', !reached ? 'Belum dimulai' : stage === currentStage && currentStage < 4 ? 'Sedang aktif' : 'Sudah dilalui');
         const facility = facilities[report.id_fasilitas];
+        const isDelayed = report.status_perbaikan === 'tertunda';
+        const techNoteSuffix = report.catatan_teknisi ? ` Catatan teknisi: ${report.catatan_teknisi}` : '';
+        const delayReasonSuffix = report.alasan_tertunda ? ` Alasan penundaan: ${report.alasan_tertunda}.` : '';
+        const stage3ActiveNote = isDelayed
+            ? `Penanganan sementara tertunda.${delayReasonSuffix}${techNoteSuffix}`
+            : `Status laporan saat ini: Dalam Pengerjaan.${report.teknisi ? ` Teknisi yang ditugaskan: ${report.teknisi}.` : ' Teknisi belum tercatat.'}${techNoteSuffix}`;
         const notes = [
             `${reporter} melaporkan kerusakan ${facility.nama_fasilitas.toLocaleLowerCase('id-ID')} pada ${date(report.tanggal_lapor)}. ${report.deskripsi}`,
             report.teknisi ? `Teknisi yang tercatat menangani laporan ini: ${report.teknisi}.` : 'Nama teknisi belum tercatat pada laporan ini.',
             currentStage === 3
-                ? `Status laporan saat ini: Dalam Pengerjaan.${report.teknisi ? ` Teknisi yang ditugaskan: ${report.teknisi}.` : ' Teknisi belum tercatat.'}`
-                : 'Laporan telah melewati tahap pengerjaan berdasarkan status perbaikan yang tersimpan.',
-            report.tanggal_selesai ? `Laporan ditandai selesai pada ${date(report.tanggal_selesai)}.` : 'Laporan ditandai selesai. Tanggal selesai belum tercatat.',
+                ? stage3ActiveNote
+                : `Laporan telah melewati tahap pengerjaan berdasarkan status perbaikan yang tersimpan.${techNoteSuffix}`,
+            `${report.tanggal_selesai ? `Laporan ditandai selesai pada ${date(report.tanggal_selesai)}.` : 'Laporan ditandai selesai.'}${techNoteSuffix}`,
         ];
         const upcoming = [
             'Laporan belum diajukan.',
@@ -150,7 +158,9 @@ if (damagePage) {
         const descriptions = [
             `Diajukan oleh ${reporter} melalui portal Client.`,
             report.teknisi ? `Teknisi tercatat: ${report.teknisi}.` : 'Teknisi belum tercatat.',
-            stage >= 3 ? 'Sesuai status perbaikan yang tersimpan.' : 'Belum mencapai tahap pengerjaan.',
+            report.status_perbaikan === 'tertunda'
+                ? `Tertunda${report.alasan_tertunda ? `: ${report.alasan_tertunda}` : ' menunggu komponen.'}`
+                : stage >= 3 ? 'Sesuai status perbaikan yang tersimpan.' : 'Belum mencapai tahap pengerjaan.',
             stage === 4 ? 'Laporan telah ditandai selesai.' : 'Laporan belum ditandai selesai.',
         ];
         detailDialog.querySelectorAll('[data-workflow-stage]').forEach(step => {

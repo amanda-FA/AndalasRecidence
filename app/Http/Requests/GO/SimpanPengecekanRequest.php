@@ -22,6 +22,10 @@ class SimpanPengecekanRequest extends FormRequest
             'checklist_b.*' => 'in:baik,rusak_ringan,rusak_berat',
             'checklist_c' => 'nullable|array',
             'checklist_c.*' => 'in:baik,rusak_ringan,rusak_berat',
+            'rfid_valid' => 'nullable|in:valid,kendala',
+            'kunci_fisik' => 'nullable|in:lengkap,sebagian,hilang',
+            'foto_lapangan' => 'nullable|array',
+            'foto_lapangan.*' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ];
     }
 
