@@ -285,18 +285,30 @@
                         <span class="material-symbols-outlined text-[18px]">group</span>
                     </span>
                 </div>
-                <p class="font-caption-sm text-caption-sm text-on-surface-variant mb-space-lg">Proporsi demografi 2.512 residen berstatus aktif</p>
+                <p class="font-caption-sm text-caption-sm text-on-surface-variant mb-space-lg">
+                    Proporsi demografi {{ number_format($kpi['total_terisi'], 0, ',', '.') }} residen berstatus aktif
+                </p>
 
+                @php $donutOffset = 0; @endphp
                 <div class="flex items-center justify-center py-space-sm mb-space-md relative">
                     <svg class="w-44 h-44 transform -rotate-90" viewBox="0 0 36 36">
                         <path class="text-surface-container" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="4.2"></path>
-                        <path class="text-secondary" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="52, 100" stroke-linecap="round" stroke-width="4.2"></path>
-                        <path class="text-[#2E9E5B]" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="36, 100" stroke-dashoffset="-52" stroke-linecap="round" stroke-width="4.2"></path>
-                        <path class="text-secondary-fixed-dim" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="8, 100" stroke-dashoffset="-88" stroke-linecap="round" stroke-width="4.2"></path>
-                        <path class="text-on-primary-fixed-variant" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="4, 100" stroke-dashoffset="-96" stroke-linecap="round" stroke-width="4.2"></path>
+                        @foreach ($komposisi as $item)
+                            @if (($item['pct'] ?? 0) > 0)
+                                <path class="{{ $item['stroke'] ?? 'text-secondary' }}"
+                                      d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      stroke-dasharray="{{ $item['pct'] }}, 100"
+                                      stroke-dashoffset="-{{ $donutOffset }}"
+                                      stroke-linecap="round"
+                                      stroke-width="4.2"></path>
+                                @php $donutOffset += $item['pct']; @endphp
+                            @endif
+                        @endforeach
                     </svg>
                     <div class="absolute flex flex-col items-center justify-center pointer-events-none">
-                        <span class="font-headline-md text-headline-md text-on-surface">2.512</span>
+                        <span class="font-headline-md text-headline-md text-on-surface">{{ number_format($kpi['total_terisi'], 0, ',', '.') }}</span>
                         <span class="font-caption-sm text-caption-sm text-on-surface-variant">Penghuni</span>
                     </div>
                 </div>
@@ -408,6 +420,13 @@
 
     {{-- Section 4: Widget Catatan Strategis Pimpinan --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
+        @php
+            $gedungPadat = $gedungList->filter(fn ($g) => $g['persentase'] >= 85)->values();
+            $gedungLonggar = $gedungList->sortByDesc('tersedia')->take(2)->values();
+            $totalKamarAll = (int) ($kpi['total_kamar'] ?? 0);
+            $persenPerbaikan = $totalKamarAll > 0 ? round(($kpi['kamar_perbaikan'] / $totalKamarAll) * 100, 1) : 0;
+            $persenLayak = max(0, round(100 - $persenPerbaikan, 1));
+        @endphp
         <div class="flex flex-col p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm">
             <div class="flex items-center gap-space-sm mb-space-md">
                 <div class="w-10 h-10 rounded-xl bg-secondary-fixed flex items-center justify-center text-on-secondary-fixed">
@@ -415,21 +434,28 @@
                 </div>
                 <div>
                     <h3 class="font-title-md text-title-md text-on-surface">Rekomendasi Alokasi</h3>
-                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">Proyeksi Semester Genap</span>
+                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">Berdasarkan Okupansi Terkini</span>
                 </div>
             </div>
             <p class="font-body-md text-body-md text-on-surface-variant mb-space-md">
-                Mengingat <strong>Gedung Menpera (96%)</strong> dan <strong>Pupera (94%)</strong> mendekati ambang batas jenuh, disarankan:
+                @if ($gedungPadat->isNotEmpty())
+                    Gedung dengan okupansi tinggi (&ge;85%): <strong>{{ $gedungPadat->pluck('nama_singkat')->join(', ') }}</strong>. Disarankan prioritas alokasi:
+                @else
+                    Seluruh klaster gedung masih berada pada tingkat okupansi aman. Prioritas kuota tersedia saat ini:
+                @endif
             </p>
             <ul class="flex flex-col gap-space-sm font-body-md text-body-md text-on-surface mb-auto">
-                <li class="flex items-start gap-2">
-                    <span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">check_circle</span>
-                    <span>Alihkan gelombang pendaftar baru reguler ke <strong>Gedung Hijau (44 bed kosong)</strong> dan <strong>Gedung Orange (45 bed)</strong>.</span>
-                </li>
-                <li class="flex items-start gap-2">
-                    <span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">check_circle</span>
-                    <span>Buka skema pemesanan grup pertukaran mahasiswa di <strong>Rosmainshev</strong> guna memaksimalkan sisa kapasitas 45 bed.</span>
-                </li>
+                @forelse ($gedungLonggar as $g)
+                    <li class="flex items-start gap-2">
+                        <span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">check_circle</span>
+                        <span><strong>{{ $g['nama'] }}</strong> masih memiliki <strong>{{ number_format($g['tersedia'], 0, ',', '.') }} bed tersedia</strong> ({{ $g['klaster_label'] }}).</span>
+                    </li>
+                @empty
+                    <li class="flex items-start gap-2">
+                        <span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">info</span>
+                        <span>Belum ada data gedung pada filter ini.</span>
+                    </li>
+                @endforelse
             </ul>
         </div>
 
@@ -439,22 +465,24 @@
                     <span class="material-symbols-outlined text-[22px]">warning_amber</span>
                 </div>
                 <div>
-                    <h3 class="font-title-md text-title-md text-on-surface">Peringatan Pemeliharaan</h3>
-                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">24 Kamar Dalam Perbaikan</span>
+                    <h3 class="font-title-md text-title-md text-on-surface">Status Pemeliharaan Kamar</h3>
+                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">{{ number_format($kpi['kamar_perbaikan'], 0, ',', '.') }} Kamar Dalam Perbaikan</span>
                 </div>
             </div>
             <div class="p-space-md rounded-xl bg-surface-container-low mb-space-md">
                 <div class="flex items-center justify-between mb-1">
-                    <span class="font-label-md text-label-md text-on-surface">Progress Turn-Over Kamar</span>
-                    <span class="font-label-md text-label-md text-[#C97D1A]">68% Rampung</span>
+                    <span class="font-label-md text-label-md text-on-surface">Kamar Siap Operasional</span>
+                    <span class="font-label-md text-label-md text-[#2E9E5B]">{{ $persenLayak }}%</span>
                 </div>
                 <div class="w-full h-2 rounded-full bg-surface-container-high overflow-hidden">
-                    <div class="h-full bg-[#C97D1A] rounded-full" style="width: 68%"></div>
+                    <div class="h-full bg-[#2E9E5B] rounded-full" style="width: {{ min(100, $persenLayak) }}%"></div>
                 </div>
-                <span class="font-caption-sm text-caption-sm text-on-surface-variant mt-2 block">16 dari 24 kamar ditargetkan kembali layak huni dalam 5 hari ke depan sebelum gelombang residen khusus tiba.</span>
+                <span class="font-caption-sm text-caption-sm text-on-surface-variant mt-2 block">
+                    {{ number_format($kpi['kamar_perbaikan'], 0, ',', '.') }} dari {{ number_format($totalKamarAll, 0, ',', '.') }} kamar ({{ $persenPerbaikan }}%) sedang dalam status perbaikan.
+                </span>
             </div>
             <p class="font-body-md text-body-md text-on-surface-variant mb-auto">
-                Instruksi Direktur Fasilitas: Tunda penerimaan alokasi tamu pada Sayap C Rusunawa hingga audit kelistrikan mandiri tuntas disahkan.
+                {{ $kpi['kamar_perbaikan'] > 0 ? 'Kamar berstatus perbaikan otomatis dikecualikan dari alokasi penghuni baru hingga diaktifkan kembali oleh Fasilitator.' : 'Seluruh unit kamar saat ini siap operasional dan layak huni.' }}
             </p>
         </div>
     </div>
