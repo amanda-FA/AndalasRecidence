@@ -26,6 +26,7 @@ class LaporanKerusakanGOController extends Controller
             'fasilitas.kamar.gedung',
             'fasilitas.gedung',
             'pengguna',
+            'penugasanPerbaikans' => fn ($q) => $q->orderByDesc('id_perbaikan'),
             'penugasanPerbaikans.pengguna',
         ]);
 
@@ -33,12 +34,12 @@ class LaporanKerusakanGOController extends Controller
             $query->where('status_perbaikan', $statusFilter);
         }
 
-        $laporans = $query->orderByDesc('tanggal_lapor')->get();
+        $laporans = $query->orderByDesc('tanggal_lapor')->orderByDesc('id_laporan')->get();
 
         $stats = [
             'total' => LaporanKerusakan::count(),
             'menunggu_disposisi' => LaporanKerusakan::where('status_perbaikan', 'diajukan')->count(),
-            'dalam_perbaikan' => LaporanKerusakan::whereIn('status_perbaikan', ['ditugaskan', 'dalam_pengerjaan'])->count(),
+            'dalam_perbaikan' => LaporanKerusakan::whereIn('status_perbaikan', ['ditugaskan', 'dalam_pengerjaan', 'tertunda'])->count(),
             'selesai' => LaporanKerusakan::where('status_perbaikan', 'selesai')->count(),
         ];
 
@@ -52,14 +53,16 @@ class LaporanKerusakanGOController extends Controller
                 'diajukan' => ['label' => 'Menunggu Disposisi', 'color' => 'bg-error/10 text-error'],
                 'ditugaskan' => ['label' => 'Ditugaskan ke Teknisi', 'color' => 'bg-secondary/10 text-secondary'],
                 'dalam_pengerjaan' => ['label' => 'Dalam Perbaikan', 'color' => 'bg-[#C97D1A]/10 text-[#C97D1A]'],
+                'tertunda' => ['label' => 'Tertunda', 'color' => 'bg-error/10 text-error'],
                 'selesai' => ['label' => 'Selesai Diperbaiki', 'color' => 'bg-success/10 text-success'],
             ];
 
             $st = $statusMap[$laporan->status_perbaikan] ?? ['label' => ucfirst($laporan->status_perbaikan), 'color' => 'bg-surface-container text-on-surface'];
+            $tahunTiket = $laporan->tanggal_lapor ? Carbon::parse($laporan->tanggal_lapor)->format('Y') : now()->format('Y');
 
             return [
                 'id_laporan' => $laporan->id_laporan,
-                'nomor_tiket' => 'TKT-' . now()->format('Y') . '-' . str_pad($laporan->id_laporan, 4, '0', STR_PAD_LEFT),
+                'nomor_tiket' => 'TKT-' . $tahunTiket . '-' . str_pad($laporan->id_laporan, 4, '0', STR_PAD_LEFT),
                 'fasilitas' => $fasilitas?->nama_fasilitas ?? 'Fasilitas Hunian',
                 'kamar' => $kamar?->nomor_kamar ?? '-',
                 'gedung' => $gedung?->nama_gedung ?? '-',

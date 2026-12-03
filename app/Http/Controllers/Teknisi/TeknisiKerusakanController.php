@@ -161,7 +161,7 @@ class TeknisiKerusakanController extends Controller
 
         try {
             $result = DB::transaction(function () use ($request, $validated, $laporan, $user, &$storedBuktiPath) {
-                $report = LaporanKerusakan::with('fasilitas')->lockForUpdate()->findOrFail($laporan);
+                $report = LaporanKerusakan::with('fasilitas.kamar')->lockForUpdate()->findOrFail($laporan);
 
                 if (in_array(strtolower($report->status_perbaikan), ['selesai', 'dibatalkan'], true)) {
                     return ['rejected' => true, 'report' => $report];
@@ -187,11 +187,30 @@ class TeknisiKerusakanController extends Controller
                     : null;
                 $report->save();
 
-                // Sinkronkan kondisi fasilitas fisik
+                // Sinkronkan kondisi fasilitas fisik & status kamar (integrasi dengan modul Kamar & GO)
                 if ($report->fasilitas) {
                     if ($newStatus === 'selesai') {
-                        $report->fasilitas->kondisi = 'Baik';
-                        $report->fasilitas->save();
+                        $stillOpenForFacility = LaporanKerusakan::where('id_fasilitas', $report->id_fasilitas)
+                            ->where('id_laporan', '!=', $report->id_laporan)
+                            ->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])
+                            ->exists();
+
+                        if (! $stillOpenForFacility) {
+                            $report->fasilitas->kondisi = 'Baik';
+                            $report->fasilitas->save();
+                        }
+
+                        $kamar = $report->fasilitas->kamar;
+                        if ($kamar && in_array($kamar->status_kamar, ['perbaikan', 'dalam_perbaikan'], true)) {
+                            $stillOpenInRoom = LaporanKerusakan::whereHas('fasilitas', fn (Builder $fq) => $fq->where('id_kamar', $kamar->id_kamar))
+                                ->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])
+                                ->exists();
+
+                            if (! $stillOpenInRoom) {
+                                $kamar->status_kamar = 'tersedia';
+                                $kamar->save();
+                            }
+                        }
                     } elseif (in_array($newStatus, ['dalam_pengerjaan', 'tertunda'], true)) {
                         $report->fasilitas->kondisi = 'Dalam Perbaikan';
                         $report->fasilitas->save();
@@ -334,6 +353,7 @@ class TeknisiKerusakanController extends Controller
 
         return LaporanKerusakan::with([
             'pengguna.client',
+            'pengguna.role',
             'fasilitas.kamar.gedung',
             'fasilitas.gedung',
             'penugasanPerbaikans' => fn ($q) => $q->orderByDesc('id_perbaikan'),
@@ -464,12 +484,31 @@ class TeknisiKerusakanController extends Controller
         $isOverdue = Carbon::now('Asia/Jakarta')->greaterThan($slaDeadline) && $statusNormalized !== 'selesai';
 
         $latestRiwayat = $riwayats->last();
+        $catatanDisposisiGo = null;
+        if (preg_match('/\[Catatan (?:Disposisi|Alat\/Part):\s*([^\]]+)\]/i', $report->deskripsi ?? '', $mDisp)) {
+            $catatanDisposisiGo = 'Catatan Disposisi GO: ' . trim($mDisp[1]);
+        }
+
         $catatanTeknisi = $penugasan?->catatan
             ?? $latestRiwayat?->catatan
+            ?? $catatanDisposisiGo
             ?? '';
         $alasanTertunda = $penugasan?->alasan_tertunda
             ?? $latestRiwayat?->alasan_tertunda
             ?? '';
+
+        $rolePelapor = $pelapor?->role?->nama_role;
+        $pelaporIdentitas = match (true) {
+            filled($clientProfile?->nomor_identitas) => 'NIM/ID: ' . $clientProfile->nomor_identitas,
+            $rolePelapor === 'GO' => 'Petugas GO (Inspeksi Kamar)',
+            filled($rolePelapor) => $rolePelapor,
+            default => 'Civitas Akademika',
+        };
+        $pelaporJurusan = match (true) {
+            filled($clientProfile?->pekerjaan) => $clientProfile->pekerjaan,
+            $rolePelapor === 'GO' => 'General Officer Asrama',
+            default => 'Penghuni Asrama',
+        };
 
         // Bangun linimasa nyata dari riwayat_perbaikan di basis data
         $linimasa = [
@@ -542,8 +581,8 @@ class TeknisiKerusakanController extends Controller
             'kamar_nomor' => $lokasiKamar,
             'lokasi_lengkap' => $lokasiGedung . ', Lantai ' . $lantai . ' (' . $lokasiKamar . ')',
             'pelapor_nama' => $pelapor?->nama_lengkap ?? 'Penghuni Asrama',
-            'pelapor_identitas' => $clientProfile?->nomor_identitas ? 'NIM/ID: ' . $clientProfile->nomor_identitas : ' Civitas Akademika',
-            'pelapor_jurusan' => $clientProfile?->pekerjaan ?? 'Penghuni Asrama',
+            'pelapor_identitas' => $pelaporIdentitas,
+            'pelapor_jurusan' => $pelaporJurusan,
             'pelapor_telepon' => $pelapor?->no_hp ?? '-',
             'fasilitator_nama' => 'Pengelola Gedung Asrama',
             'teknisi_id' => $penugasan?->id_pengguna ?? $currentUser?->id_pengguna,
@@ -567,11 +606,29 @@ class TeknisiKerusakanController extends Controller
     }
 
     /**
-     * Klasifikasi tingkat urgensi & batas waktu SLA (jam) berdasarkan deskripsi dan fasilitas.
+     * Klasifikasi tingkat urgensi & batas waktu SLA (jam) berdasarkan tag eksplisit (misal temuan GO) atau deskripsi & fasilitas.
      */
     public static function classifyUrgencyAndSla(?string $deskripsi, ?string $namaFasilitas = null): array
     {
-        $text = mb_strtolower(($deskripsi ?? '') . ' ' . ($namaFasilitas ?? ''));
+        $rawDeskripsi = $deskripsi ?? '';
+
+        if (preg_match('/\[Urgensi:\s*([A-Z_]+)\]/i', $rawDeskripsi, $mUrg)) {
+            $tag = strtolower(trim($mUrg[1]));
+            if ($tag === 'darurat') {
+                return ['Darurat', 4, 'bg-error-container text-error border-error/20'];
+            }
+            if (in_array($tag, ['mendesak', 'tinggi'], true)) {
+                return ['Tinggi', 24, 'bg-[#ffe4cc] text-[#c25e00] border-[#f5b880]/40'];
+            }
+            if (in_array($tag, ['reguler', 'sedang'], true)) {
+                return ['Sedang', 48, 'bg-[#fff3df] text-[#99620a] border-[#e0c080]/40'];
+            }
+            if ($tag === 'rendah') {
+                return ['Rendah', 72, 'bg-surface-container-low text-secondary border-outline-variant/30'];
+            }
+        }
+
+        $text = mb_strtolower($rawDeskripsi . ' ' . ($namaFasilitas ?? ''));
 
         if (Str::contains($text, ['korslet', 'percikan api', 'terbakar', 'bocor besar', 'kebanjiran', 'pipa pecah', 'darurat', 'bahaya', 'hydrant'])) {
             return ['Darurat', 4, 'bg-error-container text-error border-error/20'];

@@ -9,6 +9,7 @@ Route::middleware(['auth', 'role:Client'])->group(function () {
     Route::get('/lapor-kerusakan', [LaporanKerusakanController::class, 'index'])->name('kerusakan.index');
     Route::post('/lapor-kerusakan', [LaporanKerusakanController::class, 'store'])->name('kerusakan.store');
     Route::get('/lapor-kerusakan/{laporan}/foto', [LaporanKerusakanController::class, 'photo'])->name('kerusakan.photo');
+    Route::get('/lapor-kerusakan/{laporan}/bukti', [LaporanKerusakanController::class, 'bukti'])->name('kerusakan.bukti');
 });
 
 Route::middleware(['auth', 'role:Pimpinan'])->prefix('pimpinan')->name('pimpinan.')->group(function () {
