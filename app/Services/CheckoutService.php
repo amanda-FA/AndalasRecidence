@@ -11,7 +11,9 @@ use App\Models\PengajuanCheckout;
 use App\Models\Pengecekan;
 use App\Models\SuratBebasAsrama;
 use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class CheckoutService
@@ -147,17 +149,30 @@ class CheckoutService
                     'tanggal_pengajuan' => Carbon::today('Asia/Jakarta'),
                     'tanggal_rencanaKeluar' => $data['tanggal_rencanaKeluar'],
                     'alasan' => $data['alasan'],
-                    'nama_bank' => $data['nama_bank'] ?? 'Bank Nagari',
-                    'nomor_rekening' => $data['nomor_rekening'] ?? null,
-                    'nama_pemilik_rekening' => $data['nama_pemilik_rekening'] ?? ($client->pengguna?->nama_lengkap ?? 'Mahasiswa'),
-                    'nominal_deposit' => 50000.00,
-                    'status_deposit' => 'menunggu_pencairan',
+                    'nominal_deposit' => 0.00,
+                    'status_deposit' => 'tidak_ada',
                     'denda_kerusakan' => 0.00,
                     'status_pengajuan' => PengajuanCheckout::STATUS_DIAJUKAN,
                     'catatan' => $data['catatan'] ?? null,
                     'alasan_penolakan' => null,
                 ]
             );
+
+            // Simpan file bukti pembayaran asrama jika diunggah (PNG, JPG, PDF)
+            if (!empty($data['bukti_pembayaran']) && $data['bukti_pembayaran'] instanceof UploadedFile) {
+                $file = $data['bukti_pembayaran'];
+                $ext = $file->getClientOriginalExtension() ?: 'pdf';
+                $filename = 'bukti_bayar_' . time() . '.' . $ext;
+                $storedPath = Storage::disk('public')->putFileAs("checkout-bukti/{$checkout->id_pengajuan}", $file, $filename);
+
+                $pembayaran = Pembayaran::where('id_pendaftaran', $penempatan->id_pendaftaran)
+                    ->latest('id_pembayaran')
+                    ->first();
+
+                if ($pembayaran && $storedPath) {
+                    $pembayaran->update(['bukti_bayar' => $storedPath]);
+                }
+            }
 
             // Buat record pengecekan jika belum ada agar GO langsung melihat penugasan audit
             Pengecekan::firstOrCreate(
@@ -189,7 +204,6 @@ class CheckoutService
                 'status_pengajuan' => PengajuanCheckout::STATUS_DISETUJUI,
                 'id_fasilitator' => $idFasilitator ?? auth()->id(),
                 'tangal_verifikasi' => $today,
-                'status_deposit' => 'dikembalikan',
             ]);
 
             // 2. Tutup penempatan kamar menjadi selesai

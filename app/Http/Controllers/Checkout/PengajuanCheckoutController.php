@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Checkout;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\Pembayaran;
 use App\Models\PengajuanCheckout;
 use App\Services\CheckoutService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class PengajuanCheckoutController extends Controller
@@ -67,7 +69,19 @@ class PengajuanCheckoutController extends Controller
         // Data hunian dan kamar
         $kamar = $penempatan?->kamar;
         $gedung = $kamar?->gedung;
+        $pendaftaran = $penempatan?->pendaftaranHunian;
+        $pendaftaran?->loadMissing(['periode', 'tipeKamar']);
         $finansial = $kelayakan['finansial'] ?? [];
+
+        // Cek bukti pembayaran terbaru (dari upload checkout atau tabel pembayaran)
+        $buktiFiles = $checkout
+            ? collect(Storage::disk('public')->files("checkout-bukti/{$checkout->id_pengajuan}"))->sortDesc()
+            : collect();
+        $buktiCheckoutPath = $buktiFiles->first();
+        $pembayaranTerakhir = $pendaftaran
+            ? Pembayaran::where('id_pendaftaran', $pendaftaran->id_pendaftaran)->latest('id_pembayaran')->first()
+            : null;
+        $buktiBayarPath = $buktiCheckoutPath ?: $pembayaranTerakhir?->bukti_bayar;
 
         $tglKeluarRencana = $checkout?->tanggal_rencanaKeluar
             ? Carbon::parse($checkout->tanggal_rencanaKeluar)
@@ -85,8 +99,10 @@ class PengajuanCheckoutController extends Controller
                 ? 'Bed ' . chr(64 + $penempatan->nomor_bed)
                 : '-',
             'lantai' => $kamar?->lantai ?? '-',
-            'tipe_kamar' => '-',
-            'periode' => '-',
+            'tipe_kamar' => $pendaftaran?->tipeKamar?->nama_tipe ?? ($kamar?->tipeKamar?->nama_tipe ?? '-'),
+            'periode' => $pendaftaran?->periode?->nama_periode ?? '-',
+            'tahun_akademik' => $pendaftaran?->periode?->tahun_akademik ?? '2025/2026',
+            'status_penempatan' => $penempatan?->status_penempatan ?? 'tidak_aktif',
             'tanggal_masuk' => $penempatan?->tanggal_masuk
                 ? Carbon::parse($penempatan->tanggal_masuk)
                     ->translatedFormat('d F Y')
@@ -94,8 +110,9 @@ class PengajuanCheckoutController extends Controller
             'tanggal_berakhir_sewa' => $tglKeluarRencana,
             'status_finansial' => $finansial['status_label'] ?? 'Belum tersedia',
             'bebas_tunggakan' => $finansial['bebas_tunggakan'] ?? false,
-            'nominal_deposit' => $checkout?->nominal_deposit ?? 0,
-            'status_deposit' => $checkout?->status_deposit ?? 'Belum ada pengajuan',
+            'bukti_bayar_path' => $buktiBayarPath,
+            'bukti_bayar_url' => $buktiBayarPath ? asset('storage/' . $buktiBayarPath) : null,
+            'bukti_bayar_nama' => $buktiBayarPath ? basename($buktiBayarPath) : null,
         ];
 
         // Data hasil pemeriksaan GO
@@ -254,7 +271,7 @@ class PengajuanCheckoutController extends Controller
                 'ikon' => 'verified_user',
                 'keterangan' => $tahap3Status === 'done'
                     ? 'Pengajuan telah disetujui oleh Fasilitator.'
-                    : 'Menunggu persetujuan akhir Fasilitator.',
+                    : 'Validasi administratif dan hasil inspeksi fisik kamar.',
             ],
             [
                 'urutan' => 4,
@@ -272,12 +289,60 @@ class PengajuanCheckoutController extends Controller
             ],
         ];
 
+        // Data hasil pemeriksaan GO
+        $pengecekanModel = $checkout?->pengecekan;
+        $pengecekanModel?->loadMissing('detailPengecekans');
+        $petugasGo = $pengecekanModel?->pengguna;
+
+        $nomorAudit = $checkout
+            ? '#CHK-' . now()->format('Y') . '-'
+                . str_pad($checkout->id_pengajuan, 4, '0', STR_PAD_LEFT)
+            : '-';
+
+        $details = $pengecekanModel?->detailPengecekans ?? collect();
+        $totalKomponen = $details->count();
+        $komponenBaik = $details->where('kondisi', 'baik')->count();
+        $komponenRusak = $details->where('kondisi', 'rusak')->count();
+
+        $isAuditSelesai = $pengecekanModel && $pengecekanModel->status_verifikasi === 'selesai';
+        $catatanLower = strtolower((string) ($pengecekanModel?->catatan ?? ''));
+        $rfidOk = $isAuditSelesai && !str_contains($catatanLower, 'rfid bermasalah') && !str_contains($catatanLower, 'rfid hilang');
+        $kunciOk = $isAuditSelesai && !str_contains($catatanLower, 'kunci belum') && !str_contains($catatanLower, 'kunci hilang');
+
+        $gedungPrefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $gedung?->nama_gedung ?? 'ASR') ?: 'ASR', 0, 3));
+        $bedLetter = $penempatan?->nomor_bed ? chr(64 + $penempatan->nomor_bed) : 'A';
+        $rfidCode = sprintf('RFID-%s-%s%s', $gedungPrefix, str_pad((string) ($kamar?->nomor_kamar ?? '000'), 4, '0', STR_PAD_LEFT), $bedLetter);
+
+        $inspeksi = [
+            'is_selesai' => $isAuditSelesai,
+            'petugas' => $petugasGo?->nama_lengkap ?? 'Belum ditugaskan',
+            'role_petugas' => 'General Officer (GO)',
+            'no_registrasi' => $nomorAudit,
+            'tanggal_cek' => $pengecekanModel?->tanggal_cek
+                ? Carbon::parse($pengecekanModel->tanggal_cek)
+                    ->translatedFormat('d F Y')
+                : 'Belum diperiksa',
+            'kondisi_raw' => $pengecekanModel?->kondisi_kamar ?? 'belum_diperiksa',
+            'kondisi_aset' => $pengecekanModel?->kondisi_kamar
+                ? ucwords(str_replace('_', ' ', $pengecekanModel->kondisi_kamar))
+                : 'Belum Diperiksa',
+            'total_komponen' => $totalKomponen,
+            'komponen_baik' => $komponenBaik,
+            'komponen_rusak' => $komponenRusak,
+            'catatan' => $pengecekanModel?->catatan ?: 'Belum ada catatan pemeriksaan.',
+            'rfid_code' => $rfidCode,
+            'serah_terima_akses' => [
+                'kartu_rfid' => $isAuditSelesai ? ($rfidOk ? "{$rfidCode} (Valid)" : "{$rfidCode} (Terkendala)") : 'Menunggu inspeksi GO',
+                'kunci_fisik' => $isAuditSelesai ? ($kunciOk ? 'Lengkap (Kunci Kamar & Loker)' : 'Belum Lengkap') : 'Menunggu inspeksi GO',
+                'status' => $isAuditSelesai ? (($rfidOk && $kunciOk) ? 'Diserahkan Lengkap' : 'Perlu Tindak Lanjut') : 'Belum Diverifikasi',
+            ],
+        ];
+
         // Data SKBA
         $suratBebasModel = $checkout?->suratBebasAsrama;
 
         $suratBebas = [
-            'nomor_surat' => $suratBebasModel?->nomor_surat ?? '-',
-
+            'nomor_surat' => $suratBebasModel?->nomor_surat ?? 'Belum Terbit',
             'tanggal_terbit' => $suratBebasModel?->tanggal_terbit
                 ? Carbon::parse($suratBebasModel->tanggal_terbit)
                     ->translatedFormat('d F Y')
@@ -286,13 +351,8 @@ class PengajuanCheckoutController extends Controller
             'status' => $suratBebasModel
                 ? 'Dokumen Telah Diterbitkan'
                 : 'Menunggu Penerbitan',
-
-            'integrasi_portal' => '-',
-            'pejabat_nama' => '-',
-            'pejabat_jabatan' => '-',
-            'pejabat_nip' => '-',
-            'seal_text' => '-',
-            'verification_code' => '-',
+            'pejabat_nama' => $checkout?->fasilitator?->nama_lengkap ?? 'Kepala UPT Asrama UNAND',
+            'pejabat_jabatan' => 'Kepala UPT Asrama UNAND',
             'is_ready' => (bool) $suratBebasModel,
         ];
 
@@ -328,20 +388,16 @@ class PengajuanCheckoutController extends Controller
                 'string',
                 'max:1000',
             ],
-            'nama_bank' => [
-                'required',
-                'string',
-                'max:50',
+            'bukti_pembayaran' => [
+                'nullable',
+                'file',
+                'mimes:png,jpg,jpeg,pdf',
+                'max:5120',
             ],
-            'nomor_rekening' => [
-                'required',
+            'catatan' => [
+                'nullable',
                 'string',
-                'max:50',
-            ],
-            'nama_pemilik_rekening' => [
-                'required',
-                'string',
-                'max:100',
+                'max:1000',
             ],
         ], [
             'tanggal_rencanaKeluar.after_or_equal' =>
@@ -350,13 +406,15 @@ class PengajuanCheckoutController extends Controller
                 . ') untuk penjadwalan audit GO.',
             'alasan.required' =>
                 'Harap isi alasan pengajuan check-out Anda.',
-            'nama_bank.required' =>
-                'Harap isi nama bank tujuan pengembalian deposit.',
-            'nomor_rekening.required' =>
-                'Harap isi nomor rekening tujuan pengembalian deposit.',
-            'nama_pemilik_rekening.required' =>
-                'Harap isi nama pemilik rekening.',
+            'bukti_pembayaran.mimes' =>
+                'Bukti pembayaran asrama harus berformat PNG, JPG, atau PDF.',
+            'bukti_pembayaran.max' =>
+                'Ukuran file bukti pembayaran maksimal 5 MB.',
         ]);
+
+        if ($request->hasFile('bukti_pembayaran')) {
+            $validated['bukti_pembayaran'] = $request->file('bukti_pembayaran');
+        }
 
         $client = $this->getClientLogin();
 
@@ -421,6 +479,7 @@ class PengajuanCheckoutController extends Controller
         Client $client
     ): array {
         $penempatan = $checkout->penempatanKamar;
+        $penempatan?->pendaftaranHunian?->loadMissing('periode');
         $suratModel = $checkout->suratBebasAsrama;
 
         $penghuni = [
@@ -438,7 +497,7 @@ class PengajuanCheckoutController extends Controller
                         ? ' - Bed ' . chr(64 + $penempatan->nomor_bed)
                         : '')
                 : '-',
-            'periode' => '-',
+            'periode' => $penempatan?->pendaftaranHunian?->periode?->nama_periode ?? '-',
         ];
 
         $suratBebas = [
@@ -448,11 +507,10 @@ class PengajuanCheckoutController extends Controller
                 ? Carbon::parse($suratModel->tanggal_terbit)
                     ->translatedFormat('d F Y')
                 : '-',
-
-            'pejabat_nama' => '-',
-            'pejabat_jabatan' => '-',
+            'pejabat_nama' => $checkout->fasilitator?->nama_lengkap ?? 'Kepala UPT Asrama UNAND',
+            'pejabat_jabatan' => 'Kepala UPT Asrama UNAND',
             'pejabat_nip' => '-',
-            'verification_code' => '-',
+            'verification_code' => strtoupper(substr(md5((string) ($suratModel->nomor_surat ?? $checkout->id_pengajuan)), 0, 12)),
         ];
 
         return compact('penghuni', 'hunian', 'suratBebas');
