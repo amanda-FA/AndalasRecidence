@@ -3,14 +3,15 @@
 namespace Database\Seeders;
 
 use App\Models\JenisBerkas;
+use Database\Seeders\Support\WorkbookSeedData;
 use Illuminate\Database\Seeder;
 
 class JenisBerkasSeeder extends Seeder
 {
-    public function run(): void
+    public function run(WorkbookSeedData $source): void
     {
-        foreach (['Fotocopy Kartu Keluarga', 'Fotocopy KTP', 'Hasil Tes Kesehatan'] as $nama) {
-            JenisBerkas::firstOrCreate(['nama_berkas' => $nama]);
+        foreach ($source->rows('jenis_berkas') as $row) {
+            JenisBerkas::firstOrCreate($row);
         }
     }
 }

@@ -21,6 +21,13 @@ class JenisClient extends Model
 
     public const ADMIN_PLACEMENT_CATEGORIES = ['kipk', 'international_funded', 'summer_course'];
 
+    public const PERIOD_REQUIRED_CATEGORIES = ['kipk', 'reguler'];
+
+    public function requiresRegistrationPeriod(): bool
+    {
+        return in_array(array_search($this->jenis, self::CATEGORIES, true), self::PERIOD_REQUIRED_CATEGORIES, true);
+    }
+
     use HasFactory;
 
     protected $table = 'jenis_client';

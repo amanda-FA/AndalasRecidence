@@ -229,9 +229,9 @@
                             </td>
                             <td class="py-3 px-space-md text-center">
                                 <button type="button"
-                                    onclick='openDetailLaporan(@json($item))'
-                                    class="px-2.5 py-1 text-[12px] font-medium text-primary bg-surface-container hover:bg-surface-container-high rounded transition-colors cursor-pointer">
-                                    Lihat
+                                    data-open-repair="{{ $item['id_laporan'] }}"
+                                    aria-label="Lihat Detail Laporan {{ $item['nomor_tiket'] }}" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-secondary cursor-pointer">
+                                    @include('partials.detail-icon')
                                 </button>
                             </td>
                         </tr>
@@ -634,4 +634,6 @@
     });
 </script>
 @endpush
+@include('partials.repair-timeline-dialog')
+<script type="application/json" data-repair-records>@json($reports->values())</script>
 @endsection

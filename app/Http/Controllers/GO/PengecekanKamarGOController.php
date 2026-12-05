@@ -5,9 +5,7 @@ namespace App\Http\Controllers\GO;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GO\SimpanPengecekanRequest;
 use App\Models\DetailPengecekan;
-use App\Models\Fasilitas;
 use App\Models\Gedung;
-use App\Models\LaporanKerusakan;
 use App\Models\PengajuanCheckout;
 use App\Models\Pengecekan;
 use Carbon\Carbon;
@@ -148,7 +146,7 @@ class PengecekanKamarGOController extends Controller
 
             return [
                 'id_pengajuan' => $checkout->id_pengajuan,
-                'no_audit' => '#CHK-' . now()->format('Y') . '-' . str_pad(
+                'no_audit' => '#CHK-'.now()->format('Y').'-'.str_pad(
                     $checkout->id_pengajuan,
                     4,
                     '0',
@@ -160,7 +158,7 @@ class PengecekanKamarGOController extends Controller
                 'gedung' => $gedung?->nama_gedung ?? 'Gedung Asrama',
                 'kamar' => $kamar?->nomor_kamar ?? '-',
                 'bed' => $penempatan?->nomor_bed
-                    ? 'Bed ' . chr(64 + $penempatan->nomor_bed)
+                    ? 'Bed '.chr(64 + $penempatan->nomor_bed)
                     : 'Bed A',
                 'tanggal_checkout_formatted' => $tglFormat,
                 'tanggal_rencanaKeluar' => $tglFormat,
@@ -187,490 +185,100 @@ class PengecekanKamarGOController extends Controller
     /**
      * Memulai proses audit fisik kamar oleh GO.
      */
+    private function checkoutForInspection($id): PengajuanCheckout
+    {
+        $checkout = PengajuanCheckout::with(['penempatanKamar.kamar.gedung', 'penempatanKamar.kamar.fasilitas',
+            'penempatanKamar.pendaftaranHunian.client.pengguna', 'pengecekan.detailPengecekans.fasilitas'])->findOrFail($id);
+        abort_unless(in_array($checkout->status_pengajuan, [PengajuanCheckout::STATUS_DIAJUKAN, PengajuanCheckout::STATUS_AUDIT_GO, 'dalam_pengecekan'], true), 422, 'Pengajuan ini tidak lagi berada pada tahap pemeriksaan GO.');
+
+        return $checkout;
+    }
+
     public function mulai($id)
     {
-        return DB::transaction(function () use ($id) {
-            $checkout = PengajuanCheckout::findOrFail($id);
-            $user = auth()->user();
+        DB::transaction(function () use ($id) {
+            PengajuanCheckout::whereKey($id)->lockForUpdate()->firstOrFail();
+            $checkout = $this->checkoutForInspection($id);
+            $this->inspection($checkout);
+            $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_AUDIT_GO]);
+        }, 3);
 
-            // Cegah pemeriksaan dimulai ulang jika sudah selesai.
-            $sudahSelesai = Pengecekan::where(
-                'id_pengajuan',
-                $checkout->id_pengajuan
-            )->where('status_verifikasi', 'selesai')->exists();
-
-            if ($sudahSelesai) {
-                return redirect()->route('go.pengecekan-kamar.index')
-                    ->with('error', 'Pemeriksaan sudah selesai dan telah diteruskan ke Fasilitator.');
-            }
-
-            Pengecekan::firstOrCreate(
-                ['id_pengajuan' => $checkout->id_pengajuan],
-                [
-                    'id_pengguna' => $user->id_pengguna,
-                    'tanggal_cek' => Carbon::today('Asia/Jakarta'),
-                    'kondisi_kamar' => 'dalam_pengecekan',
-                    'catatan' => '',
-                    'status_verifikasi' => 'draft',
-                ]
-            );
-
-            $checkout->update([
-                'status_pengajuan' => PengajuanCheckout::STATUS_AUDIT_GO,
-            ]);
-
-            return redirect()->route('go.pengecekan-kamar.show', $id)
-                ->with('success', 'Pengecekan fisik kamar #' . $id . ' telah dimulai.');
-        });
+        return redirect()->route('go.pengecekan-kamar.show', $id);
     }
 
-    /**
-     * Menampilkan formulir pengecekan fisik kamar.
-     */
+    private function inspection(PengajuanCheckout $checkout): Pengecekan
+    {
+        $inspection = Pengecekan::firstOrCreate(['id_pengajuan' => $checkout->id_pengajuan], ['id_pengguna' => auth()->id(),
+            'tanggal_cek' => today('Asia/Jakarta'), 'kondisi_kamar' => 'dalam_pengecekan', 'status_verifikasi' => 'draft']);
+        abort_if($inspection->status_verifikasi === 'selesai', 422, 'Pemeriksaan ini sudah selesai.');
+
+        return $inspection;
+    }
+
     public function show($id)
     {
-        $checkout = PengajuanCheckout::with([
-            'penempatanKamar.kamar.gedung',
-            'penempatanKamar.kamar.fasilitas',
-            'penempatanKamar.pendaftaranHunian.client.pengguna',
-            'pengecekan.detailPengecekans.fasilitas',
-        ])->findOrFail($id);
-
+        $checkout = $this->checkoutForInspection($id);
         $penempatan = $checkout->penempatanKamar;
-        $kamar = $penempatan?->kamar;
-        $gedung = $kamar?->gedung;
-        $client = $penempatan?->pendaftaranHunian?->client;
-        $pengguna = $client?->pengguna;
+        $kamar = $penempatan->kamar;
+        $gedung = $kamar->gedung;
+        $client = $penempatan->pendaftaranHunian->client;
+        $pengguna = $client->pengguna;
         $pengecekan = $checkout->pengecekan;
+        $fasilitasKamar = $kamar->fasilitas;
+        $savedChecklist = $pengecekan?->detailPengecekans->keyBy('id_fasilitas') ?? collect();
 
-        // Cegah akses kembali ke form jika pemeriksaan sudah selesai.
-        if ($pengecekan?->status_verifikasi === 'selesai') {
-            return redirect()->route('go.pengecekan-kamar.index')
-                ->with('error', 'Pemeriksaan sudah selesai. Hasilnya telah diteruskan ke Fasilitator.');
-        }
-
-        $petugas = auth()->user();
-
-        $fasilitasKamar = $kamar?->fasilitas ?? collect();
-
-        $nomorAudit = '#CHK-' . now()->format('Y') . '-' . str_pad(
-            $checkout->id_pengajuan,
-            4,
-            '0',
-            STR_PAD_LEFT
-        );
-
-        $gedungPrefix = strtoupper(substr(
-            preg_replace('/[^A-Za-z]/', '', $gedung?->nama_gedung ?? 'ASR') ?: 'ASR',
-            0,
-            3
-        ));
-
-        $bedLetter = $penempatan?->nomor_bed
-            ? chr(64 + $penempatan->nomor_bed)
-            : 'A';
-
-        $rfidCode = sprintf(
-            'RFID-%s-%s%s',
-            $gedungPrefix,
-            str_pad((string) ($kamar?->nomor_kamar ?? '000'), 4, '0', STR_PAD_LEFT),
-            $bedLetter
-        );
-
-        // Map checklist yang sudah tersimpan.
-        $savedChecklist = [];
-
-        $keywordMap = [
-            'dinding_plafon' => ['dinding', 'plafon'],
-            'pintu_handel' => ['pintu', 'handel'],
-            'jendela_lantai' => ['jendela', 'keramik'],
-            'tempat_tidur' => ['tempat tidur', 'dipan', 'kasur'],
-            'lemari_pakaian' => ['lemari'],
-            'meja_kursi' => ['meja', 'kursi'],
-            'ac_split' => ['ac split', 'ac'],
-            'kelistrikan' => ['kelistrikan', 'sakelar', 'lampu', 'mcb'],
-            'sanitasi' => ['kamar mandi', 'sanitasi'],
-        ];
-
-        if ($pengecekan) {
-            foreach ($pengecekan->detailPengecekans as $detail) {
-                $haystack = strtolower(
-                    ($detail->fasilitas?->nama_fasilitas ?? '') . ' ' .
-                    ($detail->keterangan ?? '')
-                );
-
-                foreach ($keywordMap as $itemKey => $keywords) {
-                    foreach ($keywords as $kw) {
-                        if (str_contains($haystack, $kw)) {
-                            if ($detail->kondisi === 'rusak') {
-                                $savedChecklist[$itemKey] = str_contains($haystack, 'rusak berat')
-                                    ? 'rusak_berat'
-                                    : 'rusak_ringan';
-                            } else {
-                                $savedChecklist[$itemKey] = 'baik';
-                            }
-
-                            break 2;
-                        }
-                    }
-                }
-            }
-        }
-
-        // Ambil tiket laporan kerusakan terkait pengajuan/kamar.
-        $tiketsTerkait = LaporanKerusakan::with('fasilitas')
-            ->where(function ($q) use ($nomorAudit, $kamar) {
-                $q->where('deskripsi', 'like', "%{$nomorAudit}%");
-
-                if ($kamar) {
-                    $q->orWhereHas('fasilitas', function ($fq) use ($kamar) {
-                        $fq->where('id_kamar', $kamar->id_kamar);
-                    });
-                }
-            })
-            ->latest('id_laporan')
-            ->get();
-
-        return view('go.form-pengecekan', compact(
-            'checkout',
-            'penempatan',
-            'kamar',
-            'gedung',
-            'client',
-            'pengguna',
-            'pengecekan',
-            'petugas',
-            'fasilitasKamar',
-            'nomorAudit',
-            'rfidCode',
-            'savedChecklist',
-            'tiketsTerkait'
-        ));
+        return view('go.form-pengecekan', compact('checkout', 'penempatan', 'kamar', 'gedung', 'client', 'pengguna', 'pengecekan', 'fasilitasKamar', 'savedChecklist'));
     }
 
-    /**
-     * Menyimpan checklist sementara sebagai draf.
-     */
     public function draft(SimpanPengecekanRequest $request, $id)
     {
-        return DB::transaction(function () use ($request, $id) {
-            $checkout = PengajuanCheckout::findOrFail($id);
-            $user = auth()->user();
-
-            // Pemeriksaan yang sudah selesai tidak boleh diubah.
-            $sudahSelesai = Pengecekan::where(
-                'id_pengajuan',
-                $checkout->id_pengajuan
-            )->where('status_verifikasi', 'selesai')->exists();
-
-            if ($sudahSelesai) {
-                return redirect()->route('go.pengecekan-kamar.index')
-                    ->with('error', 'Pemeriksaan sudah selesai dan tidak dapat diubah kembali.');
-            }
-
-            $pengecekan = Pengecekan::firstOrCreate(
-                ['id_pengajuan' => $checkout->id_pengajuan],
-                [
-                    'id_pengguna' => $user->id_pengguna,
-                    'tanggal_cek' => Carbon::today('Asia/Jakarta'),
-                    'kondisi_kamar' => 'dalam_pengecekan',
-                    'catatan' => '',
-                    'status_verifikasi' => 'draft',
-                ]
-            );
-
-            $this->simpanFotoLapangan($request, $checkout->id_pengajuan);
-
-            $pengecekan->update([
-                'id_pengguna' => $user->id_pengguna,
-                'tanggal_cek' => Carbon::today('Asia/Jakarta'),
-                'kondisi_kamar' => $request->kondisi_kamar ?: 'dalam_pengecekan',
-                'catatan' => $request->catatan ?? '',
-                'rfid_valid' => $request->input('rfid_valid'),
-                'kunci_fisik' => $request->input('kunci_fisik'),
-                'status_verifikasi' => 'draft',
-            ]);
-
-            $this->simpanDetailChecklist(
-                $pengecekan,
-                $checkout,
-                $request->all()
-            );
-
-            $checkout->update([
-                'status_pengajuan' => PengajuanCheckout::STATUS_AUDIT_GO,
-            ]);
-
-            return redirect()->route('go.pengecekan-kamar.index')
-                ->with('success', 'Draf hasil pengecekan kamar berhasil disimpan. Anda dapat melanjutkannya kapan saja.');
-        });
+        return $this->saveInspection($request, $id, false);
     }
 
-    /**
-     * Menyelesaikan pengecekan dan meneruskan hasilnya ke Fasilitator.
-     */
     public function selesai(SimpanPengecekanRequest $request, $id)
     {
-        return DB::transaction(function () use ($request, $id) {
-            $checkout = PengajuanCheckout::with('penempatanKamar.kamar')
-                ->findOrFail($id);
-
-            $user = auth()->user();
-
-            // Cegah penyelesaian ulang terhadap pemeriksaan yang sudah selesai.
-            $sudahSelesai = Pengecekan::where(
-                'id_pengajuan',
-                $checkout->id_pengajuan
-            )->where('status_verifikasi', 'selesai')->exists();
-
-            if ($sudahSelesai) {
-                return redirect()->route('go.pengecekan-kamar.index')
-                    ->with('error', 'Pemeriksaan sudah selesai dan telah diteruskan ke Fasilitator.');
-            }
-
-            $pengecekan = Pengecekan::firstOrCreate(
-                ['id_pengajuan' => $checkout->id_pengajuan],
-                [
-                    'id_pengguna' => $user->id_pengguna,
-                    'tanggal_cek' => Carbon::today('Asia/Jakarta'),
-                    'kondisi_kamar' => 'baik',
-                    'catatan' => '',
-                    'status_verifikasi' => 'draft',
-                ]
-            );
-
-            $this->simpanFotoLapangan($request, $checkout->id_pengajuan);
-
-            $hasilKondisi = $this->simpanDetailChecklist(
-                $pengecekan,
-                $checkout,
-                $request->all()
-            );
-
-            $kondisiAkhir = $request->kondisi_kamar ?: $hasilKondisi;
-
-            $catatanFinal = trim((string) ($request->catatan ?? ''));
-
-            if (
-                $request->input('rfid_valid') === 'kendala' &&
-                !str_contains(strtolower($catatanFinal), 'rfid bermasalah')
-            ) {
-                $catatanFinal = trim($catatanFinal . ' [RFID Bermasalah]');
-            }
-
-            if (
-                in_array($request->input('kunci_fisik'), ['sebagian', 'hilang'], true) &&
-                !str_contains(strtolower($catatanFinal), 'kunci belum')
-            ) {
-                $catatanFinal = trim($catatanFinal . ' [Kunci Belum Lengkap]');
-            }
-
-            $pengecekan->update([
-                'id_pengguna' => $user->id_pengguna,
-                'tanggal_cek' => Carbon::today('Asia/Jakarta'),
-                'kondisi_kamar' => $kondisiAkhir,
-                'catatan' => $catatanFinal,
-                'rfid_valid' => $request->input('rfid_valid'),
-                'kunci_fisik' => $request->input('kunci_fisik'),
-                'status_verifikasi' => 'selesai',
-            ]);
-
-            // Hasil pemeriksaan diteruskan kepada Fasilitator.
-            $checkout->update([
-                'status_pengajuan' => PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN,
-            ]);
-
-            return redirect()->route('go.pengecekan-kamar.index')
-                ->with('success', 'Pemeriksaan kamar berhasil diselesaikan, dipindahkan ke Riwayat Pengecekan, dan diteruskan ke Fasilitator.');
-        });
+        return $this->saveInspection($request, $id, true);
     }
 
-    /**
-     * Menyimpan foto dokumentasi.
-     * Foto lama pada kategori yang sama diganti jika ada foto baru.
-     * Foto kategori lain tetap dipertahankan.
-     */
-    private function simpanFotoLapangan(Request $request, int $idPengajuan): void
+    private function saveInspection(SimpanPengecekanRequest $request, $id, bool $complete)
     {
-        if (!$request->hasFile('foto_lapangan')) {
-            return;
-        }
-
-        $disk = Storage::disk('public');
-        $directory = "pengecekan/{$idPengajuan}";
-
-        foreach ($request->file('foto_lapangan') as $slot => $file) {
-            if (!$file || !$file->isValid()) {
-                continue;
-            }
-
-            $ext = $file->getClientOriginalExtension() ?: 'jpg';
-
-            $filename = $slot . '_' . time() . '_' . uniqid() . '.' . $ext;
-
-            // Simpan foto baru terlebih dahulu.
-            $pathBaru = $disk->putFileAs(
-                $directory,
-                $file,
-                $filename
-            );
-
-            if (!$pathBaru) {
-                continue;
-            }
-
-            // Cari foto lama hanya pada kategori yang sama.
-            $fotoLama = collect($disk->files($directory))
-                ->filter(function ($path) use ($slot, $pathBaru) {
-                    if ($path === $pathBaru) {
-                        return false;
+        $newFiles = [];
+        try {
+            DB::transaction(function () use ($request, $id, $complete, &$newFiles) {
+                PengajuanCheckout::whereKey($id)->lockForUpdate()->firstOrFail();
+                $checkout = $this->checkoutForInspection($id);
+                $inspection = $this->inspection($checkout);
+                $allowed = $checkout->penempatanKamar->kamar->fasilitas->keyBy('id_fasilitas');
+                foreach ($request->validated('fasilitas', []) as $facilityId => $data) {
+                    if (empty($data['kondisi'])) {
+                        continue;
                     }
-
-                    $namaFile = pathinfo($path, PATHINFO_FILENAME);
-
-                    return str_starts_with($namaFile, $slot . '_');
-                })
-                ->values()
-                ->all();
-
-            // Hapus foto lama setelah foto baru berhasil disimpan.
-            if (!empty($fotoLama)) {
-                $disk->delete($fotoLama);
-            }
-        }
-    }
-
-    /**
-     * Menyimpan butir checklist ke tabel detail_pengecekan.
-     */
-    private function simpanDetailChecklist(
-        Pengecekan $pengecekan,
-        PengajuanCheckout $checkout,
-        array $data
-    ): string {
-        $kamar = $checkout->penempatanKamar?->kamar;
-        $gedung = $kamar?->gedung;
-
-        $items = array_merge(
-            $data['checklist_a'] ?? [],
-            $data['checklist_b'] ?? [],
-            $data['checklist_c'] ?? []
-        );
-
-        $checklistMeta = [
-            'dinding_plafon' => [
-                'nama' => 'Dinding, Cat, & Plafon Kamar',
-                'default_cat' => 'Dinding',
-            ],
-            'pintu_handel' => [
-                'nama' => 'Pintu Utama, Kunci, & Handel',
-                'default_cat' => 'Pintu',
-            ],
-            'jendela_lantai' => [
-                'nama' => 'Jendela Kaca & Ubin Keramik',
-                'default_cat' => 'Jendela',
-            ],
-            'tempat_tidur' => [
-                'nama' => 'Tempat Tidur & Kasur Spring Bed',
-                'default_cat' => 'Dipan',
-            ],
-            'lemari_pakaian' => [
-                'nama' => 'Lemari Pakaian 2 Pintu & Kunci Loker',
-                'default_cat' => 'Lemari',
-            ],
-            'meja_kursi' => [
-                'nama' => 'Meja Belajar & Kursi',
-                'default_cat' => 'Meja Belajar',
-            ],
-            'ac_split' => [
-                'nama' => 'Unit AC Split & Remote AC',
-                'default_cat' => 'AC',
-            ],
-            'kelistrikan' => [
-                'nama' => 'Sakelar Lampu / Stop Kontak / MCB',
-                'default_cat' => 'Kelistrikan',
-            ],
-            'sanitasi' => [
-                'nama' => 'Instalasi Kamar Mandi Dalam',
-                'default_cat' => 'Kamar Mandi Dalam',
-            ],
-        ];
-
-        $adaRusakBerat = false;
-        $adaRusakRingan = false;
-
-        foreach ($items as $itemKey => $kondisiValue) {
-            $meta = $checklistMeta[$itemKey] ?? [
-                'nama' => ucfirst(str_replace('_', ' ', $itemKey)),
-                'default_cat' => 'Fasilitas',
-            ];
-
-            if ($kondisiValue === 'rusak_berat') {
-                $adaRusakBerat = true;
-            } elseif (in_array($kondisiValue, ['rusak_ringan', 'rusak'], true)) {
-                $adaRusakRingan = true;
-            }
-
-            // Cari fasilitas terkait di gedung/kamar.
-            $fasilitas = Fasilitas::where(function ($q) use ($kamar, $meta) {
-                if ($kamar) {
-                    $q->where('id_kamar', $kamar->id_kamar)
-                        ->where('nama_fasilitas', 'like', "%{$meta['default_cat']}%");
-                } else {
-                    $q->whereRaw('1 = 0');
+                    abort_unless($allowed->has($facilityId), 422, 'Fasilitas tidak sesuai kamar penghuni.');
+                    $detail = DetailPengecekan::firstOrNew(['id_pengecekan' => $inspection->id_pengecekan, 'id_fasilitas' => $facilityId]);
+                    $detail->kondisi = $data['kondisi'];
+                    $detail->keterangan = $data['catatan'] ?? null;
+                    if ($request->hasFile("fasilitas.$facilityId.foto")) {
+                        $path = $request->file("fasilitas.$facilityId.foto")->store('pemeriksaan/'.$inspection->id_pengecekan.'/'.$facilityId, 'local');
+                        if (! $path) {
+                            throw new \RuntimeException('Foto pemeriksaan belum berhasil disimpan.');
+                        }
+                        $newFiles[] = $path;
+                        $detail->file_foto = $path;
+                    }
+                    $detail->save();
                 }
-            })->orWhere(function ($q) use ($gedung, $meta) {
-                if ($gedung) {
-                    $q->where('id_gedung', $gedung->id_gedung)
-                        ->where('nama_fasilitas', 'like', "%{$meta['default_cat']}%");
-                } else {
-                    $q->whereRaw('1 = 0');
-                }
-            })->first();
-
-            // Jika belum ada di master fasilitas, buat entri fasilitas kamar.
-            if (!$fasilitas) {
-                $fasilitas = Fasilitas::create([
-                    'id_gedung' => $gedung?->id_gedung ?? 1,
-                    'id_kamar' => $kamar?->id_kamar,
-                    'nama_fasilitas' => $meta['nama'],
-                    'kondisi' => $kondisiValue === 'baik' ? 'Baik' : 'Rusak',
-                    'aktif' => 1,
-                ]);
+                $damaged = $inspection->detailPengecekans()->where('kondisi', 'rusak')->exists();
+                $inspection->update(['id_pengguna' => auth()->id(), 'tanggal_cek' => today('Asia/Jakarta'), 'catatan' => $request->validated('catatan'),
+                    'kondisi_kamar' => $damaged ? 'rusak' : ($complete ? 'baik' : 'dalam_pengecekan'), 'status_verifikasi' => $complete ? 'selesai' : 'draft']);
+                $checkout->update(['status_pengajuan' => $complete ? PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN : PengajuanCheckout::STATUS_AUDIT_GO]);
+            }, 3);
+        } catch (\Throwable $error) {
+            foreach ($newFiles as $path) {
+                Storage::disk('local')->delete($path);
             }
-
-            $kondisiEnum = in_array(
-                $kondisiValue,
-                ['rusak_ringan', 'rusak_berat', 'rusak'],
-                true
-            ) ? 'rusak' : 'baik';
-
-            $keterangan = $kondisiValue === 'baik'
-                ? 'Kondisi fisik ' . $meta['nama'] . ' terawat baik dan berfungsi normal.'
-                : 'Ditemukan indikasi kendala fisik / kerusakan (' .
-                    str_replace('_', ' ', $kondisiValue) .
-                    ') pada ' . $meta['nama'] . '.';
-
-            DetailPengecekan::updateOrCreate(
-                [
-                    'id_pengecekan' => $pengecekan->id_pengecekan,
-                    'id_fasilitas' => $fasilitas->id_fasilitas,
-                ],
-                [
-                    'kondisi' => $kondisiEnum,
-                    'keterangan' => $keterangan,
-                ]
-            );
+            throw $error;
         }
 
-        if ($adaRusakBerat) {
-            return 'rusak_berat';
-        }
-
-        if ($adaRusakRingan) {
-            return 'rusak_ringan';
-        }
-
-        return 'baik';
+        return redirect()->route('go.pengecekan-kamar.index')->with('success', $complete ? 'Pemeriksaan selesai dan diteruskan ke Fasilitator.' : 'Draf pemeriksaan berhasil disimpan.');
     }
 }

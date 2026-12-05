@@ -11,7 +11,9 @@ class DetailPengecekan extends Model
     use HasFactory;
 
     protected $table = 'detail_pengecekan';
+
     protected $primaryKey = 'id_detail';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -19,6 +21,7 @@ class DetailPengecekan extends Model
         'id_fasilitas',
         'kondisi',
         'keterangan',
+        'file_foto',
     ];
 
     public function pengecekan(): BelongsTo

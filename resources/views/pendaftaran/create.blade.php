@@ -25,7 +25,8 @@
 
     $genderTerpilih = old('jenis_kelamin', $genderProfil);
 
-    $bisaMengirim = $periodes->isNotEmpty()
+    $wajibPeriode = $wajibPeriode ?? $client->jenisClient->requiresRegistrationPeriod();
+    $bisaMengirim = (!$wajibPeriode || $periodes->isNotEmpty())
         && (!$bolehMemilihTipe || $roomChoices->isNotEmpty())
         && $jenisBerkas->isNotEmpty();
 @endphp
@@ -89,10 +90,10 @@
         </div>
     @endif
 
-    @if ($periodes->isEmpty())
+    @if ($wajibPeriode && $periodes->isEmpty())
         <div role="status"
              class="rounded-xl bg-surface-container p-space-lg mb-space-lg">
-            Tidak ada periode pendaftaran yang dapat Anda pilih saat ini. Periode yang sudah Anda daftarkan tidak ditampilkan.
+            Saat ini belum terdapat periode pendaftaran yang dibuka untuk kategori Anda.
         </div>
     @endif
 
@@ -105,7 +106,7 @@
 
     <form action="{{ route('pendaftaran.store') }}"
           method="POST"
-          enctype="multipart/form-data"
+          enctype="multipart/form-data" data-loading-form
           class="grid grid-cols-1 xl:grid-cols-3 gap-space-lg items-start">
         @csrf
 
@@ -164,9 +165,11 @@
                                name="nomor_identitas"
                                type="text"
                                maxlength="50"
-                               required
-                               value="{{ old('nomor_identitas', $client->nomor_identitas) }}"
+                               readonly
+                               aria-describedby="nomor-identitas-help"
+                               value="{{ $client->nomor_identitas }}"
                                class="{{ $inputClass }}">
+                        <p id="nomor-identitas-help" class="font-caption-sm text-caption-sm text-on-surface-variant mt-1">Mengikuti NIM / nomor identitas pada profil akun.</p>
                     </div>
 
                     <div>
@@ -194,7 +197,7 @@
                                        name="jenis_kelamin"
                                        value="laki-laki"
                                        required
-                                       @checked($genderTerpilih === 'laki-laki')
+                                       @checked($genderTerpilih === 'laki-laki') @disabled($genderProfil && $genderProfil !== 'laki-laki')
                                        class="accent-secondary">
 
                                 <span>Laki-laki</span>
@@ -205,7 +208,7 @@
                                        name="jenis_kelamin"
                                        value="perempuan"
                                        required
-                                       @checked($genderTerpilih === 'perempuan')
+                                       @checked($genderTerpilih === 'perempuan') @disabled($genderProfil && $genderProfil !== 'perempuan')
                                        class="accent-secondary">
 
                                 <span>Perempuan</span>
@@ -286,12 +289,13 @@
                             Bagian B: Pilihan Pendaftaran
                         </h2>
                         <p class="font-caption-sm text-caption-sm text-on-surface-variant mt-1">
-                            Pilih periode yang sedang menerima pengajuan.
+                            {{ $wajibPeriode ? 'Pilih periode yang sedang menerima pengajuan.' : 'Kategori Anda dapat mendaftar hunian kapan saja tanpa periode pendaftaran.' }}
                         </p>
                     </div>
                 </div>
 
                 <div class="p-space-lg flex flex-col gap-space-lg">
+                    @if ($wajibPeriode)
                     <div>
                         <label for="id_periode"
                                class="block font-label-md text-label-md mb-space-xs">
@@ -315,13 +319,18 @@
                         </select>
                     </div>
 
+                    @else
+                        <p class="text-on-surface-variant">Pendaftaran tanpa periode.</p>
+                    @endif
+
                     @if ($bolehMemilihTipe)
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div><label for="id_gedung" class="block font-label-md text-label-md mb-2">Gedung Hunian <span class="text-error">*</span></label><select id="id_gedung" name="id_gedung" required class="{{ $inputClass }}"><option value="">Pilih gedung</option>@foreach ($roomChoices->unique('building_id') as $room)<option value="{{ $room['building_id'] }}" @selected((string)old('id_gedung') === (string)$room['building_id'])>{{ $room['building'] }}</option>@endforeach</select></div>
-                            <div><label for="id_tipeKamar" class="block font-label-md text-label-md mb-2">Tipe Kamar <span class="text-error">*</span></label><select id="id_tipeKamar" name="id_tipeKamar" required class="{{ $inputClass }}"><option value="">Pilih tipe kamar</option>@foreach ($tipeKamars as $type)<option value="{{ $type->id_tipeKamar }}" @selected((string)old('id_tipeKamar') === (string)$type->id_tipeKamar)>{{ $type->nama_tipe }}</option>@endforeach</select></div>
-                            <div><label for="id_kamar" class="block font-label-md text-label-md mb-2">Nomor Kamar <span class="text-error">*</span></label><select id="id_kamar" name="id_kamar" required class="{{ $inputClass }}"><option value="">Pilih kamar</option>@foreach ($roomChoices as $room)<option value="{{ $room['id'] }}" @selected((string)old('id_kamar') === (string)$room['id'])>{{ $room['building'] }} / {{ $room['number'] }}</option>@endforeach</select></div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div><label for="id_gedung" class="block font-label-md text-label-md mb-2">Gedung Hunian <span class="text-error">*</span></label><select id="id_gedung" name="id_gedung" required class="{{ $inputClass }}"><option value="">Pilih gedung</option>@foreach ($roomChoices->unique('building_id') as $choice)<option value="{{ $choice['building_id'] }}" @selected((string)old('id_gedung') === (string)$choice['building_id'])>{{ $choice['building'] }}</option>@endforeach</select></div>
+                            <div><label for="id_tipeKamar" class="block font-label-md text-label-md mb-2">Tipe Kamar <span class="text-error">*</span></label><select id="id_tipeKamar" name="id_tipeKamar" required class="{{ $inputClass }}"><option value="">Pilih tipe kamar</option>@foreach ($tipeKamars as $type)<option value="{{ $type->id_tipeKamar }}" @selected((string)old('id_tipeKamar') === (string)$type->id_tipeKamar)>{{ $type->label }}</option>@endforeach</select></div>
+                            <div><label for="rencana-masuk" class="block font-label-md mb-2">Rencana Tanggal Masuk</label><input id="rencana-masuk" name="tanggal_masuk" type="date" min="{{ today()->toDateString() }}" required value="{{ old('tanggal_masuk', today()->toDateString()) }}" class="{{ $inputClass }}"></div>
+                            <div><label for="rencana-keluar" class="block font-label-md mb-2">Rencana Tanggal Keluar</label><input id="rencana-keluar" name="rencana_keluar" type="date" required value="{{ old('rencana_keluar', $client->jenisClient->jenis === \App\Models\JenisClient::CATEGORIES['guest'] ? today()->addDay()->toDateString() : today()->addYear()->toDateString()) }}" class="{{ $inputClass }}"></div>
                         </div>
-                        <p id="petunjuk-tipe" class="text-caption-sm text-on-surface-variant mt-3">Pilihan kamar mengikuti gedung, tipe, jenis kelamin, dan kapasitas yang tersedia.</p>
+                        <p id="petunjuk-tipe" class="text-caption-sm text-on-surface-variant mt-3">Gedung mengikuti kategori dan jenis kelamin Client. Nomor kamar dan bed ditentukan Admin Layanan.</p>
                     @else
                         <div class="flex items-start gap-space-sm rounded-xl bg-surface-container-low p-space-md">
                             <span class="material-symbols-outlined text-secondary">
@@ -375,7 +384,7 @@
 
                 <div class="p-space-lg">
                     <p class="text-on-surface-variant mb-space-md">
-                        Lengkapi unggahan FC Kartu Keluarga, FC KTP, dan Hasil Tes Kesehatan. Berkas akan diperiksa setelah pengajuan dikirim.
+                        Lengkapi unggahan Kartu Keluarga (KK), KTP, dan Hasil Tes Kesehatan. Berkas akan diperiksa setelah pengajuan dikirim.
                     </p>
 
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -391,7 +400,7 @@
                     </div>
                     @if ($jenisBerkas->isEmpty())<p class="text-error mt-3">Jenis berkas belum tersedia. Hubungi Admin Layanan.</p>@endif
                     <p class="font-caption-sm text-caption-sm text-on-surface-variant mt-space-md">
-                        Jika pengajuan ditolak karena kesalahan input,
+                        Jika formulir belum terkirim karena kesalahan input,
                         pilih kembali berkas sebelum mengirim ulang.
                     </p>
                 </div>
@@ -512,6 +521,7 @@
             </section>
         </aside>
     </form>
+
 </div>
 @endsection
 
@@ -521,7 +531,6 @@
         const periode = document.getElementById('id_periode');
         const tipe = document.getElementById('id_tipeKamar');
         const gedung = document.getElementById('id_gedung');
-        const kamar = document.getElementById('id_kamar');
         const roomChoices = @json($roomChoices);
         const petunjukTipe = document.getElementById('petunjuk-tipe');
         const genderInputs = document.querySelectorAll(
@@ -549,11 +558,11 @@
         }
 
         function perbaruiRingkasan() {
-            ringkasanPeriode.textContent = teksPilihan(periode);
+            ringkasanPeriode.textContent = periode ? teksPilihan(periode) : 'Tanpa periode';
 
             if (tipe) {
-                ringkasanTipe.textContent = kamar?.value ? `${teksPilihan(gedung)} / ${teksPilihan(kamar)}` : 'Belum dipilih';
-                tombolKirim.disabled = !bisaMengirimDasar || !kamar?.value;
+                ringkasanTipe.textContent = tipe?.value ? `${teksPilihan(gedung)} / ${teksPilihan(tipe)}` : 'Belum dipilih';
+                tombolKirim.disabled = !bisaMengirimDasar || !tipe?.value || !gedung?.value;
             }
         }
 
@@ -567,24 +576,22 @@
         function saringTipe() {
             if (!tipe) { tombolKirim.disabled = !bisaMengirimDasar; perbaruiRingkasan(); return; }
             const gender = document.querySelector('input[name="jenis_kelamin"]:checked')?.value;
-            const allowed = gender === 'laki-laki' ? ['putra','campuran','tamu'] : gender === 'perempuan' ? ['putri','campuran','tamu'] : [];
+            const allowed = gender === 'laki-laki' ? ['putra','campuran'] : gender === 'perempuan' ? ['putri','campuran'] : [];
             const options = roomChoices.filter(room => allowed.includes(room.gender));
-            const keepBuilding = gedung.value, keepType = tipe.value, keepRoom = kamar.value;
+            const keepBuilding = gedung.value, keepType = tipe.value;
             const buildings = [...new Map(options.map(room => [room.building_id, {value:room.building_id,label:room.building}])).values()];
             setOptions(gedung, buildings, gender ? 'Pilih gedung' : 'Pilih jenis kelamin dahulu', keepBuilding);
             const inBuilding = options.filter(room => String(room.building_id) === gedung.value);
-            const types = [...new Map(inBuilding.map(room => [room.type_id, {value:room.type_id,label:room.type}])).values()];
+            const types = [...new Map(inBuilding.map(room => [room.type_id, {value:room.type_id,label:`${room.type} (${room.capacity} orang) - Rp ${Number(room.rate).toLocaleString('id-ID')} / ${room.unit}`}])).values()];
             setOptions(tipe, types, 'Pilih tipe kamar', keepType);
-            const rooms = inBuilding.filter(room => String(room.type_id) === tipe.value).map(room => ({value:room.id,label:`Kamar ${room.number} (${room.available} tempat tersedia)`}));
-            setOptions(kamar, rooms, 'Pilih nomor kamar', keepRoom);
-            petunjukTipe.textContent = options.length ? 'Pilihan kamar disimpan dalam pendaftaran untuk diperiksa Admin Layanan.' : 'Belum ada kamar yang tersedia untuk kategori dan jenis kelamin ini.';
+            const selected = inBuilding.find(room => String(room.type_id) === tipe.value);
+            petunjukTipe.textContent = selected ? `Kapasitas ${selected.capacity} orang. Harga Rp ${Number(selected.rate).toLocaleString('id-ID')} per ${selected.unit} / orang. Nomor kamar dan bed ditentukan Admin Layanan.` : 'Pilih gedung dan tipe kamar sesuai kategori dan jenis kelamin Client.';
             perbaruiRingkasan();
         }
 
-        periode.addEventListener('change', perbaruiRingkasan);
+        periode?.addEventListener('change', perbaruiRingkasan);
         gedung?.addEventListener('change', saringTipe);
         tipe?.addEventListener('change', saringTipe);
-        kamar?.addEventListener('change', perbaruiRingkasan);
 
         genderInputs.forEach(input => {
             input.addEventListener('change', saringTipe);

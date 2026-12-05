@@ -29,6 +29,7 @@ class Client extends Model
     {
         return [
             'status_KIPK' => 'boolean',
+            'nomor_identitas' => 'string',
         ];
     }
 

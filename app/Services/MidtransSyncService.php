@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Pembayaran;
+use App\Models\PendaftaranHunian;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -13,70 +14,37 @@ class MidtransSyncService
         private MidtransService $midtrans
     ) {}
 
-    public function sync(Pembayaran $bayar): string
+    public function sync(Pembayaran $bayar, ?string $notificationTransactionId = null): string
     {
-        if (!app()->environment('local')
+        if (! app()->environment('local')
             || config('midtrans.is_production') !== false) {
             throw new RuntimeException(
                 'Sinkronisasi hanya tersedia untuk Sandbox.'
             );
         }
 
-        if (!$bayar->midtrans_order_id
-            || !$bayar->midtrans_transaction_id
-            || !$bayar->va_number
-            || $bayar->bank !== 'bni'
-            || $bayar->metode_bayar !== 'virtual_account'
-            || $bayar->jumlah <= 0
-            || $bayar->tanggal_bayar !== null
-            || !in_array(
-                $bayar->status_pembayaran,
-                ['menunggu', 'simulasi_gagal'],
-                true
-            )) {
-            throw new RuntimeException(
-                'Tagihan tidak memenuhi syarat sinkronisasi.'
-            );
+        $isBsi = $bayar->bank === 'bsi' && $bayar->metode_bayar === 'snap';
+        if (! $bayar->midtrans_order_id || $bayar->jumlah <= 0 || $bayar->tanggal_bayar !== null
+            || ! in_array($bayar->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
+            || (! $isBsi && (! $bayar->midtrans_transaction_id || ! $bayar->va_number || $bayar->bank !== 'bni' || $bayar->metode_bayar !== 'virtual_account'))) {
+            throw new RuntimeException('Tagihan tidak memenuhi syarat sinkronisasi.');
         }
-
-        $response = $this->midtrans->getTransactionStatus(
-            $bayar->midtrans_order_id
-        );
-
+        $transactionId = $bayar->midtrans_transaction_id ?? $notificationTransactionId;
+        if ($isBsi && ! $transactionId) {
+            throw new RuntimeException('Menunggu notifikasi transaksi BSI dari Midtrans.');
+        }
+        $response = $isBsi ? $this->midtrans->getBsiTransactionStatus($transactionId) : $this->midtrans->getTransactionStatus($bayar->midtrans_order_id);
         $status = $response['transaction_status'] ?? null;
-
-        if (
-            ($response['order_id'] ?? null)
-                !== $bayar->midtrans_order_id
-
-            || ($response['transaction_id'] ?? null)
-                !== $bayar->midtrans_transaction_id
-
+        $responseBank = $response['va_numbers'][0]['bank'] ?? $response['bank'] ?? null;
+        if (($response['order_id'] ?? null) !== $bayar->midtrans_order_id
+            || ($response['transaction_id'] ?? null) !== $transactionId
             || ($response['currency'] ?? null) !== 'IDR'
-
-            || ($response['payment_type'] ?? null)
-                !== 'bank_transfer'
-
-            || ($response['va_numbers'][0]['bank'] ?? null)
-                !== $bayar->bank
-
-            || (string) ($response['va_numbers'][0]['va_number'] ?? '')
-                !== (string) $bayar->va_number
-
-            || !is_numeric($response['gross_amount'] ?? null)
-
-            || (float) $response['gross_amount']
-                !== (float) $bayar->jumlah
-
-            || !in_array(
-                $status,
-                ['pending', 'settlement', 'expire', 'cancel', 'deny'],
-                true
-            )
-        ) {
-            throw new RuntimeException(
-                'Respons transaksi Midtrans tidak sesuai.'
-            );
+            || ! in_array($response['payment_type'] ?? null, $isBsi ? ['bank_transfer', 'bsi_va'] : ['bank_transfer'], true)
+            || ($responseBank !== null && $responseBank !== $bayar->bank)
+            || (! $isBsi && ($responseBank !== 'bni' || (string) ($response['va_numbers'][0]['va_number'] ?? '') !== (string) $bayar->va_number))
+            || ! is_numeric($response['gross_amount'] ?? null) || (float) $response['gross_amount'] !== (float) $bayar->jumlah
+            || ! in_array($status, ['pending', 'settlement', 'expire', 'cancel', 'deny'], true)) {
+            throw new RuntimeException('Respons transaksi Midtrans tidak sesuai.');
         }
 
         $paidAt = null;
@@ -105,12 +73,16 @@ class MidtransSyncService
             );
         }
 
-        return DB::transaction(function () use (
+        $result = DB::transaction(function () use (
             $bayar,
             $status,
-            $paidAt
+            $paidAt,
+            $transactionId,
+            $response,
+            $isBsi
         ) {
 
+            PendaftaranHunian::whereKey($bayar->id_pendaftaran)->lockForUpdate()->firstOrFail();
             $locked = Pembayaran::whereKey($bayar->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -129,11 +101,11 @@ class MidtransSyncService
 
                 || $locked->va_number !== $bayar->va_number
 
-                || $locked->metode_bayar !== 'virtual_account'
+                || $locked->metode_bayar !== ($isBsi ? 'snap' : 'virtual_account')
 
                 || $locked->tanggal_bayar !== null
 
-                || !in_array(
+                || ! in_array(
                     $locked->status_pembayaran,
                     ['menunggu', 'simulasi_gagal'],
                     true
@@ -155,6 +127,10 @@ class MidtransSyncService
                 return $locked->midtrans_status;
             }
 
+            $locked->midtrans_transaction_id = $transactionId;
+            if ($isBsi && ! empty($response['va_numbers'][0]['va_number'])) {
+                $locked->va_number = $response['va_numbers'][0]['va_number'];
+            }
             $locked->midtrans_status = $status;
 
             if ($status === 'settlement') {
@@ -169,5 +145,8 @@ class MidtransSyncService
 
             return $locked->midtrans_status;
         });
+        app(PaymentClearanceService::class)->sync($bayar->pendaftaranHunian);
+
+        return $result;
     }
 }

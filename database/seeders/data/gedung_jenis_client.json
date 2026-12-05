@@ -1,0 +1,186 @@
+[
+  {
+    "gedung_ref": "Asrama RPX (A)",
+    "jenis_client_ref": "Maba Lokal KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama RPX (A)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama RPX (A)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama RPX (A)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama RPX (A)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "jenis_client_ref": "Internasional/S2/S3 pribadi"
+  },
+  {
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "jenis_client_ref": "Internasional/S2/S3 ditanggung"
+  },
+  {
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putri (C)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putri (C)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putri (C)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putri (C)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama Menpera (D)",
+    "jenis_client_ref": "Maba Lokal KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Menpera (D)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Menpera (D)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama Menpera (D)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama Menpera (D)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama RMS (E)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama RMS (E)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama RMS (E)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama RMS (E)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama Oren (F)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Oren (F)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama Oren (F)",
+    "jenis_client_ref": "Internasional/S2/S3 pribadi"
+  },
+  {
+    "gedung_ref": "Asrama Oren (F)",
+    "jenis_client_ref": "Internasional/S2/S3 ditanggung"
+  },
+  {
+    "gedung_ref": "Asrama Oren (F)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama Oren (F)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama Hijau (G)",
+    "jenis_client_ref": "Maba Lokal KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Hijau (G)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Hijau (G)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama Hijau (G)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama Hijau (G)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "jenis_client_ref": "Maba Lokal NON KIP-K"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "jenis_client_ref": "Internasional/S2/S3 pribadi"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "jenis_client_ref": "Internasional/S2/S3 ditanggung"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama Nakes",
+    "jenis_client_ref": "Mahasiswa S1 Non Maba"
+  },
+  {
+    "gedung_ref": "Asrama Nakes",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama Nakes",
+    "jenis_client_ref": "Summer Course"
+  },
+  {
+    "gedung_ref": "Asrama ASN",
+    "jenis_client_ref": "Non Mahasiswa (UMUM)"
+  },
+  {
+    "gedung_ref": "Asrama ASN",
+    "jenis_client_ref": "Summer Course"
+  }
+]

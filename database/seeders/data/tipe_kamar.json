@@ -1,0 +1,308 @@
+[
+  {
+    "konfigurasi_ref": "01-STANDAR-2",
+    "gedung_ref": "Asrama RPX (A)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Dipan, Lemari, Meja Belajar",
+    "kapasitas": 2,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "01-STANDAR-4",
+    "gedung_ref": "Asrama RPX (A)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Dipan, Lemari, Meja Belajar",
+    "kapasitas": 4,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "02-STANDAR-2",
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Spring Bed, Full Furniture",
+    "kapasitas": 2,
+    "tarif": "6000000.00"
+  },
+  {
+    "konfigurasi_ref": "02-PREMIUM-2",
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "nama_tipe": "Premium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, AC, Spring Bed, Full Furniture",
+    "kapasitas": 2,
+    "tarif": "7500000.00"
+  },
+  {
+    "konfigurasi_ref": "02-MEDIUM-4",
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, AC, Full Furniture",
+    "kapasitas": 4,
+    "tarif": "5000000.00"
+  },
+  {
+    "konfigurasi_ref": "03-MEDIUM-4",
+    "gedung_ref": "Asrama Pupera Putri (C)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Luar, Full Furnitur",
+    "kapasitas": 4,
+    "tarif": "3000000.00"
+  },
+  {
+    "konfigurasi_ref": "04-STANDAR-4",
+    "gedung_ref": "Asrama Menpera (D)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Luar, Full Furniutre",
+    "kapasitas": 4,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "05-MEDIUM-2",
+    "gedung_ref": "Asrama RMS (E)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Full Furniture",
+    "kapasitas": 2,
+    "tarif": "6000000.00"
+  },
+  {
+    "konfigurasi_ref": "05-STANDAR-4",
+    "gedung_ref": "Asrama RMS (E)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Meja, Lemari, Dipan",
+    "kapasitas": 4,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "05-STANDAR-2",
+    "gedung_ref": "Asrama RMS (E)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Meja, Lemari, Dipan",
+    "kapasitas": 2,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "06-MEDIUM-4",
+    "gedung_ref": "Asrama Oren (F)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Full Furniture, AC",
+    "kapasitas": 4,
+    "tarif": "3250000.00"
+  },
+  {
+    "konfigurasi_ref": "06-UMUM-4",
+    "gedung_ref": "Asrama Oren (F)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Dalam, Meja, Dipan, Lemari",
+    "kapasitas": 4,
+    "tarif": "100000.00"
+  },
+  {
+    "konfigurasi_ref": "06-STANDAR-2",
+    "gedung_ref": "Asrama Oren (F)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Meja, Dipan, Lemari",
+    "kapasitas": 2,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "06-MEDIUM-2",
+    "gedung_ref": "Asrama Oren (F)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Full Furniture, AC",
+    "kapasitas": 2,
+    "tarif": "3250000.00"
+  },
+  {
+    "konfigurasi_ref": "06-STANDAR-4",
+    "gedung_ref": "Asrama Oren (F)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Meja, Dipan, Lemari",
+    "kapasitas": 4,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "07-MEDIUM-4",
+    "gedung_ref": "Asrama Hijau (G)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Luar, Full Furniture, AC",
+    "kapasitas": 4,
+    "tarif": "3000000.00"
+  },
+  {
+    "konfigurasi_ref": "07-STANDAR-4",
+    "gedung_ref": "Asrama Hijau (G)",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Luar, Meja, Lemari, Dipan",
+    "kapasitas": 4,
+    "tarif": "2500000.00"
+  },
+  {
+    "konfigurasi_ref": "08-MEDIUM-2",
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Meja, Dipan, Lemari",
+    "kapasitas": 2,
+    "tarif": "6000000.00"
+  },
+  {
+    "konfigurasi_ref": "08-MEDIUM-3",
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, Meja, Dipan, Lemari",
+    "kapasitas": 3,
+    "tarif": "6000000.00"
+  },
+  {
+    "konfigurasi_ref": "08-PREMIUM-2",
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "nama_tipe": "Premium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Dalam, AC, Full Furniture",
+    "kapasitas": 2,
+    "tarif": "7500000.00"
+  },
+  {
+    "konfigurasi_ref": "09-UMUM-4",
+    "gedung_ref": "Asrama Nakes",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Luar, AC, Full Furniture",
+    "kapasitas": 4,
+    "tarif": "250000.00"
+  },
+  {
+    "konfigurasi_ref": "09-UMUM_VIP-2",
+    "gedung_ref": "Asrama Nakes",
+    "nama_tipe": "Umum VIP",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Dalam, AC, Full Furniture",
+    "kapasitas": 2,
+    "tarif": "300000.00"
+  },
+  {
+    "konfigurasi_ref": "09-PREMIUM-4",
+    "gedung_ref": "Asrama Nakes",
+    "nama_tipe": "Premium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Luar, AC, Full Furniture",
+    "kapasitas": 4,
+    "tarif": "3750000.00"
+  },
+  {
+    "konfigurasi_ref": "09-MEDIUM-4",
+    "gedung_ref": "Asrama Nakes",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "tahun",
+    "deskripsi": "Kamar Mandi Luar, Full Furniture",
+    "kapasitas": 4,
+    "tarif": "3000000.00"
+  },
+  {
+    "konfigurasi_ref": "10-PREMIUM-1",
+    "gedung_ref": "Asrama ASN",
+    "nama_tipe": "Premium",
+    "satuan_tarif": "bulan",
+    "deskripsi": "Kamar Mandi Dalam, Full Furniture, Dapur, 2 Kamar, 1 Ruang Tamu",
+    "kapasitas": 1,
+    "tarif": "900000.00"
+  },
+  {
+    "konfigurasi_ref": "10-MEDIUM-1",
+    "gedung_ref": "Asrama ASN",
+    "nama_tipe": "Medium",
+    "satuan_tarif": "bulan",
+    "deskripsi": "Kamar Mandi Dalam, Full Furniture, Dapur, 2 Kamar, 1 Ruang Tamu",
+    "kapasitas": 1,
+    "tarif": "800000.00"
+  },
+  {
+    "konfigurasi_ref": "10-STANDAR-1",
+    "gedung_ref": "Asrama ASN",
+    "nama_tipe": "Standar",
+    "satuan_tarif": "bulan",
+    "deskripsi": "Kamar Mandi Dalam, Full Furniture, Dapur, 2 Kamar, 1 Ruang Tamu",
+    "kapasitas": 1,
+    "tarif": "700000.00"
+  },
+  {
+    "konfigurasi_ref": "01-UMUM-2",
+    "gedung_ref": "Asrama RPX (A)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Dipan, Lemari, Meja Belajar",
+    "kapasitas": 2,
+    "tarif": "100000.00"
+  },
+  {
+    "konfigurasi_ref": "02-UMUM-2",
+    "gedung_ref": "Asrama Rusunawa (B)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Dalam, AC, Full Furniture",
+    "kapasitas": 2,
+    "tarif": "300000.00"
+  },
+  {
+    "konfigurasi_ref": "03-UMUM-4",
+    "gedung_ref": "Asrama Pupera Putri (C)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Luar, Full Furnitur",
+    "kapasitas": 4,
+    "tarif": "100000.00"
+  },
+  {
+    "konfigurasi_ref": "04-UMUM-4",
+    "gedung_ref": "Asrama Menpera (D)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Luar, Full Furniutre",
+    "kapasitas": 4,
+    "tarif": "100000.00"
+  },
+  {
+    "konfigurasi_ref": "05-UMUM-4",
+    "gedung_ref": "Asrama RMS (E)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Dalam, Full Furniture",
+    "kapasitas": 4,
+    "tarif": "100000.00"
+  },
+  {
+    "konfigurasi_ref": "07-UMUM-4",
+    "gedung_ref": "Asrama Hijau (G)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Luar, Meja, Lemari, Dipan",
+    "kapasitas": 4,
+    "tarif": "100000.00"
+  },
+  {
+    "konfigurasi_ref": "08-UMUM-2",
+    "gedung_ref": "Asrama Pupera Putera (H)",
+    "nama_tipe": "Umum",
+    "satuan_tarif": "hari",
+    "deskripsi": "Kamar Mandi Dalam, AC, Full Furniture",
+    "kapasitas": 2,
+    "tarif": "300000.00"
+  }
+]

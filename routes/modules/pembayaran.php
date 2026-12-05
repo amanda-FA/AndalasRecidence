@@ -4,6 +4,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Pendaftaran\StatusPembayaranController;
 use App\Http\Controllers\Pendaftaran\PembayaranController;
 
+Route::get('/pendaftaran-hunian/{pendaftaran}/surat-pembayaran', [\App\Http\Controllers\Pendaftaran\PaymentLetterController::class, 'show'])
+    ->middleware('auth')->name('payment-letter.show');
+
 Route::middleware(['auth', 'role:Client'])->group(function () {
 
     Route::post('/pembayaran/status', [StatusPembayaranController::class, 'sync'])

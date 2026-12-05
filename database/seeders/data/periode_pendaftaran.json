@@ -1,0 +1,13 @@
+[
+  {
+    "nama_periode": "Pendaftaran Mahasiswa Baru 2026/2027",
+    "tahun_akademik": "2026/2027",
+    "tanggal_buka": "2026-12-01",
+    "tanggal_tutup": "2026-12-31",
+    "status": "dibuka",
+    "kategori_client": [
+      "kipk",
+      "reguler"
+    ]
+  }
+]

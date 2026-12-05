@@ -2,40 +2,40 @@
 
 namespace App\Http\Requests\GO;
 
+use App\Models\PengajuanCheckout;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SimpanPengecekanRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return auth()->check() && (auth()->user()->hasRole('GO') || auth()->user()->hasRole('General Officer'));
+        return $this->user()?->hasRole(['GO', 'General Officer']) ?? false;
     }
 
     public function rules(): array
     {
-        return [
-            'catatan' => 'nullable|string|max:2000',
-            'kondisi_kamar' => 'nullable|in:baik,rusak_ringan,rusak_berat',
-            'checklist_a' => 'nullable|array',
-            'checklist_a.*' => 'in:baik,rusak_ringan,rusak_berat',
-            'checklist_b' => 'nullable|array',
-            'checklist_b.*' => 'in:baik,rusak_ringan,rusak_berat',
-            'checklist_c' => 'nullable|array',
-            'checklist_c.*' => 'in:baik,rusak_ringan,rusak_berat',
-            'rfid_valid' => 'nullable|in:valid,kendala',
-            'kunci_fisik' => 'nullable|in:lengkap,sebagian,hilang',
-            'foto_lapangan' => 'nullable|array',
-            'foto_lapangan.*' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-        ];
+        return ['catatan' => ['nullable', 'string', 'max:2000'], 'fasilitas' => ['required', 'array'],
+            'fasilitas.*.kondisi' => [$this->routeIs('go.pengecekan-kamar.selesai') ? 'required' : 'nullable', 'in:baik,rusak'], 'fasilitas.*.catatan' => ['nullable', 'string', 'max:1000'],
+            'fasilitas.*.foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'rfid_valid' => ['prohibited'], 'kunci_fisik' => ['prohibited'], 'checklist_a' => ['prohibited'], 'checklist_b' => ['prohibited'], 'checklist_c' => ['prohibited']];
     }
 
-    public function messages(): array
+    public function after(): array
     {
-        return [
-            'kondisi_kamar.in' => 'Kondisi kamar harus bernilai baik, rusak ringan, atau rusak berat.',
-            'checklist_a.*.in' => 'Kondisi item Bagian A harus bernilai valid.',
-            'checklist_b.*.in' => 'Kondisi item Bagian B harus bernilai valid.',
-            'checklist_c.*.in' => 'Kondisi item Bagian C harus bernilai valid.',
-        ];
+        return [function ($validator) {
+            $checkout = PengajuanCheckout::with('penempatanKamar.kamar.fasilitas')->findOrFail($this->route('id'));
+            $ids = $checkout->penempatanKamar->kamar->fasilitas->modelKeys();
+            $input = $this->input('fasilitas', []);
+            if (! is_array($input)) {
+                return;
+            }
+            $submitted = array_map('intval', array_keys($input));
+            if (array_diff($submitted, $ids)) {
+                $validator->errors()->add('fasilitas', 'Fasilitas harus sesuai kamar yang diperiksa.');
+            }
+            if ($this->routeIs('go.pengecekan-kamar.selesai') && (! $ids || array_diff($ids, $submitted))) {
+                $validator->errors()->add('fasilitas', 'Seluruh fasilitas kamar harus diperiksa sebelum pemeriksaan diselesaikan.');
+            }
+        }];
     }
 }

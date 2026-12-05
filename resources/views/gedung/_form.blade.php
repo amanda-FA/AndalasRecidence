@@ -37,42 +37,12 @@
                     <select class="w-full px-space-md py-3 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest outline-none focus:ring-2 focus:ring-secondary/30 transition-all appearance-none cursor-pointer" id="peruntukan" name="peruntukan">
                         <option value="putra" {{ $peruntukanVal === 'putra' ? 'selected' : '' }}>Khusus Putra</option>
                         <option value="putri" {{ $peruntukanVal === 'putri' ? 'selected' : '' }}>Khusus Putri</option>
-                        <option value="campuran" {{ $peruntukanVal === 'campuran' ? 'selected' : '' }}>Campuran / Pascasarjana &amp; Peneliti</option>
-                        <option value="tamu" {{ $peruntukanVal === 'tamu' ? 'selected' : '' }}>Guest House / Tamu Kehormatan Kampus</option>
+                        <option value="campuran" {{ $peruntukanVal === 'campuran' ? 'selected' : '' }}>Campuran</option>
                     </select>
                     <span class="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">expand_more</span>
                 </div>
             </div>
 
-            <div class="flex flex-col gap-1.5 md:col-span-2">
-                <label class="font-label-md text-label-md text-primary mb-1">
-                    Status Operasional <span class="text-error">*</span>
-                </label>
-                @php $statusVal = old('status', $gedung?->status ?? 'aktif'); @endphp
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-sm">
-                    <label class="building-status-option flex items-center gap-space-sm p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer">
-                        <input {{ $statusVal === 'aktif' ? 'checked' : '' }} class="accent-secondary w-4 h-4 cursor-pointer" name="status" type="radio" value="aktif">
-                        <div class="flex flex-col">
-                            <span class="font-body-md-medium text-body-md-medium text-primary">Aktif Operasional</span>
-                            <span class="font-caption-sm text-caption-sm text-on-surface-variant">Dapat dihuni segera</span>
-                        </div>
-                    </label>
-                    <label class="building-status-option flex items-center gap-space-sm p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer">
-                        <input {{ $statusVal === 'persiapan' ? 'checked' : '' }} class="accent-secondary w-4 h-4 cursor-pointer" name="status" type="radio" value="persiapan">
-                        <div class="flex flex-col">
-                            <span class="font-body-md-medium text-body-md-medium text-primary">Persiapan / Renovasi</span>
-                            <span class="font-caption-sm text-caption-sm text-on-surface-variant">Maintenance fisik</span>
-                        </div>
-                    </label>
-                    <label class="building-status-option flex items-center gap-space-sm p-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container transition-all cursor-pointer">
-                        <input {{ $statusVal === 'draf' ? 'checked' : '' }} class="accent-secondary w-4 h-4 cursor-pointer" name="status" type="radio" value="draf">
-                        <div class="flex flex-col">
-                            <span class="font-body-md-medium text-body-md-medium text-primary">Draf Tersimpan</span>
-                            <span class="font-caption-sm text-caption-sm text-on-surface-variant">Pencatatan awal</span>
-                        </div>
-                    </label>
-                </div>
-            </div>
         </div>
     </section>
 
@@ -84,27 +54,13 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
-            <div class="flex flex-col gap-1.5 md:col-span-2 lg:col-span-4">
-                <label class="font-label-md text-label-md text-primary" for="klaster_wilayah">
-                    Lokasi / Klaster Wilayah Kampus <span class="text-error">*</span>
-                </label>
-                @php $klasterVal = old('klaster_wilayah', $gedung?->klaster_wilayah ?? 'Sektor Kampus Limau Manis - Sayap Timur (Pusat Hunian)'); @endphp
-                <div class="relative">
-                    <select class="w-full px-space-md py-3 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest outline-none focus:ring-2 focus:ring-secondary/30 transition-all appearance-none cursor-pointer" id="klaster_wilayah" name="klaster_wilayah">
-                        @foreach ([
-                            'Sektor Kampus Limau Manis - Sayap Timur (Pusat Hunian)',
-                            'Sektor Kampus Limau Manis - Sayap Barat',
-                            'Kampus Jati Padang (Fakultas Kedokteran & Keperawatan)',
-                            'Kampus II Payakumbuh',
-                            'Kampus III Dharmasraya',
-                        ] as $lokasi)
-                            <option value="{{ $lokasi }}" {{ $klasterVal === $lokasi ? 'selected' : '' }}>{{ $lokasi }}</option>
-                        @endforeach
-                    </select>
-                    <span class="material-symbols-outlined absolute right-3.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">expand_more</span>
-                </div>
+            <div class="md:col-span-2 lg:col-span-4 flex flex-col gap-2">
+                <label for="koordinat" class="font-label-md text-primary">Titik Koordinat Google Maps</label>
+                <input id="koordinat" name="koordinat" type="text" maxlength="100" value="{{ old('koordinat', $gedung?->latitude !== null && $gedung?->longitude !== null ? $gedung->latitude.', '.$gedung->longitude : '') }}" placeholder="-0.9175531783646158, 100.45330081273018" aria-describedby="koordinat-help{{ $errors->has('koordinat') ? ' koordinat-error' : '' }}" @error('koordinat') aria-invalid="true" @enderror class="w-full rounded-xl bg-surface-container-low p-3 outline-none focus:ring-2 focus:ring-secondary/30">
+                <p id="koordinat-help" class="text-caption-sm text-on-surface-variant">Klik kanan titik gedung di Google Maps, salin koordinatnya, lalu tempel langsung di sini.</p>
+                @error('koordinat')<p id="koordinat-error" class="text-caption-sm text-error" role="alert">{{ $message }}</p>@enderror
             </div>
-
+            <div class="md:col-span-2 lg:col-span-4 flex flex-col gap-2"><label for="lokasi_pengambilan_kunci" class="font-label-md text-primary">Lokasi Pengambilan Kunci</label><input id="lokasi_pengambilan_kunci" name="lokasi_pengambilan_kunci" maxlength="255" value="{{ old('lokasi_pengambilan_kunci', $gedung?->lokasi_pengambilan_kunci) }}" placeholder="Contoh: Pos pengelola di lantai dasar" class="w-full rounded-xl bg-surface-container-low p-3"><p class="text-caption-sm text-on-surface-variant">Jika dikosongkan, lokasi menggunakan pos pengambilan kunci beserta nama gedung.</p></div>
             <div class="flex flex-col gap-1.5">
                 <label class="font-label-md text-label-md text-primary" for="jumlah_lantai">Jumlah Lantai <span class="text-error">*</span></label>
                 <div class="relative">
@@ -114,9 +70,9 @@
             </div>
 
             <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="estimasi_kamar">Estimasi Kamar <span class="text-error">*</span></label>
+                <label class="font-label-md text-label-md text-primary" for="jumlah_kamar">Jumlah Kamar <span class="text-error">*</span></label>
                 <div class="relative">
-                    <input class="w-full pl-space-md pr-12 py-3 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest outline-none focus:ring-2 focus:ring-secondary/30 transition-all" id="estimasi_kamar" name="estimasi_kamar" min="1" required type="number" value="{{ old('estimasi_kamar', $gedung?->estimasi_kamar ?? 40) }}">
+                    <input class="w-full pl-space-md pr-12 py-3 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest outline-none focus:ring-2 focus:ring-secondary/30 transition-all" id="jumlah_kamar" name="jumlah_kamar" min="0" required type="number" value="{{ old('jumlah_kamar', $gedung?->jumlah_kamar ?? 0) }}">
                     <span class="absolute right-3 top-1/2 -translate-y-1/2 font-caption-sm text-caption-sm text-outline">Unit</span>
                 </div>
             </div>
@@ -124,7 +80,7 @@
             <div class="flex flex-col gap-1.5 lg:col-span-2">
                 <label class="font-label-md text-label-md text-primary" for="kapasitas_bed">Kapasitas Tempat Tidur (Bed) <span class="text-error">*</span></label>
                 <div class="relative">
-                    <input class="w-full pl-space-md pr-16 py-3 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest outline-none focus:ring-2 focus:ring-secondary/30 transition-all" id="kapasitas_bed" name="kapasitas_bed" min="1" required type="number" value="{{ old('kapasitas_bed', $gedung?->kapasitas_bed ?? 120) }}">
+                    <input class="w-full pl-space-md pr-16 py-3 rounded-lg bg-surface-container-low text-on-surface font-body-md text-body-md focus:bg-surface-container-lowest outline-none focus:ring-2 focus:ring-secondary/30 transition-all" id="kapasitas_bed" min="0" readonly type="number" value="{{ $gedung ? $gedung->kamars->sum('kapasitas_bed') : 0 }}">
                     <span class="absolute right-3 top-1/2 -translate-y-1/2 font-caption-sm text-caption-sm text-outline">Orang</span>
                 </div>
             </div>

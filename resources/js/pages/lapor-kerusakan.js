@@ -22,11 +22,13 @@ if (damagePage) {
     let selectedStage = null;
     let selectedPhotos = [];
     const workflow = [
-        { title: 'Laporan Diajukan', dateField: 'tanggal_lapor', dateLabel: 'Tanggal pengajuan', pending: 'Belum diajukan', icon: 'description' },
-        { title: 'Disposisi & Teknisi', dateField: 'tanggal_disposisi', dateLabel: 'Tanggal penugasan', pending: 'Menunggu disposisi', icon: 'assignment_ind' },
-        { title: 'Dalam Pengerjaan', dateField: 'tanggal_pengerjaan', dateLabel: 'Tanggal pengerjaan', pending: 'Belum dimulai', icon: 'build' },
-        { title: 'Selesai', dateField: 'tanggal_selesai', dateLabel: 'Tanggal selesai', pending: 'Belum selesai', icon: 'task_alt' },
+        { title: 'Laporan Kerusakan Dibuat', icon: 'description' },
+        { title: 'Laporan Diterima', icon: 'mark_email_read' },
+        { title: 'Pekerjaan Didistribusikan', icon: 'assignment_ind' },
+        { title: 'Dalam Proses Pengerjaan', icon: 'build' },
+        { title: 'Selesai Diperbaiki', icon: 'task_alt' },
     ];
+    const stageDate = value => value ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Jakarta' }).format(new Date(value)) + ' WIB' : 'Waktu belum tercatat';
 
     const date = value => value ? dateFormatter.format(new Date(`${value}T12:00:00+07:00`)) : '—';
     const ticket = report => `TKT-${report.tanggal_lapor.slice(0, 4)}-${String(report.id_laporan).padStart(4, '0')}`;
@@ -59,9 +61,9 @@ if (damagePage) {
         const counts = { total: reports.length, menunggu: 0, dalam_pengerjaan: 0, selesai: 0 };
         reports.forEach(report => {
             const st = statuses[report.status_perbaikan];
-            if (!st || st.stage <= 2) counts.menunggu++;
-            else if (st.stage === 3) counts.dalam_pengerjaan++;
-            else if (st.stage >= 4) counts.selesai++;
+            if (!st || st.stage <= 3) counts.menunggu++;
+            else if (st.stage === 4) counts.dalam_pengerjaan++;
+            else if (st.stage >= 5) counts.selesai++;
         });
         damagePage.querySelectorAll('[data-damage-count]').forEach(element => element.textContent = counts[element.dataset.damageCount]);
     }
@@ -71,15 +73,15 @@ if (damagePage) {
         const grid = document.getElementById('damage-documentation-grid');
         grid.replaceChildren();
         selectedPhotos = [];
-        section.hidden = stage < 3;
-        // Tahap 1 dan 2 sama sekali tidak membuat elemen foto pada modal status.
-        if (stage < 3) return;
-
-        selectedPhotos = report.photos || [];
+        const detail = report.stages[stage - 1];
+        section.hidden = !detail?.done || ![1, 4, 5].includes(stage);
+        if (section.hidden) return;
+        selectedPhotos = (detail.photos || []).map(photo => ({ ...photo, label: detail.title,
+            description: detail.note, date: detail.time?.slice(0, 10) || report.tanggal_lapor, source: stage === 1 ? reporter : report.teknisi || 'Teknisi' }));
         document.getElementById('damage-documentation-empty').hidden = selectedPhotos.length !== 0;
         grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-4';
         text('damage-documentation-count', `${selectedPhotos.length} foto`);
-        text('damage-documentation-description', 'Foto kondisi laporan dan bukti perbaikan teknisi.');
+        text('damage-documentation-description', detail.title);
         selectedPhotos.forEach((photo, index) => {
             const card = evidenceTemplate.content.firstElementChild.cloneNode(true);
             const image = card.querySelector('[data-evidence-image]');
@@ -98,46 +100,21 @@ if (damagePage) {
     }
 
     function renderSelectedStage(stage) {
-        if (!selectedReport || !Number.isInteger(stage) || stage < 1 || stage > workflow.length) return;
+        const detail = selectedReport?.stages[stage - 1];
+        if (!detail?.done) return;
         selectedStage = stage;
-        const report = selectedReport;
-        const currentStage = statuses[report.status_perbaikan].stage;
-        const reached = stage <= currentStage;
-        const stepInfo = workflow[stage - 1];
         detailDialog.querySelectorAll('[data-workflow-stage]').forEach(step => {
-            const isSelected = Number(step.dataset.workflowStage) === stage;
-            step.classList.toggle('is-selected', isSelected);
-            step.querySelector('[data-select-stage]').setAttribute('aria-pressed', String(isSelected));
+            const selected = Number(step.dataset.workflowStage) === stage;
+            step.classList.toggle('is-selected', selected);
+            step.querySelector('[data-select-stage]').setAttribute('aria-pressed', String(selected));
         });
-        text('damage-stage-title', `Tahap ${stage} · ${stepInfo.title}`);
-        text('damage-stage-state', !reached ? 'Belum dimulai' : stage === currentStage && currentStage < 4 ? 'Sedang aktif' : 'Sudah dilalui');
-        const facility = facilities[report.id_fasilitas];
-        const isDelayed = report.status_perbaikan === 'tertunda';
-        const techNoteSuffix = report.catatan_teknisi ? ` Catatan teknisi: ${report.catatan_teknisi}` : '';
-        const delayReasonSuffix = report.alasan_tertunda ? ` Alasan penundaan: ${report.alasan_tertunda}.` : '';
-        const stage3ActiveNote = isDelayed
-            ? `Penanganan sementara tertunda.${delayReasonSuffix}${techNoteSuffix}`
-            : `Status laporan saat ini: Dalam Pengerjaan.${report.teknisi ? ` Teknisi yang ditugaskan: ${report.teknisi}.` : ' Teknisi belum tercatat.'}${techNoteSuffix}`;
-        const notes = [
-            `${reporter} melaporkan kerusakan ${facility.nama_fasilitas.toLocaleLowerCase('id-ID')} pada ${date(report.tanggal_lapor)}. ${report.deskripsi}`,
-            report.teknisi ? `Teknisi yang tercatat menangani laporan ini: ${report.teknisi}.` : 'Nama teknisi belum tercatat pada laporan ini.',
-            currentStage === 3
-                ? stage3ActiveNote
-                : `Laporan telah melewati tahap pengerjaan berdasarkan status perbaikan yang tersimpan.${techNoteSuffix}`,
-            `${report.tanggal_selesai ? `Laporan ditandai selesai pada ${date(report.tanggal_selesai)}.` : 'Laporan ditandai selesai.'}${techNoteSuffix}`,
-        ];
-        const upcoming = [
-            'Laporan belum diajukan.',
-            'Laporan menunggu pemeriksaan Admin Layanan. Teknisi dan jadwal penanganan belum ditentukan.',
-            'Status laporan belum mencapai tahap pengerjaan.',
-            'Laporan belum ditandai selesai.',
-        ];
-        text('damage-detail-work-note', reached ? notes[stage - 1] : upcoming[stage - 1]);
-        text('damage-detail-completed', reached ? (report[stepInfo.dateField] ? `${stepInfo.dateLabel}: ${date(report[stepInfo.dateField])}` : 'Tanggal tahap ini belum tercatat.') : stepInfo.pending);
-        const hasTechnician = stage >= 2 && currentStage >= 2 && report.teknisi;
-        text('damage-detail-technician', hasTechnician ? report.teknisi : 'Belum ditugaskan');
-        text('damage-detail-technician-description', hasTechnician ? 'Sesuai penugasan yang tercatat' : 'Belum ada teknisi tercatat pada tahap ini');
-        renderEvidence(report, reached ? stage : 0);
+        text('damage-stage-title', detail.title);
+        text('damage-stage-state', 'Sudah terlaksana');
+        text('damage-detail-work-note', detail.note);
+        text('damage-detail-completed', stageDate(detail.time));
+        text('damage-detail-technician', stage >= 3 && selectedReport.teknisi ? selectedReport.teknisi : 'Belum ditugaskan pada tahap ini');
+        text('damage-detail-technician-description', 'Sesuai riwayat penanganan yang tersimpan');
+        renderEvidence(selectedReport, stage);
     }
 
     function openReport(id) {
@@ -146,38 +123,30 @@ if (damagePage) {
         selectedReport = report;
         const facility = facilities[report.id_fasilitas];
         const status = statuses[report.status_perbaikan];
-        const stage = status.stage;
+        const stage = report.stages.findLastIndex(item => item.done) + 1;
         text('damage-detail-ticket', ticket(report));
         text('damage-detail-title', report.deskripsi.split(/\n|\.\s/)[0]);
-        text('damage-detail-location', `${facility.gedung} · ${facility.lokasi}`);
+        text('damage-detail-location', `${facility.gedung} - ${facility.lokasi}`);
         text('damage-detail-date', `Dilaporkan: ${date(report.tanggal_lapor)}`);
         text('damage-detail-status', status.label);
-        document.getElementById('damage-detail-status').className = `inline-flex rounded-full px-3 py-1 text-caption-sm font-medium ${status.warna}`;
-        text('damage-step-label', stage === 0 ? 'Status belum dipetakan ke tahapan' : stage === 4 ? '4 dari 4 tahap selesai' : `Tahap ${stage} dari 4 · Aktif`);
+        text('damage-step-label', `${stage} dari 5 tahap terlaksana`);
         text('damage-detail-description', report.deskripsi);
-        const descriptions = [
-            `Diajukan oleh ${reporter} melalui portal Client.`,
-            report.teknisi ? `Teknisi tercatat: ${report.teknisi}.` : 'Teknisi belum tercatat.',
-            report.status_perbaikan === 'tertunda'
-                ? `Tertunda${report.alasan_tertunda ? `: ${report.alasan_tertunda}` : ' menunggu komponen.'}`
-                : stage >= 3 ? 'Sesuai status perbaikan yang tersimpan.' : 'Belum mencapai tahap pengerjaan.',
-            stage === 4 ? 'Laporan telah ditandai selesai.' : 'Laporan belum ditandai selesai.',
-        ];
+        const initialPhoto = document.getElementById('damage-initial-photo');
+        const initialUrl = report.stages[0]?.photos[0]?.src;
+        initialPhoto.disabled = !initialUrl;
+        initialPhoto.dataset.url = initialUrl || '';
+        initialPhoto.title = initialUrl ? 'Lihat foto yang diunggah saat pelaporan' : 'Foto kondisi awal belum tersedia';
         detailDialog.querySelectorAll('[data-workflow-stage]').forEach(step => {
             const position = Number(step.dataset.workflowStage);
-            const isComplete = position < stage || stage === 4;
-            const isCurrent = position === stage;
-            step.className = `damage-step${isComplete ? ' is-complete' : ''}${isCurrent ? ' is-current' : ''}${isCurrent && stage === 3 ? ' is-working' : ''}${isCurrent && stage === 4 ? ' is-finished' : ''}`;
-            if (isCurrent) step.setAttribute('aria-current', 'step');
-            else step.removeAttribute('aria-current');
-            const stepInfo = workflow[position - 1];
-            step.querySelector('[data-step-icon]').textContent = isComplete ? 'check' : stepInfo.icon;
-            step.querySelector('[data-step-date]').textContent = report[stepInfo.dateField] ? date(report[stepInfo.dateField]) : position <= stage ? 'Tanggal belum tercatat' : stepInfo.pending;
-            step.querySelector('[data-step-date]').className = `block text-caption-sm mt-1 ${position > stage ? 'text-outline' : isCurrent && stage === 3 ? 'text-[#99620a]' : 'text-secondary'}`;
-            step.querySelector('[data-step-description]').textContent = descriptions[position - 1];
-            step.querySelector('[data-step-title]').className = `block text-label-md font-semibold ${position > stage ? 'text-outline' : 'text-primary'}`;
+            const detail = report.stages[position - 1];
+            step.className = `damage-step${detail.done ? ' is-complete' : ''}${position === stage ? ' is-current' : ''}`;
+            const button = step.querySelector('[data-select-stage]');
+            button.disabled = !detail.done;
+            step.querySelector('[data-step-icon]').textContent = detail.done ? 'check' : workflow[position - 1].icon;
+            step.querySelector('[data-step-date]').textContent = detail.done ? stageDate(detail.time) : 'Belum terlaksana';
+            step.querySelector('[data-step-description]').textContent = detail.done ? detail.title : 'Menunggu tahap sebelumnya';
         });
-        renderSelectedStage(Math.max(1, stage));
+        renderSelectedStage(stage);
         detailDialog.showModal();
         document.getElementById('damage-detail-body').scrollTop = 0;
     }
@@ -299,7 +268,7 @@ if (damagePage) {
     });
     document.getElementById('damage-documentation-grid').addEventListener('click', event => {
         const button = event.target.closest('[data-evidence-index]');
-        if (!button || !selectedReport || selectedStage < 3 || selectedStage > statuses[selectedReport.status_perbaikan].stage) return;
+        if (!button || !selectedReport || !selectedReport.stages[selectedStage - 1]?.done) return;
         const photo = selectedPhotos[Number(button.dataset.evidenceIndex)];
         if (!photo) return;
         const image = document.getElementById('damage-full-image');

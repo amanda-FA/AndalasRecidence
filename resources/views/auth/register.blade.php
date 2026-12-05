@@ -12,6 +12,7 @@
     {{-- Main Registration Card --}}
     <div class="max-w-[1280px] w-full mx-auto px-margin-mobile md:px-margin py-space-xl mb-space-2xl">
         <div class="grid grid-cols-1 gap-space-xl items-start max-w-2xl mx-auto">
+            <a href="{{ url('/') }}" class="inline-flex items-center gap-2 text-secondary font-label-md w-fit rounded-lg px-3 py-2 bg-surface-container-low hover:bg-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>Kembali ke Beranda</a>
             <div class="bg-surface-container-lowest rounded-2xl shadow-xl p-space-md md:p-space-xl relative">
                 {{-- Card Header --}}
                 <div class="pb-space-md mb-space-md bg-surface-container-low/50 -mx-space-md -mt-space-md p-space-md md:-mx-space-xl md:-mt-space-xl md:p-space-lg rounded-t-2xl">
@@ -39,7 +40,7 @@
                 @endif
 
                 {{-- Registration Form --}}
-                <form class="space-y-space-md" id="resident-register-form" method="POST" action="{{ route('register') }}">
+                <form class="space-y-space-md" id="resident-register-form" data-loading-form method="POST" action="{{ route('register') }}">
                     @csrf
 
                     {{-- Kategori Pendaftar --}}
@@ -94,7 +95,7 @@
                         </div>
                         <input class="w-full bg-surface-container-lowest border border-outline-variant/50 text-primary placeholder:text-outline/70 font-body-md text-body-md rounded-lg py-3 px-4 shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary transition-all font-mono"
                                id="reg-identifier"
-                               name="identity_number"
+                               name="identity_number" data-digits inputmode="numeric" pattern="[0-9]+" maxlength="50" title="NIM / nomor identitas hanya boleh berisi angka (0-9)."
                                value="{{ old('identity_number') }}"
                                placeholder="Contoh: 2411521008 atau 16 digit NIK KTP"
                                required
@@ -125,12 +126,12 @@
                         </label>
                         <input class="w-full bg-surface-container-lowest border border-outline-variant/50 text-primary placeholder:text-outline/70 font-body-md text-body-md rounded-lg py-3 px-4 shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary transition-all font-mono"
                                id="reg-phone"
-                               name="phone"
+                               name="phone" data-digits inputmode="numeric" pattern="[0-9]{11,13}" minlength="11" maxlength="13" title="Nomor WhatsApp harus terdiri dari 11-13 digit angka (0-9)."
                                value="{{ old('phone') }}"
-                               placeholder="Contoh: 0812-7788-9901"
+                               placeholder="Contoh: 081277889901"
                                required
                                type="tel">
-                        <p class="font-caption-sm text-caption-sm text-on-surface-variant">Kode verifikasi &amp; nomor kamar akan diteruskan ke nomor WhatsApp ini.</p>
+                        <p class="font-caption-sm text-caption-sm text-on-surface-variant">Gunakan 11-13 digit angka (0-9), tanpa spasi atau tanda baca.</p>
                     </div>
 
                     {{-- Password & Konfirmasi --}}

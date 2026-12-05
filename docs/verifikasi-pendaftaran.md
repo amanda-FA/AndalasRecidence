@@ -4,7 +4,7 @@ Admin Layanan membuka `/verifikasi-pendaftaran`. Ringkasan, filter jalur/periode
 
 Jenis client dan aturan pemilihan kamar didefinisikan pada `JenisClient`. Form registrasi, pendaftaran hunian, dan verifikasi memakai aturan yang sama:
 
-| Jenis client | Pemilihan gedung dan kamar |
+| Jenis client | Pemilihan gedung dan tipe kamar |
 | --- | --- |
 | Maba Lokal KIP-K | Ditempatkan admin |
 | Maba Lokal NON KIP-K | Dipilih client |
@@ -16,7 +16,17 @@ Jenis client dan aturan pemilihan kamar didefinisikan pada `JenisClient`. Form r
 
 Jalankan `php artisan db:seed --class=JenisClientSeeder` untuk memperbarui master jenis client. Seeder mengganti nama Mahasiswa Reguler menjadi Maba Lokal NON KIP-K, Mahasiswa KIP-K menjadi Maba Lokal KIP-K, dan Non-Mahasiswa / Tamu menjadi Non Mahasiswa (UMUM). Kategori lama Mahasiswa Internasional dan Mahasiswa Pascasarjana dipetakan ke Internasional/S2/S3 pribadi. ID kategori dipertahankan saat mengganti nama; jika kategori tujuan sudah ada, referensi client dipindahkan sebelum kategori lama dihapus. Jenis lama yang tidak dikenali membatalkan transaksi agar tidak dipetakan sembarangan. Seeder dapat diulang tanpa mengubah pendaftaran, berkas, atau penempatan. `status_KIPK` diselaraskan dengan kategori Maba Lokal KIP-K; aturan pemilihan kamar mengikuti kategori, termasuk internasional ditanggung yang bukan penerima KIP-K.
 
-Registrasi akun menyimpan kategori yang dipilih. Form pendaftaran memiliki unggahan terpisah untuk FC KK, FC KTP, dan hasil tes kesehatan; seluruh jenis berkas yang diwajibkan harus lengkap.
+Registrasi akun menyimpan kategori yang dipilih. Form pendaftaran memiliki unggahan terpisah untuk Kartu Keluarga (KK), KTP, dan Hasil Tes Kesehatan; seluruh jenis berkas yang diwajibkan harus lengkap.
+
+NIM / nomor identitas pada formulir pendaftaran bersifat readonly dan selalu menggunakan data profil. Kiriman formulir tidak dapat mengganti identitas Client. Jika identitas belum terisi, lengkapi melalui Pengaturan Profil sebelum mendaftar.
+
+Periode pendaftaran hanya wajib untuk Maba Lokal KIP-K dan Maba Lokal NON KIP-K. Periode harus berstatus dibuka, tanggal hari ini berada dalam rentang pendaftaran, dan `kategori_client` memuat kategori Client. Admin memilih kategori tersebut pada modal tambah/edit periode. Tahun akademik memakai format `YYYY/YYYY` dengan tahun akhir sama dengan tahun awal ditambah satu. Pencarian, filter, paginasi, dan penyimpanan periode memperbarui tabel tanpa memuat ulang halaman; perubahan status tersedia pada modal edit.
+
+Lima kategori lain (S1 Non Maba, Internasional/S2/S3 pribadi, Internasional/S2/S3 ditanggung, umum, Summer Course) mendaftar tanpa periode. Field periode disembunyikan dan `pendaftaran_hunian.id_periode` disimpan NULL, termasuk ketika request menyisipkan ID periode. Pendaftaran tanpa periode tampil sebagai **Tanpa periode** pada riwayat Client dan verifikasi Admin. Pengajuan aktif ganda ditolak; Client dapat mendaftar kembali setelah pengajuan sebelumnya ditolak/dibatalkan atau hunian selesai.
+
+Pengaturan Profil tersedia untuk seluruh aktor melalui ikon profil header. Role dan kategori Client tidak dapat diubah dari profil. Nomor telepon baru atau yang diubah harus terdiri dari 11–13 digit angka; NIM/nomor identitas hanya menerima angka dan disimpan sebagai string. Registrasi akun mewajibkan keduanya. Menu Keluar pada header dan sidebar membuka konfirmasi sebelum sesi diakhiri.
+
+Admin Layanan mengelola Teknisi, GO, dan Fasilitator melalui `/manajemen-akun`. Penghapusan menonaktifkan akun (`status_aktif = 0`) tanpa menghapus riwayat atau referensi transaksi. Akun nonaktif tidak dapat login dan sesi aktifnya ditutup pada request berikutnya; akun dapat diaktifkan kembali melalui edit. Menu Profil Petugas GO dipindahkan ke Pengaturan Profil; URL profil GO lama mengarah ke halaman baru.
 
 ## Upgrade database yang sudah memiliki berkas pendaftaran
 
@@ -28,32 +38,22 @@ Setelah memperbarui kode, jalankan `php artisan migrate` dan `php artisan db:see
 
 Sistem menolak verifikasi selama masih ada berkas tanpa jenis atau persyaratan belum lengkap. Setelah seluruh jenis ditentukan dan file lengkap tersedia, alur verifikasi kembali berjalan seperti biasa. Penyesuaian ini tidak menghapus database atau berkas unggahan.
 
-Empat kategori yang diizinkan memilih sendiri menentukan gedung, tipe, dan nomor kamar dari database saat mendaftar. Pilihan disimpan melalui FK `pendaftaran_hunian.id_kamar`; backend memeriksa kecocokan gedung, tipe, jenis kelamin, kondisi, dan kapasitas kamar. Tombol verifikasi mengarahkan admin ke halaman `/verifikasi-pendaftaran/{id}/jadwal` untuk mengisi check-in, check-out, jadwal pengambilan kunci, lokasi, penanggung jawab, dan kontak. Bagian paling atas menampilkan gedung dan kamar pilihan client sebagai informasi tetap. Setelah formulir disimpan, jadwal dan hasil verifikasi disimpan bersama pada pendaftaran, tanpa pembuatan penempatan oleh proses ini. Admin kembali ke daftar dengan notifikasi sukses. Gedung/kamar tidak dapat diganti lewat endpoint jadwal. Pilihan kamar adalah data pendaftaran dan tidak otomatis memulai masa hunian. Referensi kamar lama hanya dipulihkan dari penempatan yang benar-benar tercatat. Maba Lokal KIP-K, Internasional/S2/S3 ditanggung, dan Summer Course diarahkan ke halaman pemilihan gedung/kamar/bed oleh admin. Admin mengisi periode hunian, jadwal dan lokasi pengambilan kunci, penanggung jawab, serta kontaknya. Gedung disaring berdasarkan jenis kelamin client. Bed dihitung dari kapasitas tipe kamar dan penempatan yang beririsan dengan rentang tanggal pilihan, termasuk reservasi yang belum dimulai. Kamar dengan penghuni lama yang belum memiliki nomor bed ditandai Perlu Pendataan dan tidak dapat dipilih untuk alokasi bed baru sampai posisi bed lama tercatat.
+Empat kategori yang diizinkan memilih sendiri menentukan **gedung dan tipe kamar**, beserta rencana tanggal hunian. Pilihan gedung disimpan pada `pendaftaran_hunian.id_gedung`; `id_kamar` tetap NULL sampai Admin melakukan penempatan. Backend menolak `id_kamar`, `nomor_bed`, dan `pilihan_bed` dari Client, memeriksa jenis kelamin profil, kategori gedung, tipe, harga, kondisi, dan kapasitas. Maba Lokal KIP-K, Internasional/S2/S3 ditanggung, dan Summer Course tidak memilih gedung maupun tipe sendiri.
 
-Verifikasi dan penempatan dijalankan dalam satu transaksi dengan penguncian client, pendaftaran, serta kamar. Sistem memeriksa ulang status, berkas, peruntukan, kondisi kamar, kapasitas/bed, dan penempatan lain milik client. Pengajuan yang sudah diproses tidak dapat diproses ulang. Admin juga dapat menyimpan status perlu perbaikan atau ditolak beserta catatan wajib. Rentang tanggal hunian dihitung inklusif; bed yang berakhir pada suatu tanggal dapat digunakan lagi mulai hari berikutnya.
+Setelah pengajuan, Client diarahkan ke Pembayaran. Tagihan mandiri dapat diterbitkan sebelum verifikasi berdasarkan gedung, tipe, harga per orang, satuan tahun/bulan/hari, dan tanggal hunian. Tagihan yang sudah diterbitkan mempertahankan nominalnya. Admin tidak dapat menerima atau menempatkan Client mandiri sebelum pembayaran selesai. KIP-K, beasiswa ditanggung, dan Summer Course tetap mengikuti pembiayaan khusus. Settlement Sandbox yang sudah diverifikasi server hanya memenuhi gerbang pengujian pada lingkungan lokal; tidak mengubah status menjadi pelunasan resmi.
+
+Tombol **Terima Verifikasi** membawa Admin ke pemilihan kamar dan bed untuk seluruh kategori. Untuk kategori mandiri, gedung, tipe, dan rentang hunian mengikuti pilihan yang dibayar Client. Admin menentukan gedung/tipe bagi tiga kategori penempatan khusus. Semua penempatan memeriksa ulang gender, kategori, kapasitas, irisan tanggal, serta nomor bed dalam transaksi dan penguncian data. Lokasi kunci diisi dari konfigurasi gedung, dan kontak WhatsApp harus 11-13 digit angka. Penghuni lama dengan posisi bed belum tercatat tidak ditebak; kamar tersebut perlu pendataan sebelum penempatan baru.
+
+Berkas menggunakan nama **Kartu Keluarga (KK)**, **KTP**, dan **Hasil Tes Kesehatan**. Client dapat melihat preview sebelum mengirim. Admin mempunyai preview dan download privat yang memeriksa kepemilikan berkas terhadap pendaftaran. Tindakan **Perlu Perbaikan** membuka modal alasan wajib; Client mengirim ulang dokumen dari Riwayat Pendaftaran, dan unggahan sebelumnya tetap tersimpan. Tindakan Tolak Pendaftaran tidak lagi tersedia. Riwayat Pendaftaran berada di atas Riwayat Penempatan Kamar.
+
+Fasilitator membuka detail gedung untuk melihat informasi, fasilitas, peta, serta status hunian tiap kamar. Detail kamar menampilkan kapasitas, harga per orang, dan penghuni per bed. Kamar baru mengikuti ID gedung yang dikelola dan lantai tidak boleh melebihi jumlah lantainya. Pilihan tipe adalah Premium, Medium, Standar, Umum, dan Umum VIP. Gedung memakai peruntukan putra, putri, atau campuran; A-E putri, F-H putra, Nakes dan ASN campuran. Koordinat Google Maps diisi pengelola tanpa menebak lokasinya.
+
+Upgrade memakai `php artisan migrate`. Data master hunian diperbarui melalui `php artisan db:seed --class=DataAsramaSeeder`, yang memanggil seeder per tabel menggunakan sumber Excel. Konfigurasi tipe dan tarif mengikuti Excel; riwayat penempatan dan pembayaran tetap dipertahankan. Konfigurasi generik lama dengan harga nol diselaraskan dengan kamar sumber tanpa mengubah nominal tagihan yang sudah diterbitkan. Tarif sumber tanpa kamar fisik yang sesuai tidak membuat kamar fiktif. Urutan seeder lengkap dan langkah instalasi tersedia di `docs/seeder-excel.md`.
+
+Input lokasi gedung menerima satu pasangan koordinat hasil salinan Google Maps, misalnya `-0.9175531783646158, 100.45330081273018`. Sistem memvalidasi rentang titik dan menyimpannya pada kolom koordinat yang sudah ada. Detail kamar pada daftar kamar dan halaman detail gedung dibuka melalui modal yang sama. Tombol tambah kamar berada pada Manajemen Kamar; tombol edit tetap berada pada tabel pengelolaan, tanpa tombol edit pada isi detail kamar. Penyimpanan akun langsung memperbarui tabel dan menampilkan pesan berhasil tanpa dialog konfirmasi tambahan.
+
+Verifikasi dan penempatan dijalankan dalam satu transaksi dengan penguncian client, pendaftaran, serta kamar. Sistem memeriksa ulang status, berkas, peruntukan, kondisi kamar, kapasitas/bed, dan penempatan lain milik client. Pengajuan yang sudah diproses tidak dapat diproses ulang. Admin dapat mengembalikan status menjadi perlu perbaikan dengan catatan wajib. Status ditolak pada data historis tetap ditampilkan. Rentang tanggal hunian dihitung inklusif; bed yang berakhir pada suatu tanggal dapat digunakan lagi mulai hari berikutnya.
 
 `tanggal_daftar` dan `tanggal_verifikasi` kini bertipe datetime. Waktu aplikasi menggunakan Asia/Jakarta (WIB). Data lama yang semula hanya bertipe date tidak mempunyai informasi jam asli. `penempatan_kamar.rencana_keluar` adalah akhir hunian yang direncanakan; `tanggal_keluar` tetap dipakai untuk tanggal keluar aktual.
 
-## Data uji
-
-Jalankan migrasi, kemudian `php artisan db:seed --class=VerifikasiPendaftaranDemoSeeder`. Seeder menghasilkan tujuh pendaftaran (satu per kategori) dengan status awal menunggu verifikasi dalam Periode Uji Verifikasi 2026/2027. Terdapat 21 lampiran berupa salinan aset PNG dari `public/images` untuk pengujian, bukan dokumen identitas asli.
-
-| Kategori | Email client uji |
-| --- | --- |
-| Maba Lokal KIP-K | uji.verifikasi.kipk@andalas.test |
-| Maba Lokal NON KIP-K | uji.verifikasi.reguler@andalas.test |
-| Mahasiswa S1 Non Maba | uji.verifikasi.s1_non_maba@andalas.test |
-| Internasional/S2/S3 pribadi | uji.verifikasi.international_private@andalas.test |
-| Internasional/S2/S3 ditanggung | uji.verifikasi.international_funded@andalas.test |
-| Non Mahasiswa (UMUM) | uji.verifikasi.guest@andalas.test |
-| Summer Course | uji.verifikasi.summer_course@andalas.test |
-
-Password akun uji: `password`. Seeder dapat dijalankan lagi tanpa menduplikasi pendaftaran dan tidak mengembalikan hasil verifikasi yang sudah diproses menjadi menunggu. Seeder ini terpisah dari seeder utama agar data demo tidak otomatis dibuat pada instalasi produksi.
-
 PHP lokal `C:/php84/php.ini` memakai batas file 10 MB dan batas request 64 MB untuk mendukung unggahan beberapa berkas. Mesin lain perlu menggunakan batas yang memadai; file konfigurasi PHP lokal ini tidak ikut Git.
-
-## Data contoh tambahan
-
-`php artisan db:seed --class=PendaftaranContohSeeder` menambahkan delapan pendaftaran menunggu pemeriksaan (dua per kategori contoh awal: maba NON KIP-K, KIP-K, Summer Course, dan umum), dengan nama seperti Nadia Putri Azzahra, Rizky Aditya Pratama, Salsabila Rahma Putri, Farhan Akbar Saputra, Alya Nur Safitri, Dimas Ardiansyah, Ratna Wulandari, dan Budi Santoso. Data ini bersifat sintetis meskipun namanya ditampilkan secara wajar. Email menggunakan domain `example.test` dan password `password`. Terdapat 24 lampiran berupa salinan gambar proyek. Pilihan kamar untuk maba NON KIP-K dan umum menggunakan kamar sebenarnya dari database.
-
-Seeder juga merapikan nama empat akun demonstrasi lama yang masih memiliki awalan Uji Verifikasi menjadi nama wajar, mempertahankan email login dan hasil pemeriksaannya, serta melengkapi pilihan kamar pada pendaftaran contoh maba NON KIP-K/umum yang belum tercatat. Akun client lain tidak diubah. Seeder dapat diulang tanpa menduplikasi pendaftaran atau mengembalikan status yang telah diproses.

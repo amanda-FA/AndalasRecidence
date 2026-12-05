@@ -1,0 +1,7 @@
+<dialog data-repair-dialog class="app-dialog room-detail-dialog rounded-2xl bg-white shadow-2xl text-primary" aria-labelledby="repair-dialog-title">
+    <div class="flex flex-col max-h-[90dvh]">
+        <header class="p-6 border-b border-surface-container flex justify-between gap-4 shrink-0"><div><p class="text-caption-sm text-secondary uppercase">Pelacakan Alur Kerja</p><h2 id="repair-dialog-title" class="font-headline-sm text-headline-sm mt-2">Detail Laporan Kerusakan</h2></div><button type="button" data-close-repair aria-label="Tutup detail laporan" class="w-10 h-10 rounded-xl bg-surface-container-low cursor-pointer">×</button></header>
+        <div class="p-6 overflow-y-auto min-h-0 space-y-5"><p data-repair-description class="whitespace-pre-line text-body-md"></p><ol data-repair-steps class="grid sm:grid-cols-5 gap-2"></ol><section class="rounded-2xl bg-surface-container-low p-5 space-y-3"><h3 data-repair-stage-title class="font-semibold text-title-md"></h3><p data-repair-time class="text-caption-sm text-secondary"></p><p data-repair-note class="whitespace-pre-line"></p><div data-repair-photos class="grid sm:grid-cols-2 gap-4"></div></section></div>
+        <footer class="p-5 border-t border-surface-container flex justify-end shrink-0"><button type="button" data-close-repair class="rounded-xl px-5 py-3 bg-secondary text-on-secondary cursor-pointer">Tutup</button></footer>
+    </div>
+</dialog>

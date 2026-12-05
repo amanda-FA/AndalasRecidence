@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Pembayaran;
 use App\Models\PendaftaranHunian;
-use App\Services\PembayaranService;
 use App\Services\MidtransService;
-use Illuminate\Support\Str;
+use App\Services\PaymentClearanceService;
+use App\Services\PembayaranService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class PembayaranController extends Controller
 {
@@ -37,6 +39,9 @@ class PembayaranController extends Controller
         $client = $this->client($request);
 
         $pendaftaran = $service->getPendaftaran($client);
+        $clearance = $pendaftaran ? app(PaymentClearanceService::class)->summary($pendaftaran) : null;
+        $paymentLetter = $pendaftaran ? app(PaymentClearanceService::class)->sync($pendaftaran) : null;
+        $pendaftaran?->refresh();
 
         $pembayaran = $pendaftaran
             ? $service->getPembayaran($pendaftaran)
@@ -47,6 +52,9 @@ class PembayaranController extends Controller
         $status = $service->getStatus($pendaftaran);
 
         $skema = $service->getSkemaPembayaran($kategori);
+        if ($pendaftaran?->tipeKamar) {
+            $skema['satuan'] = 'Per '.($pendaftaran->tipeKamar->satuan_tarif ?? 'tahun').' / orang';
+        }
 
         $tarif = null;
         $pesan = null;
@@ -93,9 +101,9 @@ class PembayaranController extends Controller
 
                     break;
 
-                /*
-                 * Mahasiswa dengan pembiayaan sponsor.
-                 */
+                    /*
+                     * Mahasiswa dengan pembiayaan sponsor.
+                     */
                 case 'international_funded':
 
                     $status = 'pembiayaan_pihak_ketiga';
@@ -104,9 +112,9 @@ class PembayaranController extends Controller
 
                     break;
 
-                /*
-                 * Peserta Summer Course.
-                 */
+                    /*
+                     * Peserta Summer Course.
+                     */
                 case 'summer_course':
 
                     $status = 'pembiayaan_penyelenggara';
@@ -115,9 +123,9 @@ class PembayaranController extends Controller
 
                     break;
 
-                /*
-                 * Seluruh kategori pembayaran mandiri.
-                 */
+                    /*
+                     * Seluruh kategori pembayaran mandiri.
+                     */
                 case 'reguler':
                 case 's1_non_maba':
                 case 'international_private':
@@ -162,9 +170,9 @@ class PembayaranController extends Controller
 
                     break;
 
-                /*
-                 * Kategori belum dikenali.
-                 */
+                    /*
+                     * Kategori belum dikenali.
+                     */
                 default:
 
                     $status = 'kategori_belum_dikenali';
@@ -184,7 +192,7 @@ class PembayaranController extends Controller
         if (
             $isLocal
             && $pendaftaran
-            && $pendaftaran->status_pendaftaran === 'terverifikasi'
+            && $service->canInitiate($pendaftaran)
             && $service->dapatMembayarMandiri($kategori)
             && $pembayaran
         ) {
@@ -200,6 +208,7 @@ class PembayaranController extends Controller
         */
 
         return view('pembayaran.index', compact(
+            'clearance', 'paymentLetter',
             'client',
             'pendaftaran',
             'pembayaran',
@@ -266,9 +275,8 @@ class PembayaranController extends Controller
         ) {
 
             return back()->withErrors([
-                'pembayaran' =>
-                    'Kategori ini tidak menggunakan '
-                    . 'penerbitan tagihan mandiri.',
+                'pembayaran' => 'Kategori ini tidak menggunakan '
+                    .'penerbitan tagihan mandiri.',
             ]);
         }
 
@@ -296,7 +304,7 @@ class PembayaranController extends Controller
                 ->with(
                     'success',
                     'Invoice sementara KIP-K tersedia. '
-                    . 'Pembiayaan masih menunggu proses KIP-K.'
+                    .'Pembiayaan masih menunggu proses KIP-K.'
                 );
         }
 
@@ -322,16 +330,16 @@ class PembayaranController extends Controller
     {
         $data = $request->validate([
             'id_pendaftaran' => 'required|integer',
-            'bank' => 'required|in:bni',
-        ]);
+            'bank' => 'required|in:bsi,bni',
+        ], ['bank.in' => 'Pilih VA BNI atau BSI. VA Nagari belum terhubung karena memerlukan akses bank/gateway tambahan.']);
 
         $client = $this->client($request);
         $pendaftaran = PendaftaranHunian::where('id_client', $client->id_client)
             ->where('id_pendaftaran', $data['id_pendaftaran'])
             ->firstOrFail();
 
-        if ($pendaftaran->status_pendaftaran !== 'terverifikasi'
-            || !$service->dapatMembayarMandiri($service->getKategori($client))) {
+        if (! $service->canInitiate($pendaftaran)
+            || ! $service->dapatMembayarMandiri($service->getKategori($client))) {
             return back()->withErrors(['pembayaran' => 'Pendaftaran tidak memenuhi syarat pembayaran mandiri.']);
         }
 
@@ -339,33 +347,55 @@ class PembayaranController extends Controller
             $tagihan = $service->terbitkanTagihan($pendaftaran);
             $tagihan = DB::transaction(function () use ($tagihan, $data) {
                 $bayar = Pembayaran::whereKey($tagihan->id_pembayaran)->lockForUpdate()->firstOrFail();
-                if (!in_array($bayar->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
+                if (! in_array($bayar->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
                     || $bayar->jumlah <= 0 || $bayar->tanggal_bayar !== null) {
                     throw new \DomainException('Tagihan tidak dapat diproses kembali.');
                 }
-                if (!$bayar->midtrans_order_id) {
+                if ($bayar->midtrans_order_id && $bayar->bank !== $data['bank']) {
+                    throw new \DomainException('Bank VA sudah ditetapkan pada transaksi ini. Selesaikan transaksi yang sama terlebih dahulu.');
+                }
+                if (! $bayar->midtrans_order_id) {
                     $bayar->update([
-                        'midtrans_order_id' => 'AR-' . $bayar->id_pembayaran . '-' . Str::upper(Str::random(12)),
+                        'midtrans_order_id' => 'AR-'.$bayar->id_pembayaran.'-'.Str::upper(Str::random(12)),
                         'bank' => $data['bank'],
                         'midtrans_status' => 'initiated',
                     ]);
                 }
+
                 return $bayar;
             });
 
             $midtrans = app(MidtransService::class);
+            if ($tagihan->bank === 'bsi') {
+                if (! $tagihan->midtrans_redirect_url) {
+                    $checkout = $midtrans->createBsiCheckout($tagihan);
+                    $url = $checkout['redirect_url'] ?? '';
+                    if (parse_url($url, PHP_URL_SCHEME) !== 'https' || parse_url($url, PHP_URL_HOST) !== 'app.sandbox.midtrans.com' || empty($checkout['token'])) {
+                        throw new \RuntimeException('Respons checkout BSI tidak valid.');
+                    }
+                    DB::transaction(function () use ($tagihan, $checkout, $url) {
+                        $locked = Pembayaran::whereKey($tagihan->id_pembayaran)->lockForUpdate()->firstOrFail();
+                        if (! $locked->midtrans_redirect_url) {
+                            $locked->update(['midtrans_snap_token' => $checkout['token'], 'midtrans_redirect_url' => $url, 'metode_bayar' => 'snap', 'midtrans_status' => 'pending']);
+                        }
+                    });
+                }
+
+                return redirect()->route('pembayaran.index')->with('success', 'Checkout VA BSI tersedia. Lanjutkan pembayaran melalui Midtrans.');
+            }
+
             try {
                 $response = $midtrans->getTransactionStatus($tagihan->midtrans_order_id);
             } catch (\Exception $e) {
                 // SDK Midtrans menyertakan HTTP status dalam pesan exception.
-                if (!preg_match('/HTTP status code: 404\b/i', $e->getMessage()) && (int) $e->getCode() !== 404) {
+                if (! preg_match('/HTTP status code: 404\b/i', $e->getMessage()) && (int) $e->getCode() !== 404) {
                     throw $e;
                 }
                 $response = $midtrans->createVirtualAccount($tagihan, $tagihan->midtrans_order_id, $tagihan->bank);
             }
 
             if (($response['order_id'] ?? null) !== $tagihan->midtrans_order_id
-                || !is_numeric($response['gross_amount'] ?? null)
+                || ! is_numeric($response['gross_amount'] ?? null)
                 || (float) $response['gross_amount'] !== (float) $tagihan->jumlah) {
                 throw new \RuntimeException('Data transaksi tidak sesuai.');
             }
@@ -375,14 +405,14 @@ class PembayaranController extends Controller
             }
 
             $vaNumber = $response['va_numbers'][0]['va_number'] ?? null;
-            if (!$vaNumber || ($response['va_numbers'][0]['bank'] ?? null) !== $tagihan->bank) {
+            if (! $vaNumber || ($response['va_numbers'][0]['bank'] ?? null) !== $tagihan->bank) {
                 throw new \RuntimeException('Virtual Account belum tersedia.');
             }
 
             DB::transaction(function () use ($tagihan, $response, $vaNumber) {
                 $bayar = Pembayaran::whereKey($tagihan->id_pembayaran)->lockForUpdate()->firstOrFail();
                 if ($bayar->midtrans_order_id !== $response['order_id']
-                    || !in_array($bayar->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
+                    || ! in_array($bayar->status_pembayaran, ['menunggu', 'simulasi_gagal'], true)
                     || $bayar->tanggal_bayar !== null) {
                     return;
                 }
@@ -399,8 +429,23 @@ class PembayaranController extends Controller
         } catch (\DomainException $e) {
             return back()->withErrors(['pembayaran' => $e->getMessage()]);
         } catch (\Exception $e) {
-            // Jangan menampilkan credential atau respons mentah gateway kepada Client.
-            return back()->withErrors(['pembayaran' => 'Transaksi Midtrans belum berhasil diproses. Silakan periksa konfigurasi dan status transaksi.']);
+            // Catat hanya metadata kegagalan, tanpa key, header, atau respons mentah gateway.
+            $gatewayCode = (int) $e->getCode();
+            Log::warning('Pembuatan Virtual Account Midtrans gagal.', [
+                'id_pendaftaran' => $pendaftaran->id_pendaftaran,
+                'gateway_code' => $gatewayCode,
+                'exception' => get_class($e),
+            ]);
+            $message = blank(config('midtrans.server_key'))
+                ? 'Server Key Midtrans belum dikonfigurasi. Hubungi pengelola untuk melengkapi konfigurasi pembayaran.'
+                : match ($gatewayCode) {
+                    401 => 'Midtrans menolak Server Key (401 Unauthorized). Pengelola perlu memeriksa Server Key Sandbox dan memuat ulang konfigurasi aplikasi.',
+                    403 => 'Akses Midtrans ditolak (403 Forbidden). Pengelola perlu memeriksa izin '.($data['bank'] === 'bsi' ? 'Snap Checkout' : 'Core API').' pada Server Key Sandbox.',
+                    402 => 'Metode pembayaran bank ini belum diaktifkan pada akun Midtrans. Pengelola perlu memeriksa aktivasi kanal bank.',
+                    default => 'Transaksi Midtrans belum berhasil diproses. Silakan periksa konfigurasi dan status transaksi.',
+                };
+
+            return back()->withErrors(['pembayaran' => $message]);
         }
     }
 }

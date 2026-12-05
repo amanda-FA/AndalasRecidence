@@ -32,7 +32,7 @@ class KinerjaTeknisiController extends Controller
         $roleTeknisi = Role::where('nama_role', 'Teknisi')->first();
         $dbTeknisi = $roleTeknisi
             ? Pengguna::with([
-                'penugasanPerbaikans' => fn ($q) => $q->orderByDesc('id_perbaikan'),
+                'penugasanPerbaikans' => fn ($q) => $q->where('aktif', true)->orderByDesc('id_perbaikan'),
                 'penugasanPerbaikans.laporanKerusakan.fasilitas.kamar.gedung',
                 'penugasanPerbaikans.laporanKerusakan.fasilitas.gedung',
                 'penugasanPerbaikans.laporanKerusakan.riwayatPerbaikans',
@@ -93,7 +93,7 @@ class KinerjaTeknisiController extends Controller
         $completedQuery = LaporanKerusakan::with([
             'fasilitas.kamar.gedung',
             'fasilitas.gedung',
-            'penugasanPerbaikans' => fn ($q) => $q->orderByDesc('id_perbaikan'),
+            'penugasanPerbaikans' => fn ($q) => $q->where('aktif', true)->orderByDesc('id_perbaikan'),
             'penugasanPerbaikans.pengguna',
             'riwayatPerbaikans',
         ])->where('status_perbaikan', 'selesai');
@@ -112,20 +112,20 @@ class KinerjaTeknisiController extends Controller
                 $fasilitas = $rep->fasilitas;
                 $kamar = $fasilitas?->kamar;
                 $gedung = $fasilitas?->gedung ?? $kamar?->gedung;
-                $lokasi = ($gedung?->nama_gedung ?? 'Gedung Asrama') . ($kamar ? ' - Kamar ' . $kamar->nomor_kamar : ' - Fasilitas Bersama');
+                $lokasi = ($gedung?->nama_gedung ?? 'Gedung Asrama').($kamar ? ' - Kamar '.$kamar->nomor_kamar : ' - Fasilitas Bersama');
 
                 [$durationHours, $isOnTime] = $this->evaluateReportDurationAndSla($rep, $penugasan);
                 $tanggalLapor = $rep->tanggal_lapor ? Carbon::parse($rep->tanggal_lapor) : Carbon::now();
                 $tanggalSelesai = $rep->tanggal_selesai ? Carbon::parse($rep->tanggal_selesai) : $tanggalLapor;
 
                 return [
-                    'nomor_tiket' => 'TKT-' . $tanggalLapor->format('Y') . '-' . str_pad((string) $rep->id_laporan, 4, '0', STR_PAD_LEFT),
+                    'nomor_tiket' => 'TKT-'.$tanggalLapor->format('Y').'-'.str_pad((string) $rep->id_laporan, 4, '0', STR_PAD_LEFT),
                     'teknisi_nama' => $penugasan?->pengguna?->nama_lengkap ?? 'Teknisi Pemeliharaan',
                     'fasilitas' => $fasilitas?->nama_fasilitas ?? 'Fasilitas Asrama',
                     'lokasi' => $lokasi,
                     'tanggal_selesai' => $tanggalSelesai->locale('id')->translatedFormat('d M Y'),
-                    'durasi' => $this->formatDurationHours($durationHours),
-                    'status_sla' => $isOnTime ? 'Tepat Waktu' : 'Melewati SLA',
+                    'durasi' => $durationHours === null ? 'Waktu belum tercatat' : $this->formatDurationHours($durationHours),
+                    'status_sla' => $durationHours === null ? 'Belum dapat dihitung' : ($isOnTime ? 'Tepat Waktu' : 'Melewati SLA'),
                     'sla_badge' => $isOnTime ? 'bg-success-container text-success' : 'bg-error-container text-error',
                 ];
             });
@@ -145,7 +145,7 @@ class KinerjaTeknisiController extends Controller
     {
         $roleTeknisi = Role::where('nama_role', 'Teknisi')->first();
         $tech = Pengguna::with([
-            'penugasanPerbaikans' => fn ($q) => $q->orderByDesc('id_perbaikan'),
+            'penugasanPerbaikans' => fn ($q) => $q->where('aktif', true)->orderByDesc('id_perbaikan'),
             'penugasanPerbaikans.laporanKerusakan.fasilitas.kamar.gedung',
             'penugasanPerbaikans.laporanKerusakan.fasilitas.gedung',
             'penugasanPerbaikans.laporanKerusakan.riwayatPerbaikans',
@@ -206,13 +206,15 @@ class KinerjaTeknisiController extends Controller
             $fasilitas = $rep->fasilitas;
             $kamar = $fasilitas?->kamar;
             $gedung = $fasilitas?->gedung ?? $kamar?->gedung;
-            $lokasiStr = ($gedung?->nama_gedung ?? 'Gedung Asrama') . ($kamar ? ' - Kamar ' . $kamar->nomor_kamar : ' - Fasilitas Bersama');
+            $lokasiStr = ($gedung?->nama_gedung ?? 'Gedung Asrama').($kamar ? ' - Kamar '.$kamar->nomor_kamar : ' - Fasilitas Bersama');
             $tanggalLapor = $rep->tanggal_lapor ? Carbon::parse($rep->tanggal_lapor) : Carbon::now();
 
             if ($rawStatus === 'selesai') {
                 $selesaiCount++;
                 [$hours, $isOnTime] = $this->evaluateReportDurationAndSla($rep, $assignment);
-                $completedHours[] = $hours;
+                if ($hours !== null) {
+                    $completedHours[] = $hours;
+                }
                 if ($isOnTime) {
                     $tepatWaktuCount++;
                 }
@@ -221,18 +223,23 @@ class KinerjaTeknisiController extends Controller
                     : $tanggalLapor->locale('id')->translatedFormat('d M Y');
                 $statusLabel = 'Selesai';
                 $badgeClass = 'bg-success-container text-success';
-                $durasiStr = $this->formatDurationHours($hours);
+                $durasiStr = $hours === null ? 'Waktu belum tercatat' : $this->formatDurationHours($hours);
+            } elseif ($rawStatus === 'dibatalkan') {
+                $tanggalSelesaiStr = 'Dibatalkan';
+                $statusLabel = 'Dibatalkan';
+                $badgeClass = 'bg-surface-container text-on-surface-variant';
+                $durasiStr = '-';
             } elseif ($rawStatus === 'tertunda') {
                 $tertundaCount++;
                 $dalamProsesCount++;
-                $tanggalSelesaiStr = 'Tertunda' . ($assignment->alasan_tertunda ? ' (' . $assignment->alasan_tertunda . ')' : '');
+                $tanggalSelesaiStr = 'Tertunda'.($assignment->alasan_tertunda ? ' ('.$assignment->alasan_tertunda.')' : '');
                 $statusLabel = 'Tertunda';
                 $badgeClass = 'bg-error-container text-error';
                 $durasiStr = '—';
             } else {
                 $dalamProsesCount++;
                 $tanggalSelesaiStr = 'Dalam Pengerjaan';
-                $statusLabel = in_array($rawStatus, ['diajukan', 'menunggu'], true) ? 'Menunggu' : 'Proses';
+                $statusLabel = in_array($rawStatus, ['ditugaskan', 'diajukan', 'menunggu', 'menunggu_distribusi'], true) ? 'Menunggu Pengerjaan' : 'Dalam Proses Pengerjaan';
                 $badgeClass = in_array($rawStatus, ['diajukan', 'menunggu'], true)
                     ? 'bg-surface-container text-secondary'
                     : 'bg-[#fff3df] text-[#99620a]';
@@ -240,7 +247,7 @@ class KinerjaTeknisiController extends Controller
             }
 
             $riwayatTiket[] = [
-                'nomor_tiket' => 'TKT-' . $tanggalLapor->format('Y') . '-' . str_pad((string) $rep->id_laporan, 4, '0', STR_PAD_LEFT),
+                'nomor_tiket' => 'TKT-'.$tanggalLapor->format('Y').'-'.str_pad((string) $rep->id_laporan, 4, '0', STR_PAD_LEFT),
                 'jenis_kerusakan' => $fasilitas?->nama_fasilitas ?? 'Fasilitas Asrama',
                 'deskripsi' => $rep->deskripsi,
                 'lokasi' => $lokasiStr,
@@ -254,8 +261,8 @@ class KinerjaTeknisiController extends Controller
 
         // Ambil spesialisasi & wilayah tugas dari data penugasan jika tersedia, atau turunkan secara konsisten
         $firstWithMeta = $uniqueAssignments->first(fn (PenugasanPerbaikan $p) => filled($p->spesialisasi) || filled($p->wilayah_tugas));
-        $spesialisasi = $firstWithMeta?->spesialisasi ?? $this->inferSpecialization($tech->nama_lengkap, $uniqueAssignments, $idx);
-        $wilayahTugas = $firstWithMeta?->wilayah_tugas ?? $this->inferWorkZone($uniqueAssignments, $idx);
+        $spesialisasi = $firstWithMeta?->spesialisasi ?? 'Belum tercatat';
+        $wilayahTugas = $firstWithMeta?->wilayah_tugas ?? 'Belum tercatat';
 
         $kepatuhanSla = $selesaiCount > 0
             ? round(($tepatWaktuCount / $selesaiCount) * 100, 1)
@@ -266,7 +273,7 @@ class KinerjaTeknisiController extends Controller
             : '—';
 
         if ($dalamProsesCount >= 3) {
-            $statusTugas = 'Beban Tinggi (' . $dalamProsesCount . ' Aktif)';
+            $statusTugas = 'Beban Tinggi ('.$dalamProsesCount.' Aktif)';
             $statusClass = 'bg-error-container text-error';
             $statusBebanKey = 'bertugas';
         } elseif ($dalamProsesCount > 0) {
@@ -289,6 +296,9 @@ class KinerjaTeknisiController extends Controller
             'selesai' => $selesaiCount,
             'tertunda' => $tertundaCount,
             'dalam_proses' => $dalamProsesCount,
+            'menunggu_pengerjaan' => $uniqueAssignments->filter(fn ($a) => in_array($a->laporanKerusakan->status_perbaikan, ['ditugaskan', 'diajukan', 'menunggu_distribusi']))->count(),
+            'sedang_dikerjakan' => $uniqueAssignments->filter(fn ($a) => in_array($a->laporanKerusakan->status_perbaikan, ['dalam_pengerjaan', 'diproses']))->count(),
+            'pekerjaan_aktif' => $uniqueAssignments->filter(fn ($a) => ! in_array($a->laporanKerusakan->status_perbaikan, ['selesai', 'dibatalkan']))->count(),
             'kepatuhan_sla' => $kepatuhanSla,
             'rata_waktu' => $rataWaktu,
             'status_tugas' => $statusTugas,
@@ -323,22 +333,13 @@ class KinerjaTeknisiController extends Controller
             : ($penugasan?->waktu_perubahan ? Carbon::parse($penugasan->waktu_perubahan) : null);
 
         if ($startTime && $endTime && $endTime->greaterThanOrEqualTo($startTime)) {
-            $hours = max(1.0, round($startTime->diffInMinutes($endTime) / 60, 1));
+            $hours = max(0.0, round($startTime->diffInSeconds($endTime) / 3600, 2));
             $isOnTime = $hours <= $slaJam;
 
             return [$hours, $isOnTime];
         }
 
-        // Fallback untuk tiket berbasis kolom date (tanggal_lapor -> tanggal_selesai)
-        $laporDate = $rep->tanggal_lapor ? Carbon::parse($rep->tanggal_lapor)->startOfDay() : Carbon::now()->startOfDay();
-        $selesaiDate = $rep->tanggal_selesai ? Carbon::parse($rep->tanggal_selesai)->startOfDay() : $laporDate;
-        $daysDiff = max(0, $laporDate->diffInDays($selesaiDate));
-
-        $hours = $daysDiff === 0 ? min(8.0, (float) $slaJam) : (float) ($daysDiff * 24);
-        $allowedDays = (int) ceil($slaJam / 24);
-        $isOnTime = $daysDiff <= $allowedDays;
-
-        return [$hours, $isOnTime];
+        return [null, false];
     }
 
     private function formatDurationHours(float $hours): string
@@ -346,13 +347,13 @@ class KinerjaTeknisiController extends Controller
         if ($hours < 24) {
             $rounded = round($hours, 1);
 
-            return (fmod($rounded, 1.0) === 0.0 ? (string) (int) $rounded : (string) $rounded) . ' Jam';
+            return (fmod($rounded, 1.0) === 0.0 ? (string) (int) $rounded : (string) $rounded).' Jam';
         }
 
         $days = round($hours / 24, 1);
         $dayText = fmod($days, 1.0) === 0.0 ? (string) (int) $days : (string) $days;
 
-        return $dayText . ' Hari (' . (int) round($hours) . ' Jam)';
+        return $dayText.' Hari ('.(int) round($hours).' Jam)';
     }
 
     private function inferSpecialization(string $name, Collection $assignments, int $idx): string

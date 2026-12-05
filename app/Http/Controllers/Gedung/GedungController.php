@@ -7,10 +7,10 @@ use App\Models\Gedung;
 use App\Models\JenisClient;
 use App\Models\Kamar;
 use App\Services\FacilitySelectionService;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -23,7 +23,7 @@ class GedungController extends Controller
         if ($search = $request->query('q')) {
             $query->where(function ($q) use ($search) {
                 $q->where('nama_gedung', 'like', "%{$search}%")
-                  ->orWhere('keterangan', 'like', "%{$search}%");
+                    ->orWhere('keterangan', 'like', "%{$search}%");
             });
         }
 
@@ -60,6 +60,15 @@ class GedungController extends Controller
         return view('gedung.create', compact('jenisClients') + app(FacilitySelectionService::class)->formData('gedung'));
     }
 
+    public function show(Gedung $gedung)
+    {
+        $gedung->load(['fasilitas', 'eligibleJenisClients', 'kamars.tipeKamar']);
+        $rooms = $gedung->kamars()->with('tipeKamar')->withCount(['penempatanKamars as occupied' => fn ($q) => $q->current()])
+            ->orderBy('lantai')->orderBy('nomor_kamar')->paginate(20);
+
+        return view('gedung.show', compact('gedung', 'rooms'));
+    }
+
     public function store(Request $request)
     {
         $this->saveGedung($request);
@@ -92,14 +101,21 @@ class GedungController extends Controller
         try {
             $deleted = DB::transaction(function () use ($gedung) {
                 $owner = Gedung::whereKey($gedung->id_gedung)->lockForUpdate()->firstOrFail();
-                if ($owner->kamars()->exists() || ! app(FacilitySelectionService::class)->deleteUnusedInventory($owner)) return false;
+                if ($owner->kamars()->exists() || ! app(FacilitySelectionService::class)->deleteUnusedInventory($owner)) {
+                    return false;
+                }
+
                 return $owner->delete();
             });
         } catch (QueryException $exception) {
-            if ((string) $exception->getCode() !== '23000') throw $exception;
+            if ((string) $exception->getCode() !== '23000') {
+                throw $exception;
+            }
             $deleted = false;
         }
-        if (! $deleted) return redirect()->route('gedung.index')->with('error', 'Gedung masih memiliki kamar atau fasilitas yang digunakan pada laporan dan pengecekan.');
+        if (! $deleted) {
+            return redirect()->route('gedung.index')->with('error', 'Gedung masih memiliki kamar atau fasilitas yang digunakan pada laporan dan pengecekan.');
+        }
         if ($photo) {
             Storage::disk('public')->delete($photo);
         }
@@ -111,11 +127,27 @@ class GedungController extends Controller
 
     private function saveGedung(Request $request, ?Gedung $gedung = null): void
     {
+        if ($request->has('koordinat')) {
+            $coordinate = $request->validate(['koordinat' => ['nullable', 'string', 'max:100']])['koordinat'] ?? '';
+            $latitude = $longitude = null;
+            if (trim($coordinate) !== '') {
+                if (! preg_match('/\A\s*([+-]?[0-9]{1,3}(?:\.[0-9]+)?)\s*,\s*([+-]?[0-9]{1,3}(?:\.[0-9]+)?)\s*\z/', $coordinate, $parts)
+                    || abs((float) $parts[1]) > 90 || abs((float) $parts[2]) > 180) {
+                    throw ValidationException::withMessages(['koordinat' => 'Tempel koordinat Google Maps yang valid, misalnya -0.9175531783646158, 100.45330081273018.']);
+                }
+                [$latitude, $longitude] = [$parts[1], $parts[2]];
+            }
+            $request->merge(['latitude' => $latitude, 'longitude' => $longitude]);
+        }
         $data = $request->validate([
             'nama' => ['required', 'string', 'max:100'],
-            'peruntukan' => ['required', 'in:putra,putri,campuran,tamu'],
+            'peruntukan' => ['required', 'in:putra,putri,campuran'],
             'jumlah_lantai' => ['required', 'integer', 'min:1', 'max:20'],
             'deskripsi' => ['nullable', 'string'],
+            'jumlah_kamar' => ['nullable', 'integer', 'min:0', 'max:10000'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
+            'lokasi_pengambilan_kunci' => ['nullable', 'string', 'max:255'],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'eligible_jenis_clients' => ['nullable', 'array'],
             'eligible_jenis_clients.*' => ['integer', 'exists:jenis_client,id_jenis_client'],
@@ -130,8 +162,15 @@ class GedungController extends Controller
             'jenis_penghuni' => $data['peruntukan'],
             'jumlah_lantai' => $data['jumlah_lantai'],
             'keterangan' => $data['deskripsi'] ?? null,
+            'jumlah_kamar' => $data['jumlah_kamar'] ?? $gedung?->jumlah_kamar,
+            'latitude' => $data['latitude'] ?? null,
+            'longitude' => $data['longitude'] ?? null,
+            'lokasi_pengambilan_kunci' => $data['lokasi_pengambilan_kunci'] ?? null,
         ];
         $previousPhoto = $gedung?->foto;
+        if ($gedung && $data['jumlah_lantai'] < (int) $gedung->kamars()->max('lantai')) {
+            throw ValidationException::withMessages(['jumlah_lantai' => 'Jumlah lantai tidak boleh lebih kecil dari lantai kamar yang sudah tercatat.']);
+        }
         $newPhoto = null;
 
         if ($request->hasFile('foto')) {

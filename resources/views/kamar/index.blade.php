@@ -165,7 +165,7 @@
                                 <div class="flex flex-col">
                                     <span class="font-headline-sm text-headline-sm text-primary">#{{ $kamar->nomor_kamar }}</span>
                                     @if ($kamar->tarif > 0)
-                                        <span class="font-caption-sm text-caption-sm text-on-surface-variant">Rp {{ number_format($kamar->tarif, 0, ',', '.') }}/bln</span>
+                                        <span class="font-caption-sm text-caption-sm text-on-surface-variant">Rp {{ number_format($kamar->tarif, 0, ',', '.') }} / {{ $kamar->getRelation('tipeKamar')?->satuan_tarif ?? 'tahun' }} / orang</span>
                                     @endif
                                 </div>
                             </td>
@@ -209,6 +209,7 @@
                             </td>
                             <td class="py-4 px-space-md text-right">
                                 <div class="flex items-center justify-end gap-1">
+                                    <a href="{{ route('kamar.show', $kamar) }}" data-room-detail aria-haspopup="dialog" aria-label="Detail kamar {{ $kamar->nomor_kamar }}" title="Detail kamar" class="w-9 h-9 rounded-full inline-flex items-center justify-center text-secondary hover:bg-surface-container-low">@include('partials.detail-icon')</a>
                                     <a href="{{ route('kamar.edit', $kamar) }}" class="p-1.5 rounded-md text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors" title="Edit Kamar">
                                         <span class="material-symbols-outlined text-[18px]">edit</span>
                                     </a>
@@ -245,6 +246,7 @@
         @endif
     </div>
 </div>
+@include('partials.room-detail-dialog')
 @endsection
 
 @push('scripts')

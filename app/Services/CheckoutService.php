@@ -3,264 +3,119 @@
 namespace App\Services;
 
 use App\Models\Client;
-use App\Models\JenisClient;
 use App\Models\Kamar;
-use App\Models\Pembayaran;
+use App\Models\LaporanKerusakan;
+use App\Models\PendaftaranHunian;
 use App\Models\PenempatanKamar;
 use App\Models\PengajuanCheckout;
-use App\Models\Pengecekan;
-use App\Models\SuratBebasAsrama;
 use Carbon\Carbon;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
-    /**
-     * Memeriksa status finansial / tunggakan client.
-     */
     public function cekStatusFinansial(Client $client, ?PenempatanKamar $penempatan = null): array
     {
-        // Jika KIP-K atau Internasional beasiswa, otomatis bebas tunggakan sewa
-        $isKipk = (bool) $client->status_KIPK;
-        $kategoriJenis = $client->jenisClient?->jenis;
-
-        if ($isKipk || $kategoriJenis === JenisClient::CATEGORIES['kipk'] || $kategoriJenis === JenisClient::CATEGORIES['international_funded']) {
-            return [
-                'bebas_tunggakan' => true,
-                'status_label' => 'Bebas Tunggakan (KIP-K / Subsidi)',
-                'tunggakan_nominal' => 0.00,
-                'tagihan_pending' => collect(),
-            ];
+        $record = $penempatan?->pendaftaranHunian ?? $client->pendaftaranHunians()->latest('id_pendaftaran')->first();
+        if (! $record) {
+            return ['bebas_tunggakan' => false, 'status_label' => 'Data tagihan belum tersedia', 'tunggakan_nominal' => 0, 'tagihan_pending' => collect()];
         }
+        $status = app(PaymentClearanceService::class)->summary($record);
 
-        // Ambil pendaftaran terkait penempatan atau pendaftaran terakhir client
-        $pendaftaranId = $penempatan?->id_pendaftaran ?? $client->pendaftaranHunians()->latest('id_pendaftaran')->value('id_pendaftaran');
-
-        if (!$pendaftaranId) {
-            return [
-                'bebas_tunggakan' => true,
-                'status_label' => 'Bebas Tunggakan / Lunas',
-                'tunggakan_nominal' => 0.00,
-                'tagihan_pending' => collect(),
-            ];
-        }
-
-        // Cek pembayaran yang masih pending/menunggu
-        $tagihanPending = Pembayaran::where('id_pendaftaran', $pendaftaranId)
-            ->whereNotIn('status_pembayaran', ['lunas', 'terverifikasi', 'menunggu_kipk', 'simulasi_lunas'])
-            ->where('jumlah', '>', 0)
-            ->get();
-
-        $totalTunggakan = (float) $tagihanPending->sum('jumlah');
-
-        return [
-            'bebas_tunggakan' => $totalTunggakan <= 0,
-            'status_label' => $totalTunggakan <= 0 ? 'Bebas Tunggakan / Lunas' : 'Memiliki Tunggakan Tagihan',
-            'tunggakan_nominal' => $totalTunggakan,
-            'tagihan_pending' => $tagihanPending,
-        ];
+        return ['bebas_tunggakan' => $status['ready'], 'status_label' => $status['sandbox'] ? 'Pembayaran Selesai' : $status['label'],
+            'tunggakan_nominal' => $status['due'], 'tagihan_pending' => $status['bills']->reject(fn ($bill) => app(PaymentClearanceService::class)->isPaid($bill))];
     }
 
-    /**
-     * Memeriksa kelayakan Client untuk mengajukan check-out.
-     */
     public function cekKelayakanCheckout(Client $client): array
     {
-        $penempatanAktif = PenempatanKamar::with(['kamar.gedung', 'pendaftaranHunian'])
-            ->whereHas('pendaftaranHunian', function ($q) use ($client) {
-                $q->where('id_client', $client->id_client);
-            })
-            ->where('status_penempatan', 'aktif')
-            ->latest('id_penempatan')
-            ->first();
+        $placements = PenempatanKamar::forUser($client->id_pengguna)->with(['kamar.gedung', 'pendaftaranHunian', 'pengajuanCheckout.pengecekan.pengguna'])
+            ->orderByDesc('id_penempatan')->get();
+        $placement = $placements->first(fn ($row) => $row->status_penempatan === 'aktif' && $row->tanggal_keluar === null) ?? $placements->first();
+        $financial = $this->cekStatusFinansial($client, $placement);
+        $checkout = $placement?->pengajuanCheckout;
+        $active = $placement && $placement->status_penempatan === 'aktif' && ! $placement->tanggal_keluar;
+        $maySubmit = $active && (! $checkout || $checkout->isRejected());
 
-        if (!$penempatanAktif) {
-            // Cek apakah memiliki penempatan sebelumnya yang memiliki checkout
-            $penempatanLama = PenempatanKamar::with(['kamar.gedung', 'pendaftaranHunian', 'pengajuanCheckout.suratBebasAsrama'])
-                ->whereHas('pendaftaranHunian', function ($q) use ($client) {
-                    $q->where('id_client', $client->id_client);
-                })
-                ->latest('id_penempatan')
-                ->first();
-
-            return [
-                'eligible' => false,
-                'penempatan' => $penempatanLama,
-                'finansial' => ['bebas_tunggakan' => true, 'status_label' => 'Tidak Aktif', 'tunggakan_nominal' => 0],
-                'checkout_aktif' => $penempatanLama?->pengajuanCheckout,
-                'pesan' => 'Anda tidak memiliki penempatan kamar hunian berstatus aktif saat ini.',
-            ];
-        }
-
-        $finansial = $this->cekStatusFinansial($client, $penempatanAktif);
-
-        // Cek pengajuan yang sudah ada untuk penempatan ini
-        $checkout = PengajuanCheckout::with(['pengecekan.pengguna', 'suratBebasAsrama', 'fasilitator'])
-            ->where('id_penempatan', $penempatanAktif->id_penempatan)
-            ->first();
-
-        return [
-            'eligible' => $finansial['bebas_tunggakan'],
-            'penempatan' => $penempatanAktif,
-            'finansial' => $finansial,
-            'checkout_aktif' => $checkout,
-            'pesan' => $finansial['bebas_tunggakan']
-                ? 'Penghuni memenuhi syarat untuk mengajukan check-out.'
-                : 'Masih terdapat tunggakan pembayaran hunian yang belum diselesaikan.',
-        ];
+        return ['eligible' => $maySubmit && $financial['bebas_tunggakan'], 'penempatan' => $placement, 'finansial' => $financial,
+            'checkout_aktif' => $checkout, 'dapat_mengajukan' => $maySubmit,
+            'pesan' => ! $active ? 'Anda tidak memiliki penempatan kamar aktif.' : (! $financial['bebas_tunggakan'] ? 'Selesaikan tagihan sebelum mengajukan check-out.' : ($maySubmit ? 'Pengajuan dapat dikirim untuk pemeriksaan GO.' : 'Pengajuan sedang diproses.'))];
     }
 
-    /**
-     * Mengajukan check-out mandiri oleh Client (Single Entry).
-     */
     public function ajukanCheckout(Client $client, array $data): PengajuanCheckout
     {
-        $kelayakan = $this->cekKelayakanCheckout($client);
-
-        if (!$kelayakan['penempatan'] || $kelayakan['penempatan']->status_penempatan !== 'aktif') {
-            throw ValidationException::withMessages([
-                'checkout' => 'Hanya penghuni dengan kamar berstatus aktif yang dapat mengajukan check-out.',
-            ]);
+        $eligibility = $this->cekKelayakanCheckout($client);
+        $placement = $eligibility['penempatan'];
+        if (! $placement) {
+            throw ValidationException::withMessages(['checkout' => 'Hanya penghuni dengan penempatan aktif yang dapat mengajukan check-out.']);
+        }
+        if (Carbon::parse($data['tanggal_rencanaKeluar'])->startOfDay()->lt(today('Asia/Jakarta')->addDays(2))) {
+            throw ValidationException::withMessages(['tanggal_rencanaKeluar' => 'Rencana tanggal keluar minimal H+2 dari hari ini.']);
         }
 
-        if (!$kelayakan['finansial']['bebas_tunggakan']) {
-            throw ValidationException::withMessages([
-                'tunggakan' => 'Terdapat tunggakan pembayaran sebesar Rp ' . number_format($kelayakan['finansial']['tunggakan_nominal'], 0, ',', '.') . '. Harap selesaikan pembayaran sebelum check-out.',
-            ]);
-        }
-
-        $penempatan = $kelayakan['penempatan'];
-        $tglKeluar = Carbon::parse($data['tanggal_rencanaKeluar'])->startOfDay();
-        $minDate = Carbon::today('Asia/Jakarta')->addDays(2)->startOfDay();
-
-        if ($tglKeluar->lt($minDate)) {
-            throw ValidationException::withMessages([
-                'tanggal_rencanaKeluar' => 'Rencana tanggal keluar minimal H+2 dari hari ini (' . $minDate->translatedFormat('d F Y') . ') agar petugas GO dapat menjadwalkan audit fisik kamar.',
-            ]);
-        }
-
-        return DB::transaction(function () use ($penempatan, $client, $data) {
-            $checkout = PengajuanCheckout::updateOrCreate(
-                ['id_penempatan' => $penempatan->id_penempatan],
-                [
-                    'tanggal_pengajuan' => Carbon::today('Asia/Jakarta'),
-                    'tanggal_rencanaKeluar' => $data['tanggal_rencanaKeluar'],
-                    'alasan' => $data['alasan'],
-                    'nominal_deposit' => 0.00,
-                    'status_deposit' => 'tidak_ada',
-                    'denda_kerusakan' => 0.00,
-                    'status_pengajuan' => PengajuanCheckout::STATUS_DIAJUKAN,
-                    'catatan' => $data['catatan'] ?? null,
-                    'alasan_penolakan' => null,
-                ]
-            );
-
-            // Simpan file bukti pembayaran asrama jika diunggah (PNG, JPG, PDF)
-            if (!empty($data['bukti_pembayaran']) && $data['bukti_pembayaran'] instanceof UploadedFile) {
-                $file = $data['bukti_pembayaran'];
-                $ext = $file->getClientOriginalExtension() ?: 'pdf';
-                $filename = 'bukti_bayar_' . time() . '.' . $ext;
-                $storedPath = Storage::disk('public')->putFileAs("checkout-bukti/{$checkout->id_pengajuan}", $file, $filename);
-
-                $pembayaran = Pembayaran::where('id_pendaftaran', $penempatan->id_pendaftaran)
-                    ->latest('id_pembayaran')
-                    ->first();
-
-                if ($pembayaran && $storedPath) {
-                    $pembayaran->update(['bukti_bayar' => $storedPath]);
-                }
+        return DB::transaction(function () use ($placement, $client, $data) {
+            PendaftaranHunian::whereKey($placement->id_pendaftaran)->lockForUpdate()->firstOrFail();
+            $locked = PenempatanKamar::whereKey($placement->id_penempatan)->lockForUpdate()->firstOrFail();
+            if ($locked->status_penempatan !== 'aktif' || $locked->tanggal_keluar) {
+                throw ValidationException::withMessages(['checkout' => 'Penempatan sudah tidak aktif.']);
+            }
+            $previous = PengajuanCheckout::where('id_penempatan', $locked->id_penempatan)->latest('id_pengajuan')->lockForUpdate()->first();
+            if ($previous && ! $previous->isRejected()) {
+                throw ValidationException::withMessages(['checkout' => 'Pengajuan check-out sudah ada dan sedang diproses.']);
+            }
+            if (! $this->cekStatusFinansial($client, $locked)['bebas_tunggakan']) {
+                throw ValidationException::withMessages(['pembayaran' => 'Masih terdapat tagihan yang belum lunas.']);
             }
 
-            // Buat record pengecekan jika belum ada agar GO langsung melihat penugasan audit
-            Pengecekan::firstOrCreate(
-                ['id_pengajuan' => $checkout->id_pengajuan],
-                [
-                    'id_pengguna' => 5, // Default petugas GO / admin lapangan
-                    'tanggal_cek' => Carbon::parse($data['tanggal_rencanaKeluar'])->subDay(),
-                    'kondisi_kamar' => 'dalam_antrean',
-                    'catatan' => 'Menunggu audit fisik oleh Petugas General Officer (GO).',
-                    'status_verifikasi' => 'draft',
-                ]
-            );
-
-            return $checkout;
-        });
+            // Setiap pengajuan ulang memiliki pemeriksaan baru. Arsip penolakan dan foto lama tetap disimpan.
+            return PengajuanCheckout::create(['id_penempatan' => $locked->id_penempatan, 'tanggal_pengajuan' => today('Asia/Jakarta'),
+                'tanggal_rencanaKeluar' => $data['tanggal_rencanaKeluar'], 'alasan' => $data['alasan'], 'catatan' => $data['catatan'] ?? null,
+                'nominal_deposit' => 0, 'status_deposit' => 'tidak_ada', 'denda_kerusakan' => 0, 'status_pengajuan' => PengajuanCheckout::STATUS_DIAJUKAN]);
+        }, 3);
     }
 
-    /**
-     * Menyetujui pengajuan check-out oleh Fasilitator.
-     * Otomatis menerbitkan SKBA, menutup penempatan, dan memperbarui status kamar.
-     */
-    public function setujuiCheckout(PengajuanCheckout $checkout, ?int $idFasilitator = null): SuratBebasAsrama
+    public function setujuiCheckout(PengajuanCheckout $checkout, ?int $idFasilitator = null): array
     {
         return DB::transaction(function () use ($checkout, $idFasilitator) {
-            $today = Carbon::today('Asia/Jakarta');
-
-            // 1. Update status checkout
-            $checkout->update([
-                'status_pengajuan' => PengajuanCheckout::STATUS_DISETUJUI,
-                'id_fasilitator' => $idFasilitator ?? auth()->id(),
-                'tangal_verifikasi' => $today,
-            ]);
-
-            // 2. Tutup penempatan kamar menjadi selesai
-            $penempatan = $checkout->penempatanKamar;
-            if ($penempatan) {
-                $penempatan->update([
-                    'status_penempatan' => 'selesai',
-                    'tanggal_keluar' => $today,
-                ]);
-
-                // 3. Update status kamar
-                $pengecekan = $checkout->pengecekan;
-                $kamar = $penempatan->kamar;
-                if ($kamar) {
-                    $adaKerusakan = $pengecekan && in_array($pengecekan->kondisi_kamar, ['rusak_ringan', 'rusak_berat'], true);
-                    $kamar->update([
-                        'status_kamar' => $adaKerusakan ? 'dalam_perbaikan' : 'tersedia',
-                    ]);
-                }
+            $placement = $checkout->penempatanKamar;
+            $record = PendaftaranHunian::whereKey($placement->id_pendaftaran)->lockForUpdate()->firstOrFail();
+            $room = Kamar::with('tipeKamar')->whereKey($placement->id_kamar)->lockForUpdate()->firstOrFail();
+            $placement = PenempatanKamar::whereKey($placement->id_penempatan)->lockForUpdate()->firstOrFail();
+            $checkout = PengajuanCheckout::whereKey($checkout->id_pengajuan)->lockForUpdate()->firstOrFail();
+            if ($checkout->isApproved()) {
+                return app(CheckoutLetterService::class)->issue($checkout);
             }
+            if ($checkout->status_pengajuan !== PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN || $checkout->pengecekan?->status_verifikasi !== 'selesai') {
+                throw ValidationException::withMessages(['checkout' => 'Pemeriksaan GO pada pengajuan ini harus selesai sebelum verifikasi akhir.']);
+            }
+            if ($placement->status_penempatan !== 'aktif' || $placement->tanggal_keluar) {
+                throw ValidationException::withMessages(['checkout' => 'Penempatan sudah tidak aktif.']);
+            }
+            $record->pembayarans()->lockForUpdate()->get();
+            if (! app(PaymentClearanceService::class)->summary($record)['ready']) {
+                throw ValidationException::withMessages(['pembayaran' => 'Seluruh tagihan harus diselesaikan sebelum check-out disetujui.']);
+            }
+            $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_DISETUJUI, 'id_fasilitator' => $idFasilitator ?? auth()->id(),
+                'tangal_verifikasi' => today('Asia/Jakarta'), 'alasan_penolakan' => null]);
+            $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today('Asia/Jakarta')]);
+            $damaged = str_starts_with((string) $checkout->pengecekan->kondisi_kamar, 'rusak')
+                || LaporanKerusakan::whereHas('fasilitas', fn ($q) => $q->where('id_kamar', $room->id_kamar))->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])->exists();
+            $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->count();
+            $room->update(['status_kamar' => $damaged ? 'dalam_perbaikan' : ($count >= $room->kapasitas_bed ? 'penuh' : 'tersedia')]);
+            app(PaymentClearanceService::class)->sync($record);
 
-            // 4. Terbitkan Surat Bebas Asrama (SKBA) otomatis
-            $nomorSurat = $this->generateNomorSkba();
-
-            return SuratBebasAsrama::updateOrCreate(
-                ['id_pengajuan' => $checkout->id_pengajuan],
-                [
-                    'jenis_surat' => 'Surat Keterangan Bebas Asrama',
-                    'nomor_surat' => $nomorSurat,
-                    'tanggal_terbit' => $today,
-                    'file_surat' => 'skba/' . str_replace('/', '_', $nomorSurat) . '.pdf',
-                ]
-            );
-        });
+            return app(CheckoutLetterService::class)->issue($checkout);
+        }, 3);
     }
 
-    /**
-     * Menolak pengajuan check-out.
-     */
-    public function tolakCheckout(PengajuanCheckout $checkout, string $alasanPenolakan, ?int $idFasilitator = null): void
+    public function tolakCheckout(PengajuanCheckout $checkout, string $reason, ?int $idFasilitator = null): void
     {
-        $checkout->update([
-            'status_pengajuan' => PengajuanCheckout::STATUS_DITOLAK,
-            'alasan_penolakan' => $alasanPenolakan,
-            'id_fasilitator' => $idFasilitator ?? auth()->id(),
-            'tangal_verifikasi' => Carbon::today('Asia/Jakarta'),
-        ]);
-    }
-
-    /**
-     * Generate nomor surat SKBA terstruktur: SKBA/UNAND/ASR/{tahun}/{nomor_urut_4_digit}
-     */
-    public function generateNomorSkba(): string
-    {
-        $tahun = Carbon::now('Asia/Jakarta')->year;
-        $urutan = SuratBebasAsrama::whereYear('tanggal_terbit', $tahun)->count() + 1;
-
-        return sprintf('SKBA/UNAND/ASR/%d/%04d', $tahun, $urutan);
+        DB::transaction(function () use ($checkout, $reason, $idFasilitator) {
+            $checkout = PengajuanCheckout::whereKey($checkout->id_pengajuan)->lockForUpdate()->firstOrFail();
+            if ($checkout->status_pengajuan !== PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN || $checkout->pengecekan?->status_verifikasi !== 'selesai') {
+                throw ValidationException::withMessages(['checkout' => 'Pengajuan belum siap diverifikasi atau sudah diproses.']);
+            }
+            $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_DITOLAK, 'alasan_penolakan' => $reason,
+                'id_fasilitator' => $idFasilitator ?? auth()->id(), 'tangal_verifikasi' => today('Asia/Jakarta')]);
+        }, 3);
     }
 }

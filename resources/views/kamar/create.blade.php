@@ -28,7 +28,7 @@
         </p>
     </div>
 
-    <form method="POST" action="{{ route('kamar.store') }}" enctype="multipart/form-data" class="flex flex-col gap-space-lg">
+    <form method="POST" action="{{ route('kamar.store', ['gedung_id' => $selectedGedungId]) }}" enctype="multipart/form-data" class="flex flex-col gap-space-lg">
         @csrf
 
         @include('kamar._form')

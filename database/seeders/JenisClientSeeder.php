@@ -2,10 +2,11 @@
 
 namespace Database\Seeders;
 
-use App\Models\JenisClient;
 use App\Models\Client;
-use Illuminate\Support\Facades\DB;
+use App\Models\JenisClient;
+use Database\Seeders\Support\WorkbookSeedData;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class JenisClientSeeder extends Seeder
 {
@@ -18,10 +19,11 @@ class JenisClientSeeder extends Seeder
         'Mahasiswa Pascasarjana' => JenisClient::CATEGORIES['international_private'],
     ];
 
-    public function run(): void
+    public function run(WorkbookSeedData $source): void
     {
-        DB::transaction(function () {
-            foreach (JenisClient::whereNotIn('jenis', array_values(JenisClient::CATEGORIES))->get() as $old) {
+        DB::transaction(function () use ($source) {
+            $names = array_column($source->rows('jenis_client'), 'jenis');
+            foreach (JenisClient::whereNotIn('jenis', $names)->get() as $old) {
                 $name = self::LEGACY_TYPES[$old->jenis] ?? throw new \RuntimeException('Jenis client belum memiliki pemetaan: '.$old->jenis);
                 $target = JenisClient::where('jenis', $name)->first();
                 if ($target) {
@@ -31,8 +33,9 @@ class JenisClientSeeder extends Seeder
                     $old->update(['jenis' => $name]);
                 }
             }
-            foreach (JenisClient::CATEGORIES as $name) {
-                JenisClient::firstOrCreate(['jenis' => $name]);
+            foreach ($names as $name) {
+                $category = JenisClient::firstOrCreate(['jenis' => $name]);
+                $source->remember('jenis_client', $name, $category->id_jenis_client);
             }
             $kip = JenisClient::where('jenis', JenisClient::CATEGORIES['kipk'])->value('id_jenis_client');
             Client::where('id_jenis_client', $kip)->update(['status_KIPK' => 1]);

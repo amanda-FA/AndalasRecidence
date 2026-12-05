@@ -5,19 +5,17 @@ namespace App\Http\Controllers\Teknisi;
 use App\Http\Controllers\Controller;
 use App\Models\Gedung;
 use App\Models\LaporanKerusakan;
-use App\Models\PenugasanPerbaikan;
-use App\Models\RiwayatPerbaikan;
+use App\Services\RepairTimelineService;
+use App\Services\RepairWorkflowService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Throwable;
 
 class TeknisiKerusakanController extends Controller
 {
@@ -97,7 +95,7 @@ class TeknisiKerusakanController extends Controller
     /**
      * Mengambil data detail satu laporan kerusakan dari basis data.
      */
-    public function show(Request $request, int $laporan): JsonResponse|RedirectResponse
+    public function show(Request $request, int $laporan): JsonResponse|View
     {
         $report = $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
         $formatted = $this->formatReportData($report, $request->user());
@@ -109,7 +107,7 @@ class TeknisiKerusakanController extends Controller
             ]);
         }
 
-        return redirect()->route('teknisi.kerusakan.index');
+        return view('teknisi.kerusakan.edit-status', ['report' => $formatted, 'teknisi' => $request->user()]);
     }
 
     /**
@@ -138,141 +136,16 @@ class TeknisiKerusakanController extends Controller
      */
     public function updateStatus(Request $request, int $laporan): RedirectResponse
     {
+        $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
         $validated = $request->validate([
-            'status_perbaikan' => ['required', 'string', 'in:diajukan,menunggu,ditugaskan,dalam_pengerjaan,diproses,tertunda,selesai'],
-            'alasan_tertunda' => ['nullable', 'string', 'max:500', 'required_if:status_perbaikan,tertunda'],
+            'status_perbaikan' => ['required', 'in:dalam_pengerjaan,selesai'],
             'catatan' => ['nullable', 'string', 'max:2000'],
-            'bukti_perbaikan' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-        ], [
-            'status_perbaikan.required' => 'Pilih status perbaikan terbaru terlebih dahulu.',
-            'status_perbaikan.in' => 'Status perbaikan yang dipilih tidak valid.',
-            'alasan_tertunda.required_if' => 'Alasan penundaan wajib diisi jika status perbaikan dipilih Tertunda.',
-            'alasan_tertunda.max' => 'Alasan penundaan maksimal 500 karakter.',
-            'catatan.max' => 'Catatan pekerjaan maksimal 2000 karakter.',
-            'bukti_perbaikan.max' => 'Ukuran berkas bukti perbaikan maksimal 5 MB.',
-            'bukti_perbaikan.mimes' => 'Format berkas bukti perbaikan harus JPG, PNG, atau PDF.',
+            'bukti_perbaikan' => ['required', 'image', 'mimes:jpg,jpeg,png', 'extensions:jpg,jpeg,png', 'max:5120'],
         ]);
+        app(RepairWorkflowService::class)->advance($laporan, (int) $request->user()->id_pengguna,
+            $validated['status_perbaikan'], $request->file('bukti_perbaikan'), $validated['catatan'] ?? null);
 
-        $user = $request->user();
-        $accessibleCheck = $this->accessibleReportsQuery($user)->whereKey($laporan)->exists();
-        abort_unless($accessibleCheck, 404);
-
-        $storedBuktiPath = null;
-
-        try {
-            $result = DB::transaction(function () use ($request, $validated, $laporan, $user, &$storedBuktiPath) {
-                $report = LaporanKerusakan::with('fasilitas.kamar')->lockForUpdate()->findOrFail($laporan);
-
-                if (in_array(strtolower($report->status_perbaikan), ['selesai', 'dibatalkan'], true)) {
-                    return ['rejected' => true, 'report' => $report];
-                }
-
-                $newStatus = $this->normalizeStatus($validated['status_perbaikan']);
-                $catatan = isset($validated['catatan']) && trim($validated['catatan']) !== ''
-                    ? trim($validated['catatan'])
-                    : null;
-                $alasanTertunda = $newStatus === 'tertunda' && isset($validated['alasan_tertunda']) && trim($validated['alasan_tertunda']) !== ''
-                    ? trim($validated['alasan_tertunda'])
-                    : null;
-
-                if ($request->hasFile('bukti_perbaikan')) {
-                    $storedBuktiPath = $request->file('bukti_perbaikan')->store('bukti-perbaikan', 'local');
-                }
-
-                $now = Carbon::now('Asia/Jakarta');
-
-                $report->status_perbaikan = $newStatus;
-                $report->tanggal_selesai = $newStatus === 'selesai'
-                    ? $now->toDateString()
-                    : null;
-                $report->save();
-
-                // Sinkronkan kondisi fasilitas fisik & status kamar (integrasi dengan modul Kamar & GO)
-                if ($report->fasilitas) {
-                    if ($newStatus === 'selesai') {
-                        $stillOpenForFacility = LaporanKerusakan::where('id_fasilitas', $report->id_fasilitas)
-                            ->where('id_laporan', '!=', $report->id_laporan)
-                            ->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])
-                            ->exists();
-
-                        if (! $stillOpenForFacility) {
-                            $report->fasilitas->kondisi = 'Baik';
-                            $report->fasilitas->save();
-                        }
-
-                        $kamar = $report->fasilitas->kamar;
-                        if ($kamar && in_array($kamar->status_kamar, ['perbaikan', 'dalam_perbaikan'], true)) {
-                            $stillOpenInRoom = LaporanKerusakan::whereHas('fasilitas', fn (Builder $fq) => $fq->where('id_kamar', $kamar->id_kamar))
-                                ->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])
-                                ->exists();
-
-                            if (! $stillOpenInRoom) {
-                                $kamar->status_kamar = 'tersedia';
-                                $kamar->save();
-                            }
-                        }
-                    } elseif (in_array($newStatus, ['dalam_pengerjaan', 'tertunda'], true)) {
-                        $report->fasilitas->kondisi = 'Dalam Perbaikan';
-                        $report->fasilitas->save();
-                    }
-                }
-
-                // Catat/perbarui penugasan perbaikan untuk teknisi ini
-                $penugasan = PenugasanPerbaikan::where('id_laporan', $report->id_laporan)
-                    ->orderByDesc('id_perbaikan')
-                    ->first();
-
-                if (! $penugasan) {
-                    $penugasan = new PenugasanPerbaikan([
-                        'id_laporan' => $report->id_laporan,
-                        'waktu_penugasan' => $now,
-                    ]);
-                }
-
-                $penugasan->id_pengguna = $user->id_pengguna;
-                if ($catatan !== null) {
-                    $penugasan->catatan = $catatan;
-                }
-                $penugasan->alasan_tertunda = $alasanTertunda;
-                if ($storedBuktiPath !== null) {
-                    $penugasan->bukti_perbaikan = $storedBuktiPath;
-                }
-                $penugasan->waktu_penugasan = $penugasan->waktu_penugasan ?? $now;
-                $penugasan->waktu_perubahan = $now;
-                $penugasan->save();
-
-                // Simpan entri ke riwayat_perbaikan sesuai Sequence Diagram 3.38
-                RiwayatPerbaikan::create([
-                    'id_laporan' => $report->id_laporan,
-                    'id_pengguna' => $user->id_pengguna,
-                    'status_perbaikan' => $newStatus,
-                    'catatan' => $catatan,
-                    'alasan_tertunda' => $alasanTertunda,
-                    'bukti_perbaikan' => $storedBuktiPath,
-                    'waktu_perubahan' => $now,
-                ]);
-
-                return ['rejected' => false, 'report' => $report];
-            });
-        } catch (Throwable $e) {
-            if ($storedBuktiPath) {
-                Storage::disk('local')->delete($storedBuktiPath);
-            }
-            throw $e;
-        }
-
-        if ($result['rejected']) {
-            return redirect()
-                ->route('teknisi.kerusakan.index')
-                ->with('error', 'Laporan kerusakan sudah berstatus Selesai sehingga perubahan status ditolak.');
-        }
-
-        $report = $result['report'];
-        $nomorTiket = $this->formatTicketCode($report);
-
-        return redirect()
-            ->route('teknisi.kerusakan.index')
-            ->with('success', "Status perbaikan tiket {$nomorTiket} berhasil diperbarui.");
+        return redirect()->route('teknisi.kerusakan.show', $laporan)->with('success', 'Tahap pekerjaan berhasil dilanjutkan.');
     }
 
     /**
@@ -287,7 +160,7 @@ class TeknisiKerusakanController extends Controller
         return view('teknisi.kerusakan.print-pk', [
             'report' => $formatted,
             'teknisi' => $request->user(),
-            'nomor_spk' => 'SPK/TKN/' . $tanggalLapor->format('Ym') . '/' . str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT),
+            'nomor_spk' => 'SPK/TKN/'.$tanggalLapor->format('Ym').'/'.str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT),
         ]);
     }
 
@@ -309,7 +182,7 @@ class TeknisiKerusakanController extends Controller
     public function buktiPhoto(Request $request, int $laporan): StreamedResponse
     {
         $report = $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
-        $penugasan = $report->penugasanPerbaikans->first();
+        $penugasan = $report->penugasanPerbaikans->firstWhere('aktif', true);
         $buktiPath = $penugasan?->bukti_perbaikan
             ?? $report->riwayatPerbaikans->whereNotNull('bukti_perbaikan')->last()?->bukti_perbaikan;
 
@@ -338,7 +211,7 @@ class TeknisiKerusakanController extends Controller
         }, 200, [
             'Content-Type' => $mimeType,
             'Content-Length' => $size,
-            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -359,12 +232,7 @@ class TeknisiKerusakanController extends Controller
             'penugasanPerbaikans' => fn ($q) => $q->orderByDesc('id_perbaikan'),
             'penugasanPerbaikans.pengguna',
             'riwayatPerbaikans.pengguna',
-        ])->where(function (Builder $query) use ($userId) {
-            $query->whereDoesntHave('penugasanPerbaikans');
-            if ($userId) {
-                $query->orWhereHas('penugasanPerbaikans', fn (Builder $sub) => $sub->where('id_pengguna', $userId));
-            }
-        });
+        ])->whereHas('penugasanPerbaikans', fn (Builder $query) => $query->where('aktif', true)->where('id_pengguna', $userId));
     }
 
     /**
@@ -389,7 +257,7 @@ class TeknisiKerusakanController extends Controller
     {
         $year = $report->tanggal_lapor ? Carbon::parse($report->tanggal_lapor)->format('Y') : date('Y');
 
-        return 'TKT-' . $year . '-' . str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT);
+        return 'TKT-'.$year.'-'.str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -427,7 +295,7 @@ class TeknisiKerusakanController extends Controller
         $gedung = $fasilitas?->gedung ?? $kamar?->gedung;
         $pelapor = $report->pengguna;
         $clientProfile = $pelapor?->client;
-        $penugasan = $report->penugasanPerbaikans->first();
+        $penugasan = $report->penugasanPerbaikans->firstWhere('aktif', true);
         $riwayats = $report->riwayatPerbaikans ?? collect();
 
         [$urgensi, $slaJam, $urgensiColor] = self::classifyUrgencyAndSla($report->deskripsi, $fasilitas?->nama_fasilitas);
@@ -437,7 +305,7 @@ class TeknisiKerusakanController extends Controller
         $subkomponen = self::inferSubcomponent($namaFasilitas);
 
         $lokasiGedung = $gedung?->nama_gedung ?? 'Gedung Asrama';
-        $lokasiKamar = $kamar ? 'Kamar ' . $kamar->nomor_kamar : 'Fasilitas Bersama';
+        $lokasiKamar = $kamar ? 'Kamar '.$kamar->nomor_kamar : 'Fasilitas Bersama';
         $lantai = $kamar?->lantai ?? 1;
 
         // URL Foto Kondisi Awal
@@ -483,10 +351,10 @@ class TeknisiKerusakanController extends Controller
         $slaDeadline = $waktuAcuan->copy()->addHours($slaJam);
         $isOverdue = Carbon::now('Asia/Jakarta')->greaterThan($slaDeadline) && $statusNormalized !== 'selesai';
 
-        $latestRiwayat = $riwayats->last();
+        $latestRiwayat = $riwayats->last(fn ($event) => in_array($event->status_perbaikan, ['dalam_pengerjaan', 'diproses', 'tertunda', 'selesai']));
         $catatanDisposisiGo = null;
         if (preg_match('/\[Catatan (?:Disposisi|Alat\/Part):\s*([^\]]+)\]/i', $report->deskripsi ?? '', $mDisp)) {
-            $catatanDisposisiGo = 'Catatan Disposisi GO: ' . trim($mDisp[1]);
+            $catatanDisposisiGo = 'Catatan Disposisi GO: '.trim($mDisp[1]);
         }
 
         $catatanTeknisi = $penugasan?->catatan
@@ -499,7 +367,7 @@ class TeknisiKerusakanController extends Controller
 
         $rolePelapor = $pelapor?->role?->nama_role;
         $pelaporIdentitas = match (true) {
-            filled($clientProfile?->nomor_identitas) => 'NIM/ID: ' . $clientProfile->nomor_identitas,
+            filled($clientProfile?->nomor_identitas) => 'NIM/ID: '.$clientProfile->nomor_identitas,
             $rolePelapor === 'GO' => 'Petugas GO (Inspeksi Kamar)',
             filled($rolePelapor) => $rolePelapor,
             default => 'Civitas Akademika',
@@ -516,7 +384,7 @@ class TeknisiKerusakanController extends Controller
                 'tahap' => 'Laporan Diajukan',
                 'waktu' => $tanggalLapor->locale('id')->translatedFormat('d M Y'),
                 'status' => 'done',
-                'keterangan' => 'Dilaporkan oleh ' . ($pelapor?->nama_lengkap ?? 'Penghuni Asrama') . '.',
+                'keterangan' => 'Dilaporkan oleh '.($pelapor?->nama_lengkap ?? 'Penghuni Asrama').'.',
             ],
         ];
 
@@ -530,24 +398,24 @@ class TeknisiKerusakanController extends Controller
                     default => 'Pembaruan Status',
                 };
                 $ketParts = array_filter([
-                    $rw->alasan_tertunda ? 'Alasan: ' . $rw->alasan_tertunda : null,
+                    $rw->alasan_tertunda ? 'Alasan: '.$rw->alasan_tertunda : null,
                     $rw->catatan,
                 ]);
                 $linimasa[] = [
                     'tahap' => $rwLabel,
-                    'waktu' => Carbon::parse($rw->waktu_perubahan)->locale('id')->translatedFormat('d M Y, H:i') . ' WIB',
+                    'waktu' => Carbon::parse($rw->waktu_perubahan)->locale('id')->translatedFormat('d M Y, H:i').' WIB',
                     'status' => $this->normalizeStatus($rw->status_perbaikan) === 'selesai' ? 'done' : 'current',
                     'keterangan' => ! empty($ketParts)
                         ? implode(' — ', $ketParts)
-                        : 'Diperbarui oleh ' . ($rw->pengguna?->nama_lengkap ?? 'Teknisi') . '.',
+                        : 'Diperbarui oleh '.($rw->pengguna?->nama_lengkap ?? 'Teknisi').'.',
                 ];
             }
         } elseif ($penugasan) {
             $linimasa[] = [
                 'tahap' => 'Ditugaskan ke Teknisi',
-                'waktu' => ($penugasan->waktu_penugasan ? Carbon::parse($penugasan->waktu_penugasan)->locale('id')->translatedFormat('d M Y, H:i') . ' WIB' : $tanggalLapor->locale('id')->translatedFormat('d M Y')),
+                'waktu' => ($penugasan->waktu_penugasan ? Carbon::parse($penugasan->waktu_penugasan)->locale('id')->translatedFormat('d M Y, H:i').' WIB' : $tanggalLapor->locale('id')->translatedFormat('d M Y')),
                 'status' => $statusNormalized === 'selesai' ? 'done' : 'current',
-                'keterangan' => 'Ditangani oleh ' . ($penugasan->pengguna?->nama_lengkap ?? 'Teknisi') . '.',
+                'keterangan' => 'Ditangani oleh '.($penugasan->pengguna?->nama_lengkap ?? 'Teknisi').'.',
             ];
             if ($statusNormalized === 'selesai' && $report->tanggal_selesai) {
                 $linimasa[] = [
@@ -561,11 +429,13 @@ class TeknisiKerusakanController extends Controller
 
         return [
             'id_laporan' => $report->id_laporan,
+            'stages' => app(RepairTimelineService::class)->steps($report),
             'nomor_tiket' => $this->formatTicketCode($report),
             'tanggal_lapor_raw' => $tanggalLapor->toDateString(),
             'tanggal_lapor' => $tanggalLapor->locale('id')->translatedFormat('d M Y'),
+            'waktu_pelaporan' => $tanggalLapor->copy()->timezone('Asia/Jakarta')->format('H:i').' WIB',
             'waktu_lapor' => $penugasan?->waktu_penugasan
-                ? Carbon::parse($penugasan->waktu_penugasan)->format('H:i') . ' WIB'
+                ? Carbon::parse($penugasan->waktu_penugasan)->format('H:i').' WIB'
                 : 'Sesuai Tanggal Lapor',
             'tanggal_selesai' => $report->tanggal_selesai
                 ? Carbon::parse($report->tanggal_selesai)->locale('id')->translatedFormat('d M Y')
@@ -579,7 +449,7 @@ class TeknisiKerusakanController extends Controller
             'gedung_nama' => $lokasiGedung,
             'lantai' => $lantai,
             'kamar_nomor' => $lokasiKamar,
-            'lokasi_lengkap' => $lokasiGedung . ', Lantai ' . $lantai . ' (' . $lokasiKamar . ')',
+            'lokasi_lengkap' => $lokasiGedung.', Lantai '.$lantai.' ('.$lokasiKamar.')',
             'pelapor_nama' => $pelapor?->nama_lengkap ?? 'Penghuni Asrama',
             'pelapor_identitas' => $pelaporIdentitas,
             'pelapor_jurusan' => $pelaporJurusan,
@@ -590,8 +460,8 @@ class TeknisiKerusakanController extends Controller
             'urgensi' => $urgensi,
             'urgensi_color' => $urgensiColor,
             'sla_jam' => $slaJam,
-            'sla_target' => 'Maks. ' . ($slaJam >= 24 ? ($slaJam / 24) . ' Hari (' . $slaJam . ' Jam)' : $slaJam . ' Jam'),
-            'sla_deadline' => $slaDeadline->locale('id')->translatedFormat('d M Y, H:i') . ' WIB',
+            'sla_target' => 'Maks. '.($slaJam >= 24 ? ($slaJam / 24).' Hari ('.$slaJam.' Jam)' : $slaJam.' Jam'),
+            'sla_deadline' => $slaDeadline->locale('id')->translatedFormat('d M Y, H:i').' WIB',
             'is_overdue' => $isOverdue,
             'status_perbaikan' => $statusNormalized,
             'status_badge' => $statusBadge,
@@ -628,7 +498,7 @@ class TeknisiKerusakanController extends Controller
             }
         }
 
-        $text = mb_strtolower($rawDeskripsi . ' ' . ($namaFasilitas ?? ''));
+        $text = mb_strtolower($rawDeskripsi.' '.($namaFasilitas ?? ''));
 
         if (Str::contains($text, ['korslet', 'percikan api', 'terbakar', 'bocor besar', 'kebanjiran', 'pipa pecah', 'darurat', 'bahaya', 'hydrant'])) {
             return ['Darurat', 4, 'bg-error-container text-error border-error/20'];

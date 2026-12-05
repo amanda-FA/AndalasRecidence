@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Pembayaran;
 use Midtrans\Config;
 use Midtrans\CoreApi;
+use Midtrans\Snap;
 use Midtrans\Transaction;
 use RuntimeException;
 
@@ -44,7 +45,7 @@ class MidtransService
             'cimb',
         ];
 
-        if (!in_array($bank, $allowedBanks, true)) {
+        if (! in_array($bank, $allowedBanks, true)) {
             throw new RuntimeException(
                 'Bank yang dipilih tidak didukung.'
             );
@@ -112,5 +113,39 @@ class MidtransService
             512,
             JSON_THROW_ON_ERROR
         );
+    }
+
+    public function createBsiCheckout(Pembayaran $payment): array
+    {
+        $amount = (float) $payment->jumlah;
+        if ($amount <= 0 || floor($amount) !== $amount) {
+            throw new RuntimeException('Nominal pembayaran tidak valid.');
+        }
+        $previousKey = Config::$paymentIdempotencyKey;
+        $previousOptions = Config::$curlOptions;
+        Config::$paymentIdempotencyKey = hash('sha256', 'bsi:'.$payment->midtrans_order_id);
+        try {
+            $response = Snap::createTransaction([
+                'transaction_details' => ['order_id' => $payment->midtrans_order_id, 'gross_amount' => (int) $payment->jumlah],
+                'enabled_payments' => ['bsi_va'],
+                'callbacks' => ['finish' => route('pembayaran.index')],
+            ]);
+        } finally {
+            Config::$paymentIdempotencyKey = $previousKey;
+            Config::$curlOptions = $previousOptions;
+        }
+
+        return json_decode(json_encode($response, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function getBsiTransactionStatus(string $transactionId): array
+    {
+        $previous = Config::$curlOptions;
+        Config::$curlOptions[CURLOPT_HTTPHEADER] = array_merge(Config::$curlOptions[CURLOPT_HTTPHEADER] ?? [], ['transaction-source: SNAP_API']);
+        try {
+            return $this->getTransactionStatus($transactionId);
+        } finally {
+            Config::$curlOptions = $previous;
+        }
     }
 }

@@ -4,6 +4,7 @@
 
 @section('content')
 <div class="flex flex-col w-full">
+    <a href="{{ url('/') }}" class="inline-flex items-center gap-2 text-secondary font-label-md mb-space-md relative z-10 self-start"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>Kembali ke Beranda</a>
     <div class="flex flex-col gap-space-lg">
         {{-- Header & Identity Section --}}
         <header class="flex flex-col items-center text-center gap-space-xs">
@@ -39,7 +40,7 @@
                     <div class="flex items-start gap-space-sm">
                         <span class="material-symbols-outlined text-secondary text-[22px] mt-0.5">account_circle</span>
                         <div class="flex flex-col">
-                            <span class="font-title-md text-caption-sm-medium text-primary">Autentikasi Mandiri Civitas</span>
+
                             <p class="font-caption-sm text-caption-sm text-on-surface-variant">
                                 Mahasiswa, Dosen, dan Tenaga Kependidikan aktif dapat langsung masuk menggunakan akun single sign-on resmi Universitas Andalas.
                             </p>

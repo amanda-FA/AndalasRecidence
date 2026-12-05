@@ -16,6 +16,8 @@ Route::middleware(['auth', 'role:Admin Layanan'])->group(function () {
         PeriodePendaftaranController::class, 'updateStatus',
     ])->name('periode.status');
 
+    Route::put('/periode-pendaftaran/{periode}', [PeriodePendaftaranController::class, 'update'])->name('periode.update');
+
     Route::delete('/periode-pendaftaran/{periode}', [
     PeriodePendaftaranController::class, 'destroy',
     ])->name('periode.destroy');

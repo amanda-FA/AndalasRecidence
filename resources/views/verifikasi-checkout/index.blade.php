@@ -224,10 +224,7 @@
                             </td>
 
                             <td class="px-space-md py-4 text-center">
-                                <a href="{{ route('fasilitator.verifikasi-checkout.show', $item->id_pengajuan) }}"
-                                   class="inline-block px-3 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-90">
-                                    Lihat Detail
-                                </a>
+                                <a href="{{ route('fasilitator.verifikasi-checkout.show', $item->id_pengajuan) }}" aria-label="Detail pengajuan check-out" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-secondary hover:bg-surface-container-low">@include('partials.detail-icon')</a>
                             </td>
 
                         </tr>

@@ -11,7 +11,9 @@ class RiwayatPerbaikan extends Model
     use HasFactory;
 
     protected $table = 'riwayat_perbaikan';
+
     protected $primaryKey = 'id_riwayat';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -22,12 +24,14 @@ class RiwayatPerbaikan extends Model
         'alasan_tertunda',
         'bukti_perbaikan',
         'waktu_perubahan',
+        'otomatis',
     ];
 
     protected function casts(): array
     {
         return [
             'waktu_perubahan' => 'datetime',
+            'otomatis' => 'boolean',
         ];
     }
 

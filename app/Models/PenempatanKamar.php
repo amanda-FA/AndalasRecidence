@@ -2,23 +2,28 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 class PenempatanKamar extends Model
 {
     use HasFactory;
 
     protected $table = 'penempatan_kamar';
+
     protected $primaryKey = 'id_penempatan';
+
     public $timestamps = false;
 
     protected $fillable = [
         'id_pendaftaran',
         'id_kamar',
+        'id_bed',
         'id_admin',
         'tanggal_masuk',
         'tanggal_keluar',
@@ -34,6 +39,33 @@ class PenempatanKamar extends Model
             'nomor_bed' => 'integer', 'rencana_keluar' => 'date',
             'jadwal_kunci_mulai' => 'datetime', 'jadwal_kunci_selesai' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (PenempatanKamar $placement) {
+            if (! Schema::hasTable('bed')) {
+                return;
+            }
+            if ($placement->id_bed && $placement->isDirty('id_bed')) {
+                $bed = Bed::findOrFail($placement->id_bed);
+                if (($placement->isDirty('id_kamar') && $placement->id_kamar != $bed->id_kamar)
+                    || ($placement->isDirty('nomor_bed') && $placement->nomor_bed != $bed->nomor_bed)) {
+                    throw ValidationException::withMessages(['nomor_bed' => 'Bed harus sesuai dengan kamar dan nomor bed penempatan.']);
+                }
+                $placement->id_kamar = $bed->id_kamar;
+                $placement->nomor_bed = $bed->nomor_bed;
+            } elseif ($placement->id_kamar && $placement->nomor_bed) {
+                $bed = Bed::where('id_kamar', $placement->id_kamar)->where('nomor_bed', $placement->nomor_bed)->first();
+                if (! $bed) {
+                    throw ValidationException::withMessages(['nomor_bed' => 'Bed belum tercatat pada kamar ini.']);
+                }
+                $placement->id_bed = $bed->id_bed;
+            } else {
+                $placement->id_bed = null;
+            }
+            $placement->unsetRelation('bed');
+        });
     }
 
     public function scopeForUser(Builder $query, int $userId): Builder
@@ -59,6 +91,11 @@ class PenempatanKamar extends Model
         return $this->belongsTo(Kamar::class, 'id_kamar', 'id_kamar');
     }
 
+    public function bed(): BelongsTo
+    {
+        return $this->belongsTo(Bed::class, 'id_bed', 'id_bed');
+    }
+
     public function admin(): BelongsTo
     {
         return $this->belongsTo(Pengguna::class, 'id_admin', 'id_pengguna');
@@ -66,6 +103,6 @@ class PenempatanKamar extends Model
 
     public function pengajuanCheckout(): HasOne
     {
-        return $this->hasOne(PengajuanCheckout::class, 'id_penempatan', 'id_penempatan');
+        return $this->hasOne(PengajuanCheckout::class, 'id_penempatan', 'id_penempatan')->latestOfMany('id_pengajuan');
     }
 }

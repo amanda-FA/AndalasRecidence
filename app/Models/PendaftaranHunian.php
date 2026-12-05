@@ -17,6 +17,7 @@ class PendaftaranHunian extends Model
 
     protected $fillable = [
         'id_client',
+        'id_gedung',
         'id_periode',
         'id_tipeKamar',
         'id_kamar',
@@ -54,6 +55,11 @@ class PendaftaranHunian extends Model
     public function periode(): BelongsTo
     {
         return $this->belongsTo(PeriodePendaftaran::class, 'id_periode', 'id_periode');
+    }
+
+    public function gedung(): BelongsTo
+    {
+        return $this->belongsTo(Gedung::class, 'id_gedung', 'id_gedung');
     }
 
     public function tipeKamar(): BelongsTo

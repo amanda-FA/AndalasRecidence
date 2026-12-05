@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Pengguna;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
@@ -14,7 +15,7 @@ class FrontendViewsTest extends TestCase
     private function defaultViewData(array $extra = []): array
     {
         return array_merge([
-            'errors' => new ViewErrorBag(),
+            'errors' => new ViewErrorBag,
         ], $extra);
     }
 
@@ -33,13 +34,13 @@ class FrontendViewsTest extends TestCase
         $this->assertArrayHasKey('resources/js/app.js', $manifest, 'Manifest harus memuat build resources/js/app.js');
 
         // Pastikan file CSS dan JS hasil build benar-benar ada di storage publik
-        $cssFile = public_path('build/' . $manifest['resources/css/app.css']['file']);
-        $jsFile = public_path('build/' . $manifest['resources/js/app.js']['file']);
+        $cssFile = public_path('build/'.$manifest['resources/css/app.css']['file']);
+        $jsFile = public_path('build/'.$manifest['resources/js/app.js']['file']);
 
         $this->assertTrue(File::exists($cssFile), "File CSS build [{$cssFile}] harus ada.");
         $this->assertTrue(File::exists($jsFile), "File JS build [{$jsFile}] harus ada.");
-        $this->assertGreaterThan(0, File::size($cssFile), "File CSS tidak boleh kosong.");
-        $this->assertGreaterThan(0, File::size($jsFile), "File JS tidak boleh kosong.");
+        $this->assertGreaterThan(0, File::size($cssFile), 'File CSS tidak boleh kosong.');
+        $this->assertGreaterThan(0, File::size($jsFile), 'File JS tidak boleh kosong.');
     }
 
     /**
@@ -128,6 +129,10 @@ class FrontendViewsTest extends TestCase
             'kpi' => $dummyKpi,
             'komposisi' => $dummyKomposisi,
             'klasterFilter' => 'all',
+            'periodes' => collect(),
+            'periodeFilter' => 'all',
+            'selectedPeriode' => null,
+            'finance' => ['received' => 0],
         ]));
 
         $view->assertSee('Gedung Menpera (D)');
@@ -191,7 +196,7 @@ class FrontendViewsTest extends TestCase
      */
     public function test_pengguna_model_handles_remember_token_gracefully(): void
     {
-        $pengguna = new \App\Models\Pengguna();
+        $pengguna = new Pengguna;
         $this->assertSame('', $pengguna->getRememberTokenName());
         $this->assertNull($pengguna->getRememberToken());
 

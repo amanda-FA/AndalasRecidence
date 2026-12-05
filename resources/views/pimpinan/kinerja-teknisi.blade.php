@@ -151,13 +151,13 @@
         </form>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-body-md border-collapse">
+            <table class="w-full min-w-[1100px] text-left text-body-md border-collapse">
                 <thead class="bg-surface-container-low text-on-surface-variant text-[11px] uppercase font-semibold">
                     <tr>
                         <th class="py-2.5 px-space-md">Nama Teknisi</th>
                         <th class="py-2.5 px-space-md">Bidang Spesialisasi</th>
                         <th class="py-2.5 px-space-md text-center w-24">Total Tiket</th>
-                        <th class="py-2.5 px-space-md text-center w-28">Selesai / Proses</th>
+                        <th class="py-2.5 px-space-md text-center">Menunggu Pengerjaan</th><th class="py-2.5 px-space-md text-center">Dalam Proses</th><th class="py-2.5 px-space-md text-center">Aktif</th><th class="py-2.5 px-space-md text-center">Selesai</th>
                         <th class="py-2.5 px-space-md text-center w-28">Kepatuhan SLA</th>
                         <th class="py-2.5 px-space-md text-center w-28">Rata-rata Waktu</th>
                         <th class="py-2.5 px-space-md text-center w-32">Status</th>
@@ -178,11 +178,7 @@
                             <td class="py-3 px-space-md text-center font-semibold text-primary text-[13px]">
                                 {{ $t['total_tiket'] }}
                             </td>
-                            <td class="py-3 px-space-md text-center text-caption-sm">
-                                <span class="text-success font-semibold">{{ $t['selesai'] }}</span>
-                                <span class="text-outline">/</span>
-                                <span class="text-[#99620a] font-semibold">{{ $t['dalam_proses'] }}</span>
-                            </td>
+                            <td class="py-3 px-space-md text-center">{{ $t['menunggu_pengerjaan'] ?? 0 }}</td><td class="py-3 px-space-md text-center">{{ $t['sedang_dikerjakan'] ?? 0 }}</td><td class="py-3 px-space-md text-center">{{ $t['pekerjaan_aktif'] ?? $t['dalam_proses'] }}</td><td class="py-3 px-space-md text-center text-success">{{ $t['selesai'] }}</td>
                             <td class="py-3 px-space-md text-center">
                                 <span class="text-[13px] font-semibold text-secondary">{{ $t['kepatuhan_sla'] }}%</span>
                             </td>
@@ -197,14 +193,14 @@
                             <td class="py-3 px-space-md text-center">
                                 <button type="button"
                                     onclick='openTeknisiModal(@json($t))'
-                                    class="px-2.5 py-1 text-[12px] font-medium text-primary bg-surface-container hover:bg-surface-container-high rounded transition-colors cursor-pointer">
-                                    Lihat Detail
+                                    aria-label="Lihat Detail Kinerja Teknisi" class="w-10 h-10 rounded-full text-secondary inline-flex items-center justify-center cursor-pointer">
+                                    @include('partials.detail-icon')
                                 </button>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="py-10 px-space-md text-center text-on-surface-variant text-body-md">
+                            <td colspan="11" class="py-10 px-space-md text-center text-on-surface-variant text-body-md">
                                 Data kinerja teknisi tidak tersedia pada kriteria yang dipilih.
                             </td>
                         </tr>

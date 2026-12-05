@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Periode;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RegistrationPeriodRequest;
 use App\Models\PeriodePendaftaran;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class PeriodePendaftaranController extends Controller
@@ -43,11 +45,11 @@ class PeriodePendaftaranController extends Controller
 
         $query = PeriodePendaftaran::withCount('pendaftaranHunians');
 
-        if (!empty($filter['q'])) {
-            $query->where('nama_periode', 'like', '%' . $filter['q'] . '%');
+        if (filled($filter['q'] ?? null)) {
+            $query->where('nama_periode', 'like', '%'.$filter['q'].'%');
         }
 
-        if (!empty($filter['tahun'])) {
+        if (! empty($filter['tahun'])) {
             $query->where('tahun_akademik', $filter['tahun']);
         }
 
@@ -78,6 +80,14 @@ class PeriodePendaftaranController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('periode._table', compact('periodes'))->render(),
+                'summary' => $ringkasan,
+                'years' => $tahunList,
+            ]);
+        }
+
         return view('periode.index', compact(
             'periodes',
             'ringkasan',
@@ -85,27 +95,26 @@ class PeriodePendaftaranController extends Controller
         ));
     }
 
-    public function store(Request $request)
+    public function store(RegistrationPeriodRequest $request)
     {
-        $data = $request->validate([
-            'nama_periode' => ['required', 'string', 'max:100'],
-            'tahun_akademik' => ['required', 'string', 'max:20'],
-            'tanggal_buka' => ['required', 'date'],
-            'tanggal_tutup' => [
-                'required',
-                'date',
-                'after_or_equal:tanggal_buka',
-            ],
-            'status' => ['required', Rule::in(['dibuka', 'ditutup'])],
-        ], [
-            'tanggal_tutup.after_or_equal' =>
-                'Tanggal tutup tidak boleh sebelum tanggal buka.',
-        ]);
+        PeriodePendaftaran::create($request->validated());
 
-        PeriodePendaftaran::create($data);
+        return $this->saved($request, 'Periode pendaftaran berhasil ditambahkan.', 201);
+    }
 
-        return redirect()->route('periode.index')
-            ->with('success', 'Periode pendaftaran berhasil ditambahkan.');
+    public function update(RegistrationPeriodRequest $request, PeriodePendaftaran $periode)
+    {
+        DB::transaction(function () use ($request, $periode) {
+            PeriodePendaftaran::whereKey($periode->getKey())->lockForUpdate()->firstOrFail()->update($request->validated());
+        });
+
+        return $this->saved($request, 'Periode pendaftaran berhasil diperbarui.');
+    }
+
+    private function saved(Request $request, string $message, int $status = 200)
+    {
+        return $request->expectsJson() ? response()->json(['message' => $message], $status)
+            : redirect()->route('periode.index')->with('success', $message);
     }
 
     public function updateStatus(
@@ -122,9 +131,9 @@ class PeriodePendaftaranController extends Controller
             ->with('success', 'Status periode berhasil diperbarui.');
     }
 
-        public function destroy(PeriodePendaftaran $periode)
+    public function destroy(Request $request, PeriodePendaftaran $periode)
     {
-        $pesanError = \Illuminate\Support\Facades\DB::transaction(
+        $pesanError = DB::transaction(
             function () use ($periode) {
                 $data = PeriodePendaftaran::whereKey($periode->getKey())
                     ->lockForUpdate()
@@ -145,12 +154,14 @@ class PeriodePendaftaranController extends Controller
         );
 
         if ($pesanError !== null) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $pesanError], 422);
+            }
+
             return redirect()->route('periode.index')
                 ->with('error', $pesanError);
         }
 
-        return redirect()->route('periode.index')
-            ->with('success', 'Periode berhasil dihapus.');
+        return $this->saved($request, 'Periode berhasil dihapus.');
     }
-
 }

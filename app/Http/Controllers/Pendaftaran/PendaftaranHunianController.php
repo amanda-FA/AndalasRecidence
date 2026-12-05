@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Pendaftaran;
 
 use App\Http\Controllers\Controller;
+use App\Models\BerkasPendaftaran;
+use App\Models\Gedung;
 use App\Models\JenisBerkas;
 use App\Models\JenisClient;
 use App\Models\Kamar;
@@ -10,15 +12,76 @@ use App\Models\PendaftaranHunian;
 use App\Models\PeriodePendaftaran;
 use App\Models\TipeKamar;
 use App\Services\FileStorageService;
+use App\Services\RegistrationVerificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class PendaftaranHunianController extends Controller
 {
+    private function ownedRegistration(Request $request, PendaftaranHunian $pendaftaran): void
+    {
+        abort_unless($pendaftaran->client?->id_pengguna === $request->user()->getAuthIdentifier(), 404);
+    }
+
+    public function document(Request $request, PendaftaranHunian $pendaftaran, BerkasPendaftaran $berkas)
+    {
+        $this->ownedRegistration($request, $pendaftaran);
+        abort_unless($berkas->id_pendaftaran === $pendaftaran->id_pendaftaran, 404);
+        $disk = Storage::disk('local');
+        abort_unless($disk->exists($berkas->path_file), 404);
+
+        return response()->file($disk->path($berkas->path_file), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function editDocuments(Request $request, PendaftaranHunian $pendaftaran)
+    {
+        $this->ownedRegistration($request, $pendaftaran);
+        abort_unless($pendaftaran->status_pendaftaran === 'perlu_perbaikan', 403);
+
+        return view('pendaftaran.documents', ['registration' => $pendaftaran->load('berkasPendaftarans.jenisBerkas'), 'types' => JenisBerkas::all()]);
+    }
+
+    public function updateDocuments(Request $request, PendaftaranHunian $pendaftaran, FileStorageService $storage)
+    {
+        $this->ownedRegistration($request, $pendaftaran);
+        $request->validate(['berkas' => ['required', 'array', 'min:1', 'max:5'], 'berkas.*' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'extensions:pdf,jpg,jpeg,png', 'max:10240']]);
+        if (! $request->allFiles()) {
+            throw ValidationException::withMessages(['berkas' => 'Unggah minimal satu dokumen perbaikan.']);
+        }
+        $paths = [];
+        try {
+            DB::transaction(function () use ($request, $pendaftaran, $storage, &$paths) {
+                $record = PendaftaranHunian::whereKey($pendaftaran->id_pendaftaran)->lockForUpdate()->firstOrFail();
+                abort_unless($record->status_pendaftaran === 'perlu_perbaikan', 403);
+                $validTypes = JenisBerkas::pluck('id_jenis_berkas')->all();
+                foreach ($request->file('berkas', []) as $typeId => $file) {
+                    if (! $file) {
+                        continue;
+                    }
+                    if (! in_array((int) $typeId, $validTypes, true)) {
+                        throw ValidationException::withMessages(['berkas' => 'Jenis dokumen tidak valid.']);
+                    }
+                    $path = $storage->store($file, 'pendaftaran', 'local');
+                    $paths[] = $path;
+                    $record->berkasPendaftarans()->create(['id_jenis_berkas' => $typeId, 'path_file' => $path, 'tanggal_upload' => today()]);
+                }
+                $record->update(['status_pendaftaran' => app(\App\Services\PaymentClearanceService::class)->summary($record)['ready'] ? 'menunggu_verifikasi' : 'menunggu_pembayaran', 'tanggal_verifikasi' => null]);
+            });
+        } catch (Throwable $exception) {
+            foreach ($paths as $path) {
+                $storage->delete($path, 'local');
+            }
+            throw $exception;
+        }
+
+        return redirect()->route('penempatan.index')->with('success', 'Dokumen perbaikan dikirim untuk diperiksa kembali.');
+    }
+
     private function bolehMemilihTipe($client): bool
     {
         return $client->canChooseRoom();
@@ -32,7 +95,7 @@ class PendaftaranHunianController extends Controller
 
     private function gedungDiizinkan($client): array
     {
-        if (!$this->bolehMemilihTipe($client)) {
+        if (! $this->bolehMemilihTipe($client)) {
             return [];
         }
 
@@ -49,8 +112,8 @@ class PendaftaranHunianController extends Controller
         $gedungDiizinkan = $this->gedungDiizinkan($client);
 
         $jenisPenghuni = match ($jenisKelamin) {
-            'laki-laki' => ['putra', 'campuran', 'tamu'],
-            'perempuan' => ['putri', 'campuran', 'tamu'],
+            'laki-laki' => ['putra', 'campuran'],
+            'perempuan' => ['putri', 'campuran'],
             default => null,
         };
 
@@ -83,16 +146,19 @@ class PendaftaranHunianController extends Controller
         abort_unless($this->kategoriValid($client), 403, 'Kategori Client belum valid. Hubungi Admin Layanan.');
 
         $hariIni = today()->toDateString();
+        $wajibPeriode = $client->jenisClient->requiresRegistrationPeriod();
+        $category = array_search($client->jenisClient->jenis, JenisClient::CATEGORIES, true);
 
         $periodeTerdaftar = PendaftaranHunian::where('id_client', $client->id_client)
+            ->whereNotNull('id_periode')
             ->pluck('id_periode');
 
-        $periodes = PeriodePendaftaran::where('status', 'dibuka')
+        $periodes = $wajibPeriode ? PeriodePendaftaran::forCategory($category)->where('status', 'dibuka')
             ->whereDate('tanggal_buka', '<=', $hariIni)
             ->whereDate('tanggal_tutup', '>=', $hariIni)
             ->whereNotIn('id_periode', $periodeTerdaftar)
             ->orderByDesc('tanggal_buka')
-            ->get();
+            ->get() : collect();
 
         $bolehMemilihTipe = $this->bolehMemilihTipe($client);
 
@@ -115,8 +181,8 @@ class PendaftaranHunianController extends Controller
                 $gedung = $kamar->gedung;
 
                 if (
-                    !$gedung
-                    || !in_array(
+                    ! $gedung
+                    || ! in_array(
                         (int) $gedung->id_gedung,
                         $gedungDiizinkan,
                         true
@@ -130,7 +196,7 @@ class PendaftaranHunianController extends Controller
                     match ($gedung->jenis_penghuni) {
                         'putra' => ['laki-laki'],
                         'putri' => ['perempuan'],
-                        'campuran', 'tamu' => [
+                        'campuran' => [
                             'laki-laki',
                             'perempuan',
                         ],
@@ -144,19 +210,31 @@ class PendaftaranHunianController extends Controller
             );
         }
 
-        $roomChoices = $bolehMemilihTipe ? Kamar::with(['gedung', 'tipeKamar'])
+        $rateCategory = $category === 'guest' ? 'umum' : 'mahasiswa';
+        $roomChoices = $bolehMemilihTipe ? Kamar::with(['gedung', 'tipeKamar.tarifHunians'])->withAvailableBeds()
             ->where('status_kamar', 'tersedia')
-            ->whereHas('gedung', fn ($q) => $q->whereIn('gedung.id_gedung', $gedungDiizinkan))
+            ->whereHas('tipeKamar', fn ($q) => $q->where('tarif', '>', 0))
+            ->whereHas('gedung', fn ($q) => $q->whereIn('gedung.id_gedung', $gedungDiizinkan)->when($client->jenis_kelamin, fn ($q) => $q->whereIn('jenis_penghuni', app(RegistrationVerificationService::class)->allowedBuildingTypes($client))))
             ->withCount(['penempatanKamars as occupied' => fn ($q) => $q->current()])
             ->orderBy('nomor_kamar')->get()->filter(fn ($room) => $room->occupied < ($room->getRelation('tipeKamar')?->kapasitas ?? 0))
-            ->map(fn ($room) => [
-                'id' => $room->id_kamar, 'building_id' => $room->id_gedung, 'building' => $room->gedung->nama_gedung,
-                'type_id' => $room->id_tipeKamar, 'type' => $room->getRelation('tipeKamar')->nama_tipe,
-                'number' => $room->nomor_kamar, 'gender' => $room->gedung->jenis_penghuni,
+            ->map(function ($room) use ($rateCategory) {
+                $type = $room->getRelation('tipeKamar');
+                $unit = $type->satuan_tarif ?? 'tahun';
+                $rateUnit = ['tahun' => 'tahun_orang', 'bulan' => 'bulan_orang', 'hari' => 'hari'][$unit];
+                $specificRate = $type->tarifHunians->first(fn ($rate) => $rate->id_gedung === $room->id_gedung
+                    && $rate->kategori_tarif === $rateCategory && $rate->satuan_tarif === $rateUnit);
+
+                return [
+                'id' => $room->id_tipeKamar, 'building_id' => $room->id_gedung, 'building' => $room->gedung->nama_gedung,
+                'type_id' => $room->id_tipeKamar, 'type' => $room->getRelation('tipeKamar')->label,
+                'capacity' => $type->kapasitas, 'rate' => $specificRate?->nominal ?? $type->tarif, 'unit' => $unit, 'gender' => $room->gedung->jenis_penghuni,
                 'available' => $room->getRelation('tipeKamar')->kapasitas - $room->occupied,
-            ])->values() : collect();
+                ];
+            })->unique(fn ($choice) => $choice['building_id'].'-'.$choice['type_id'])->values() : collect();
 
         $jenisBerkas = JenisBerkas::orderBy('id_jenis_berkas')->get(['id_jenis_berkas', 'nama_berkas']);
+        $riwayatPendaftaran = PendaftaranHunian::where('id_client', $client->id_client)
+            ->with(['periode', 'gedung', 'tipeKamar', 'kamar.gedung'])->orderByDesc('id_pendaftaran')->paginate(5, ['*'], 'riwayat_page')->withQueryString();
 
         return view('pendaftaran.create', compact(
             'client',
@@ -165,7 +243,9 @@ class PendaftaranHunianController extends Controller
             'bolehMemilihTipe',
             'genderTipe',
             'jenisBerkas',
-            'roomChoices'
+            'roomChoices',
+            'wajibPeriode',
+            'riwayatPendaftaran'
         ));
     }
 
@@ -184,30 +264,38 @@ class PendaftaranHunianController extends Controller
             'Profil client belum tersedia.'
         );
 
-        if (!$this->kategoriValid($client)) {
+        if (! $this->kategoriValid($client)) {
             throw ValidationException::withMessages([
                 'kategori' => 'Kategori Client belum valid. Hubungi Admin Layanan.',
             ]);
         }
 
         $bolehMemilihTipe = $this->bolehMemilihTipe($client);
+        $wajibPeriode = $client->jenisClient->requiresRegistrationPeriod();
 
+        $request->merge(['nomor_identitas' => $client->nomor_identitas]);
         $data = $request->validate([
             'id_periode' => [
-                'required',
+                Rule::excludeIf(! $wajibPeriode),
+                Rule::requiredIf($wajibPeriode),
                 'integer',
                 Rule::exists('periode_pendaftaran', 'id_periode'),
             ],
             'id_tipeKamar' => [
                 Rule::requiredIf($bolehMemilihTipe),
-                Rule::prohibitedIf(!$bolehMemilihTipe),
+                Rule::prohibitedIf(! $bolehMemilihTipe),
                 'nullable',
                 'integer',
                 Rule::exists('tipe_kamar', 'id_tipeKamar'),
             ],
-            'id_kamar' => [Rule::requiredIf($bolehMemilihTipe), Rule::prohibitedIf(!$bolehMemilihTipe), 'nullable', 'integer', 'exists:kamar,id_kamar'],
-            'id_gedung' => [Rule::requiredIf($bolehMemilihTipe), Rule::prohibitedIf(!$bolehMemilihTipe), 'nullable', 'integer', 'exists:gedung,id_gedung'],
-            'nomor_identitas' => ['required', 'string', 'max:50'],
+            'id_kamar' => ['prohibited'],
+            'id_bed' => ['prohibited'],
+            'nomor_bed' => ['prohibited'],
+            'pilihan_bed' => ['prohibited'],
+            'tanggal_masuk' => [Rule::requiredIf($bolehMemilihTipe), 'nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'rencana_keluar' => [Rule::requiredIf($bolehMemilihTipe), 'nullable', 'date_format:Y-m-d', 'after:tanggal_masuk'],
+            'id_gedung' => [Rule::requiredIf($bolehMemilihTipe), Rule::prohibitedIf(! $bolehMemilihTipe), 'nullable', 'integer', 'exists:gedung,id_gedung'],
+            'nomor_identitas' => ['required', 'string', 'max:50', 'regex:/\A[0-9]+\z/'],
             'pekerjaan' => ['nullable', 'string', 'max:100'],
             'jenis_kelamin' => [
                 'required',
@@ -226,20 +314,19 @@ class PendaftaranHunianController extends Controller
             ],
             'persetujuan' => ['accepted'],
         ], [
+            'nomor_identitas.required' => 'Lengkapi NIM / nomor identitas pada Pengaturan Profil sebelum mendaftar.',
+            'nomor_identitas.regex' => 'Perbaiki NIM / nomor identitas pada Pengaturan Profil agar hanya berisi angka (0–9).',
             'id_kamar.required' => 'Pilih kamar yang akan didaftarkan.',
             'id_gedung.required' => 'Pilih gedung hunian.',
             'id_tipeKamar.required' => 'Pilih tipe kamar.',
-            'id_tipeKamar.prohibited' =>
-                'Tipe kamar kategori ini ditentukan Admin Layanan.',
-            'berkas.required' =>
-                'Lampirkan minimal satu berkas persyaratan.',
+            'id_tipeKamar.prohibited' => 'Tipe kamar kategori ini ditentukan Admin Layanan.',
+            'berkas.required' => 'Lampirkan minimal satu berkas persyaratan.',
             'berkas.max' => 'Maksimal lima berkas per pengajuan.',
             'berkas.*.max' => 'Ukuran setiap berkas maksimal 10 MB.',
             'id_jenis_berkas.required' => 'Pilih jenis untuk setiap berkas yang dilampirkan.',
             'id_jenis_berkas.*.required' => 'Pilih jenis berkas.',
             'id_jenis_berkas.*.exists' => 'Jenis berkas yang dipilih tidak tersedia.',
-            'persetujuan.accepted' =>
-                'Setujui pernyataan sebelum mengirim.',
+            'persetujuan.accepted' => 'Setujui pernyataan sebelum mengirim.',
         ]);
 
         if (array_keys($request->file('berkas', [])) !== array_keys($data['id_jenis_berkas'])) {
@@ -272,61 +359,52 @@ class PendaftaranHunianController extends Controller
                 $profil->load('jenisClient');
 
                 if (
-                    !$this->kategoriValid($profil)
+                    ! $this->kategoriValid($profil)
                     || $profil->id_jenis_client != $client->id_jenis_client
                     || $this->bolehMemilihTipe($profil) !== $bolehMemilihTipe
                 ) {
                     throw ValidationException::withMessages([
-                        'kategori' =>
-                            'Kategori profil berubah. Muat ulang formulir dan periksa kembali pilihanmu.',
+                        'kategori' => 'Kategori profil berubah. Muat ulang formulir dan periksa kembali pilihanmu.',
                     ]);
                 }
 
-                $periode = PeriodePendaftaran::whereKey($data['id_periode'])
-                    ->lockForUpdate()
-                    ->first();
-
-                if (
-                    !$periode
-                    || $periode->status !== 'dibuka'
-                    || today()->lt($periode->tanggal_buka)
-                    || today()->gt($periode->tanggal_tutup)
-                ) {
-                    throw ValidationException::withMessages([
-                        'id_periode' =>
-                            'Periode ini sedang tidak menerima pendaftaran.',
-                    ]);
+                $periode = null;
+                if ($profil->jenisClient->requiresRegistrationPeriod()) {
+                    $periode = PeriodePendaftaran::whereKey($data['id_periode'])->lockForUpdate()->first();
+                    $category = array_search($profil->jenisClient->jenis, JenisClient::CATEGORIES, true);
+                    if (! $periode || ! $periode->acceptsCategory($category)
+                        || $periode->status !== 'dibuka' || today()->lt($periode->tanggal_buka) || today()->gt($periode->tanggal_tutup)) {
+                        throw ValidationException::withMessages(['id_periode' => 'Periode ini sedang tidak menerima pendaftaran untuk kategori Anda.']);
+                    }
+                    if (PendaftaranHunian::where('id_client', $profil->id_client)->where('id_periode', $periode->id_periode)->exists()) {
+                        throw ValidationException::withMessages(['id_periode' => 'Kamu sudah mengajukan pendaftaran pada periode ini.']);
+                    }
+                } elseif (PendaftaranHunian::where('id_client', $profil->id_client)->where(function ($query) {
+                    $query->whereIn('status_pendaftaran', ['menunggu_verifikasi', 'menunggu_pembayaran', 'perlu_perbaikan'])
+                        ->orWhere(fn ($q) => $q->where('status_pendaftaran', 'terverifikasi')
+                            ->where(fn ($q) => $q->doesntHave('penempatanKamars')->orWhereHas('penempatanKamars', fn ($q) => $q->where('status_penempatan', 'aktif'))));
+                })->exists()) {
+                    throw ValidationException::withMessages(['pendaftaran' => 'Anda masih memiliki pendaftaran atau hunian aktif. Selesaikan pengajuan tersebut sebelum mendaftar kembali.']);
                 }
 
-                $sudahMendaftar = PendaftaranHunian::where(
-                    'id_client',
-                    $profil->id_client
-                )
-                    ->where('id_periode', $periode->id_periode)
-                    ->exists();
-
-                if ($sudahMendaftar) {
-                    throw ValidationException::withMessages([
-                        'id_periode' =>
-                            'Kamu sudah mengajukan pendaftaran pada periode ini.',
-                    ]);
+                $profileGender = match (strtolower($profil->jenis_kelamin ?? '')) {
+                    'l', 'laki-laki', 'putra' => 'laki-laki', 'p', 'perempuan', 'putri' => 'perempuan', default => null
+                };
+                if ($profileGender && $profileGender !== $data['jenis_kelamin']) {
+                    throw ValidationException::withMessages(['jenis_kelamin' => 'Jenis kelamin harus sesuai profil Client. Perbarui melalui Pengaturan Profil jika diperlukan.']);
                 }
-
-                $selectedRoom = null;
                 if ($bolehMemilihTipe) {
-                    $selectedRoom = Kamar::with(['gedung', 'tipeKamar'])->whereKey($data['id_kamar'])->lockForUpdate()->firstOrFail();
-                    $allowedGender = $data['jenis_kelamin'] === 'laki-laki' ? ['putra','campuran','tamu'] : ['putri','campuran','tamu'];
-                    if (!$selectedRoom->gedung || $selectedRoom->id_gedung != $data['id_gedung'] || $selectedRoom->id_tipeKamar != $data['id_tipeKamar']
-                        || !in_array((int) $selectedRoom->id_gedung, $this->gedungDiizinkan($profil), true)
-                        || !in_array($selectedRoom->gedung->jenis_penghuni, $allowedGender, true)
-                        || $selectedRoom->status_kamar !== 'tersedia'
-                        || $selectedRoom->penempatanKamars()->current()->count() >= ($selectedRoom->getRelation('tipeKamar')?->kapasitas ?? 0)) {
-                        throw ValidationException::withMessages(['id_kamar' => 'Pilihan gedung, tipe, atau kamar tidak sesuai atau kamar sudah penuh.']);
+                    $allowedGender = $data['jenis_kelamin'] === 'laki-laki' ? ['putra', 'campuran'] : ['putri', 'campuran'];
+                    $selectedBuilding = Gedung::whereKey($data['id_gedung'])->lockForUpdate()->firstOrFail();
+                    $availableRooms = Kamar::with('tipeKamar')->withAvailableBeds()->where('id_gedung', $selectedBuilding->id_gedung)->where('id_tipeKamar', $data['id_tipeKamar'])->where('status_kamar', 'tersedia')->get();
+                    if (! in_array((int) $selectedBuilding->id_gedung, $this->gedungDiizinkan($profil), true)
+                        || ! in_array($selectedBuilding->jenis_penghuni, $allowedGender, true)
+                        || ! $availableRooms->contains(fn ($room) => $room->getRelation('tipeKamar')->tarif > 0 && $room->penempatanKamars()->current()->count() < $room->getRelation('tipeKamar')->kapasitas)) {
+                        throw ValidationException::withMessages(['id_tipeKamar' => 'Gedung atau tipe kamar tidak sesuai kategori, jenis kelamin, atau ketersediaan hunian.']);
                     }
                 }
 
                 $profil->update([
-                    'nomor_identitas' => $data['nomor_identitas'],
                     'pekerjaan' => $data['pekerjaan'] ?? $profil->pekerjaan,
                     'jenis_kelamin' => $data['jenis_kelamin'],
                     'alamat_asal' => $data['alamat_asal'],
@@ -334,14 +412,17 @@ class PendaftaranHunianController extends Controller
 
                 $pendaftaran = PendaftaranHunian::create([
                     'id_client' => $profil->id_client,
-                    'id_periode' => $periode->id_periode,
+                    'id_periode' => $periode?->id_periode,
                     'id_tipeKamar' => $bolehMemilihTipe
                         ? $data['id_tipeKamar']
                         : null,
-                    'id_kamar' => $selectedRoom?->id_kamar,
+                    'id_kamar' => null,
+                    'id_gedung' => $bolehMemilihTipe ? $data['id_gedung'] : null,
+                    'tanggal_masuk' => $data['tanggal_masuk'] ?? null,
+                    'rencana_keluar' => $data['rencana_keluar'] ?? null,
                     'id_admin' => null,
                     'tanggal_daftar' => now(),
-                    'status_pendaftaran' => 'menunggu_verifikasi',
+                    'status_pendaftaran' => $bolehMemilihTipe ? 'menunggu_pembayaran' : 'menunggu_verifikasi',
                     'tanggal_verifikasi' => null,
                     'catatan_verifikasi' => null,
                 ]);
@@ -374,10 +455,10 @@ class PendaftaranHunianController extends Controller
             throw $exception;
         }
 
-        return redirect()->route('pendaftaran.create')
+        return redirect()->route('pembayaran.index')
             ->with(
                 'success',
-                'Pendaftaran berhasil dikirim dan menunggu verifikasi Admin Layanan.'
+                'Pendaftaran tersimpan. Lengkapi pembayaran sesuai kategori agar dapat diverifikasi Admin Layanan.'
             );
     }
 }

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TipeKamar extends Model
 {
+    public const NAMES = ['Premium', 'Medium', 'Standar', 'Umum', 'Umum VIP'];
     use HasFactory;
 
     protected $table = 'tipe_kamar';
@@ -19,6 +20,7 @@ class TipeKamar extends Model
         'kapasitas',
         'tarif',
         'deskripsi',
+        'satuan_tarif',
     ];
 
     protected function casts(): array
@@ -29,6 +31,15 @@ class TipeKamar extends Model
         ];
     }
 
+    public function getLabelAttribute(): string
+    {
+        if ($this->nama_tipe === 'Reguler') return 'Standar';
+        foreach (['Umum VIP', 'Premium', 'Medium', 'Standar', 'Umum'] as $name) {
+            if (stripos($this->nama_tipe, $name) === 0) return $name;
+        }
+        return $this->nama_tipe;
+    }
+
     public function kamars(): HasMany
     {
         return $this->hasMany(Kamar::class, 'id_tipeKamar', 'id_tipeKamar');
@@ -37,5 +48,10 @@ class TipeKamar extends Model
     public function pendaftaranHunians(): HasMany
     {
         return $this->hasMany(PendaftaranHunian::class, 'id_tipeKamar', 'id_tipeKamar');
+    }
+
+    public function tarifHunians(): HasMany
+    {
+        return $this->hasMany(TarifHunian::class, 'id_tipeKamar', 'id_tipeKamar');
     }
 }

@@ -10,13 +10,24 @@ class PenugasanPerbaikan extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::saving(function (self $assignment) {
+            $assignment->laporan_aktif_id = $assignment->aktif === false ? null : $assignment->id_laporan;
+        });
+    }
+
     protected $table = 'penugasan_perbaikan';
+
     protected $primaryKey = 'id_perbaikan';
+
     public $timestamps = false;
 
     protected $fillable = [
         'id_pengguna',
         'id_laporan',
+        'aktif',
+        'laporan_aktif_id',
         'spesialisasi',
         'wilayah_tugas',
         'nomor_identitas',
@@ -35,6 +46,7 @@ class PenugasanPerbaikan extends Model
     {
         return [
             'status_KIPK' => 'boolean',
+            'aktif' => 'boolean',
             'waktu_penugasan' => 'datetime',
             'waktu_perubahan' => 'datetime',
         ];

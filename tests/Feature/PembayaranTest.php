@@ -16,9 +16,12 @@ use App\Models\{
     TipeKamar
 };
 use App\Services\PembayaranService;
+use App\Services\MidtransService;
 use Database\Seeders\JenisClientSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Log;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class PembayaranTest extends TestCase
@@ -122,6 +125,8 @@ class PembayaranTest extends TestCase
             'status_KIPK' => $kategori === 'kipk',
         ]);
 
+        if ($kategori === 'guest') $this->kamar->getRelationValue('tipeKamar')->update(['satuan_tarif' => 'hari', 'tarif' => 100000]);
+
         return PendaftaranHunian::create([
             'id_client' => $client->id_client,
             'id_periode' => $this->periode->id_periode,
@@ -139,16 +144,14 @@ class PembayaranTest extends TestCase
     // PENDAFTARAN BELUM TERVERIFIKASI
     // =========================================================
 
-    public function test_pendaftaran_belum_terverifikasi_tidak_dapat_menerbitkan_tagihan(): void
+    public function test_pendaftaran_menunggu_verifikasi_dapat_menerbitkan_tagihan(): void
     {
         $record = $this->buatPendaftaran(
             'reguler',
             'menunggu_verifikasi'
         );
 
-        $this->expectException(\DomainException::class);
-
-        $this->service->terbitkanTagihan($record);
+        $this->assertSame('1500000.00', $this->service->terbitkanTagihan($record)->jumlah);
     }
 
     // =========================================================
@@ -325,15 +328,13 @@ class PembayaranTest extends TestCase
     // TARIF INTERNASIONAL PRIBADI BELUM TERSEDIA
     // =========================================================
 
-    public function test_tarif_internasional_pribadi_yang_belum_ditetapkan_ditolak(): void
+    public function test_internasional_pribadi_menggunakan_harga_per_pendaftar_yang_ditetapkan(): void
     {
         $record = $this->buatPendaftaran(
             'international_private'
         );
 
-        $this->expectException(\DomainException::class);
-
-        $this->service->terbitkanTagihan($record);
+        $this->assertSame('1500000.00', $this->service->terbitkanTagihan($record)->jumlah);
     }
 
     // =========================================================
@@ -384,6 +385,36 @@ class PembayaranTest extends TestCase
     // PENCEGAHAN MANIPULASI NOMINAL TAGIHAN
     // PERBAIKAN CSRF TOKEN
     // =========================================================
+
+    public function test_unauthorized_midtrans_key_shows_one_safe_message_and_keeps_the_existing_invoice(): void
+    {
+        $this->app->instance('env', 'local');
+        $secret = 'rahasia-key-khusus-test';
+        config(['midtrans.server_key' => $secret, 'midtrans.is_production' => false]);
+        $record = $this->buatPendaftaran('reguler', 'menunggu_verifikasi');
+        Log::spy();
+        $this->mock(MidtransService::class, function (MockInterface $mock) use ($secret) {
+            $mock->shouldReceive('getTransactionStatus')->twice()->andThrow(new \Exception('Unauthorized '.$secret, 401));
+            $mock->shouldNotReceive('createVirtualAccount');
+        });
+        $token = Str::random(40);
+        $this->actingAs($record->client->pengguna)->withSession(['_token' => $token]);
+        $order = null;
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->from(route('pembayaran.index'))->post(route('pembayaran.virtual-account'), [
+                '_token' => $token, 'id_pendaftaran' => $record->id_pendaftaran, 'bank' => 'bni',
+            ])->assertRedirect(route('pembayaran.index'))->assertSessionHasErrors('pembayaran', fn ($message) => str_contains($message, '401 Unauthorized') && !str_contains($message, $secret));
+            $payment = Pembayaran::sole();
+            $order ??= $payment->midtrans_order_id;
+            $this->assertSame($order, $payment->midtrans_order_id);
+            $this->assertSame('menunggu', $payment->status_pembayaran);
+            $this->assertNull($payment->tanggal_bayar);
+            $this->assertNull($payment->va_number);
+            $page = $this->get(route('pembayaran.index'))->assertOk()->assertDontSee($secret);
+            $this->assertSame(1, substr_count($page->getContent(), '401 Unauthorized'));
+        }
+        Log::shouldHaveReceived('warning')->twice()->withArgs(fn ($message, $context) => $context['gateway_code'] === 401 && !str_contains(json_encode($context), $secret));
+    }
 
     public function test_nominal_tagihan_tidak_dapat_dimanipulasi_client(): void
     {

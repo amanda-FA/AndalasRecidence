@@ -38,7 +38,7 @@ class JenisBerkasTest extends TestCase
             'username' => 'client_berkas', 'password' => 'Password123!', 'status_aktif' => 1,
         ]);
         $kind = JenisClient::firstOrCreate(['jenis' => JenisClient::CATEGORIES['kipk']]);
-        $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => $kind->id_jenis_client, 'status_KIPK' => 1, 'alamat_asal' => 'Alamat awal']);
+        $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => $kind->id_jenis_client, 'status_KIPK' => 1, 'alamat_asal' => 'Alamat awal', 'nomor_identitas' => '1234567890123456']);
         $period = PeriodePendaftaran::create(['nama_periode' => 'Periode Uji Berkas', 'tahun_akademik' => '2026/2027', 'tanggal_buka' => today()->subDay(), 'tanggal_tutup' => today()->addDay(), 'status' => 'dibuka']);
 
         return compact('user', 'client', 'period');
@@ -66,7 +66,7 @@ class JenisBerkasTest extends TestCase
     public function test_seeder_creates_the_three_requested_types_and_can_be_run_again_without_duplicates(): void
     {
         $before = JenisBerkas::orderBy('id_jenis_berkas')->pluck('nama_berkas', 'id_jenis_berkas')->all();
-        $this->assertSame(['Fotocopy Kartu Keluarga', 'Fotocopy KTP', 'Hasil Tes Kesehatan'], array_values($before));
+        $this->assertSame(['KTP', 'Kartu Keluarga (KK)', 'Hasil Tes Kesehatan'], array_values($before));
         $this->seed(JenisBerkasSeeder::class);
         $this->assertSame($before, JenisBerkas::orderBy('id_jenis_berkas')->pluck('nama_berkas', 'id_jenis_berkas')->all());
         $this->assertDatabaseCount('jenis_berkas', 3);
@@ -77,7 +77,7 @@ class JenisBerkasTest extends TestCase
         $context = $this->context();
         JenisBerkas::create(['nama_berkas' => 'Dokumen Tambahan']);
         $this->actingAs($context['user'])->get(route('pendaftaran.create'))->assertOk()
-            ->assertSee('Fotocopy Kartu Keluarga')->assertSee('Fotocopy KTP')->assertSee('Hasil Tes Kesehatan')
+            ->assertSee('Kartu Keluarga (KK)')->assertSee('KTP')->assertSee('Hasil Tes Kesehatan')
             ->assertSee('Dokumen Tambahan')->assertViewHas('jenisBerkas', fn ($types) => $types->count() === 4);
     }
 
@@ -87,7 +87,7 @@ class JenisBerkasTest extends TestCase
         $ids = JenisBerkas::orderBy('id_jenis_berkas')->pluck('id_jenis_berkas')->all();
         $payload = array_replace($this->payload($context['period']), ['berkas' => [$this->upload(), $this->upload(), $this->upload()], 'id_jenis_berkas' => $ids]);
         $this->actingAs($context['user'])->post(route('pendaftaran.store'), $payload)
-            ->assertSessionHasNoErrors()->assertRedirect(route('pendaftaran.create'));
+            ->assertSessionHasNoErrors()->assertRedirect(route('pembayaran.index'));
 
         $registration = PendaftaranHunian::sole();
         $documents = $registration->berkasPendaftarans()->with('jenisBerkas')->orderBy('id_berkas')->get();

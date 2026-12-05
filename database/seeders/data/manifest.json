@@ -1,0 +1,48 @@
+{
+  "source": "Data_Seeder_Andalas_Residence.xlsx",
+  "sha256": "cf96c11c831355da120f0354e3eec463f092bbab29956d2ea14bd1ff025b4bd6",
+  "sheets": {
+    "Panduan": 20,
+    "role": 6,
+    "pengguna": 12,
+    "jenis_client": 7,
+    "client": 1,
+    "gedung": 10,
+    "tipe_kamar": 34,
+    "gedung_jenis_client": 46,
+    "kamar": 798,
+    "bed": 2482,
+    "fasilitas_master": 12,
+    "fasilitas_terpasang": 2330,
+    "fasilitas_luar_review": 293,
+    "jenis_berkas": 3,
+    "periode_pendaftaran": 1,
+    "tarif_hunian": 40,
+    "sumber_tarif": 41
+  },
+  "counts": {
+    "role": 6,
+    "jenis_client": 7,
+    "pengguna": 12,
+    "client": 1,
+    "gedung": 10,
+    "gedung_jenis_client": 46,
+    "tipe_kamar": 34,
+    "kamar": 798,
+    "bed": 2482,
+    "fasilitas_master": 12,
+    "fasilitas_terpasang": 2334,
+    "jenis_berkas": 3,
+    "periode_pendaftaran": 1,
+    "tarif_hunian": 40
+  },
+  "normalization": [
+    "Lookup refs resolve to existing foreign keys; no new database columns.",
+    "Building names and references use one Asrama prefix; legacy aliases retain their building IDs.",
+    "Google Maps coordinates split into existing latitude/longitude columns.",
+    "Year/month prices use existing tahun_orang/bulan_orang keys; amounts are unchanged.",
+    "293 shared bathroom references are consolidated into 4 building facilities.",
+    "Source annotations and lookup-only columns are not inserted into database columns.",
+    "Initial passwords are compiled to bcrypt hashes; original workbook is unchanged."
+  ]
+}

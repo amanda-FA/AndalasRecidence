@@ -131,30 +131,11 @@
         </div>
 
         {{-- KPI 2 --}}
-        <div class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">
-            <div class="flex items-center justify-between mb-space-sm">
-                <span class="font-caption-sm-medium text-caption-sm-medium uppercase tracking-wider text-on-surface-variant">Okupansi Terisi</span>
-                <div class="w-9 h-9 rounded-xl bg-success/15 flex items-center justify-center text-success">
-                    <span class="material-symbols-outlined text-[20px]">how_to_reg</span>
-                </div>
-            </div>
-            <div>
-                <div class="flex items-baseline gap-2">
-                    <span class="font-headline-lg text-headline-lg text-on-surface tracking-tight">{{ number_format($kpi['total_terisi'], 0, ',', '.') }}</span>
-                    <span class="font-title-md text-title-md text-success">Bed</span>
-                </div>
-                <div class="flex items-center gap-1.5 mt-1">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-success/10 text-success font-label-md text-label-md">
-                        <span class="material-symbols-outlined text-[16px] mr-0.5">trending_up</span> {{ $kpi['persentase_okupansi'] }}%
-                    </span>
-                    <span class="font-caption-sm text-caption-sm text-on-surface-variant">Tingkat Okupansi</span>
-                </div>
-            </div>
-            <div class="mt-space-md pt-space-xs flex items-center justify-between text-on-surface-variant font-caption-sm text-caption-sm">
-                <span>Keterisian Aktif</span>
-                <span class="font-label-md text-label-md text-success">+4.2% vs Sem. Lalu</span>
-            </div>
-        </div>
+        <a href="{{ route('dashboard.keuangan', $periodeFilter !== 'all' ? ['periode'=>$periodeFilter] : []) }}" class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">
+            <div class="flex items-center justify-between gap-2 mb-space-sm"><span class="text-caption-sm uppercase tracking-wider text-on-surface-variant">Dashboard Keuangan</span><span class="material-symbols-outlined text-success" aria-hidden="true">account_balance_wallet</span></div>
+            <div><p class="font-headline-sm text-headline-sm text-primary break-words">Rp {{ number_format($finance['received'] ?? 0,0,',','.') }}</p><p class="text-caption-sm text-on-surface-variant mt-2">Penerimaan Pembayaran</p></div>
+            <p class="text-caption-sm text-secondary mt-5 flex items-center justify-between">Lihat Rincian<span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></p>
+        </a>
 
         {{-- KPI 3 --}}
         <div class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">

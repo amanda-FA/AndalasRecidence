@@ -11,27 +11,7 @@ class ProfilGOController extends Controller
 {
     public function index()
     {
-        $user = auth()->user();
-        return view('go.profil', compact('user'));
-    }
-
-    public function update(Request $request)
-    {
-        $user = auth()->user();
-
-        $request->validate([
-            'nama_lengkap' => 'required|string|max:255',
-            'no_hp' => 'nullable|string|max:20',
-            'email' => 'required|email|max:255|unique:pengguna,email,' . $user->id_pengguna . ',id_pengguna',
-        ]);
-
-        $user->update([
-            'nama_lengkap' => $request->nama_lengkap,
-            'no_hp' => $request->no_hp,
-            'email' => $request->email,
-        ]);
-
-        return redirect()->route('go.profil.index')->with('success', 'Profil berhasil diperbarui.');
+        return redirect()->route('profile.edit');
     }
 
     public function updatePassword(Request $request)
@@ -43,7 +23,7 @@ class ProfilGOController extends Controller
 
         $user = auth()->user();
 
-        if (!Hash::check($request->current_password, $user->password)) {
+        if (! Hash::check($request->current_password, $user->password)) {
             return back()->withErrors(['current_password' => 'Kata sandi saat ini tidak sesuai.']);
         }
 

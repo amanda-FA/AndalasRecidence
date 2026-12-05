@@ -1,7 +1,17 @@
 import './bootstrap';
+import './ui';
+import './numeric-inputs';
+import './pages/management';
+import './pages/document-preview';
 import './session-navigation';
 import './pages/penempatan-kamar';
 import './pages/lapor-kerusakan';
 import './pages/facility-selector';
 import './pages/landing-page';
 import './pages/gedung-form';
+import './pages/room-detail';
+import './pages/repair-workflow';
+import './pages/payments';
+import './pages/verification-history';
+import './pages/camera';
+import './pages/inspection';

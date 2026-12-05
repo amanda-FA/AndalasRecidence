@@ -12,7 +12,9 @@ class LaporanKerusakan extends Model
     use HasFactory;
 
     protected $table = 'laporan_kerusakan';
+
     protected $primaryKey = 'id_laporan';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -23,13 +25,15 @@ class LaporanKerusakan extends Model
         'tanggal_lapor',
         'status_perbaikan',
         'tanggal_selesai',
+        'diterima_pada',
     ];
 
     protected function casts(): array
     {
         return [
-            'tanggal_lapor' => 'date',
-            'tanggal_selesai' => 'date',
+            'tanggal_lapor' => 'datetime',
+            'tanggal_selesai' => 'datetime',
+            'diterima_pada' => 'datetime',
         ];
     }
 

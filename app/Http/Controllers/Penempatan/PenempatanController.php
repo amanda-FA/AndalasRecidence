@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Penempatan;
 
 use App\Http\Controllers\Controller;
+use App\Models\PendaftaranHunian;
 use App\Models\PenempatanKamar;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -27,6 +28,7 @@ class PenempatanController extends Controller
             return [
                 'id_penempatan' => $placement->id_penempatan,
                 'id_pendaftaran' => $placement->id_pendaftaran,
+                'tanggal_daftar' => $placement->pendaftaranHunian?->tanggal_daftar?->toIso8601String(),
                 'id_kamar' => $placement->id_kamar,
                 'nomor_bed' => $placement->nomor_bed,
                 'rencana_keluar' => $placement->rencana_keluar?->format('d M Y'),
@@ -43,7 +45,7 @@ class PenempatanController extends Controller
                 'nama_tipe' => $type?->nama_tipe ?? '—',
                 'kapasitas' => $type?->kapasitas ?? '—',
                 'tahun_akademik' => $period?->tahun_akademik ?? '—',
-                'nama_periode' => $period?->nama_periode ?? '—',
+                'nama_periode' => $period?->nama_periode ?? 'Tanpa periode',
                 'tanggal_masuk' => $placement->tanggal_masuk?->toDateString(),
                 'tanggal_keluar' => $placement->tanggal_keluar?->toDateString(),
                 'status_penempatan' => $placement->status_penempatan,
@@ -55,6 +57,29 @@ class PenempatanController extends Controller
         $sebelumnya = $aktif ? $riwayat->first(fn ($row) => $row['id_penempatan'] !== $currentId
             && $row['tanggal_keluar'] && $row['tanggal_keluar'] <= $aktif['tanggal_masuk']) : null;
 
-        return view('penempatan.index', compact('riwayat', 'aktif', 'sebelumnya') + ['jumlahAktif' => $current->count()]);
+        $registrations = PendaftaranHunian::whereHas('client', fn ($q) => $q->where('id_pengguna', $request->user()->getAuthIdentifier()))
+            ->with(['periode', 'gedung', 'tipeKamar', 'admin'])->orderByDesc('id_pendaftaran')->get();
+        $riwayatHunian = $riwayat->map(fn ($row) => $row + ['status' => $row['status_penempatan'], 'is_registration' => false]);
+        foreach ($registrations as $registration) {
+            // Pendaftaran yang telah ditempatkan diwakili oleh seluruh riwayat penempatannya.
+            if ($placements->contains('id_pendaftaran', $registration->id_pendaftaran)) {
+                continue;
+            }
+            $riwayatHunian->push([
+                'id_pendaftaran' => $registration->id_pendaftaran, 'id_penempatan' => null,
+                'tanggal_daftar' => $registration->tanggal_daftar?->toIso8601String(),
+                'nama_gedung' => $registration->gedung?->nama_gedung ?? 'Ditempatkan Admin Layanan',
+                'nama_tipe' => $registration->tipeKamar?->label, 'nomor_kamar' => null, 'lantai' => null,
+                'tahun_akademik' => $registration->periode?->tahun_akademik ?? '—',
+                'nama_periode' => $registration->periode?->nama_periode ?? 'Tanpa periode',
+                'tanggal_masuk' => $registration->tanggal_masuk?->toDateString(),
+                'tanggal_keluar' => null, 'rencana_keluar' => $registration->rencana_keluar?->format('d M Y'),
+                'status' => $registration->status_pendaftaran, 'is_registration' => true,
+                'admin' => $registration->admin?->nama_lengkap ?? 'Belum ditetapkan',
+            ]);
+        }
+        $riwayatHunian = $riwayatHunian->sortByDesc(fn ($row) => $row['tanggal_masuk'] ?? $row['tanggal_daftar'] ?? '')->values();
+
+        return view('penempatan.index', compact('riwayat', 'aktif', 'sebelumnya', 'riwayatHunian') + ['jumlahAktif' => $current->count()]);
     }
 }

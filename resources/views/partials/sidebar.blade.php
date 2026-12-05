@@ -58,6 +58,7 @@
                 @endif
 
                 @if (Route::has('pimpinan.monitoring-kerusakan.index'))
+                    <a href="{{ route('dashboard.keuangan') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('dashboard.keuangan') ? $activeClass : $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance_wallet</span><span class="font-body-md text-body-md">Dashboard Keuangan</span></a>
                     <a href="{{ route('pimpinan.monitoring-kerusakan.index') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('pimpinan.monitoring-kerusakan.*') ? $activeClass : $inactiveClass }}">
                         <span class="material-symbols-outlined text-[20px]">
@@ -177,21 +178,12 @@
                     </a>
                 @endif
 
-                @if (Route::has('go.profil.index'))
-                    <a href="{{ route('go.profil.index') }}"
-                       class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.profil.*') ? $activeClass : $inactiveClass }}">
-                        <span class="material-symbols-outlined text-[20px]">
-                            badge
-                        </span>
-                        <span class="font-body-md text-body-md">
-                            Profil Petugas
-                        </span>
-                    </a>
-                @endif
+
             @endhasanyrole
 
             {{-- Menu Admin Layanan --}}
             @role('Admin Layanan')
+                <a href="{{ route('accounts.index') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('accounts.*') ? $activeClass : $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">manage_accounts</span><span class="font-body-md text-body-md">Manajemen Akun</span></a>
                 @if (Route::has('periode.index'))
                     <a href="{{ route('periode.index') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('periode.*') ? $activeClass : $inactiveClass }}">
@@ -219,6 +211,7 @@
 
             {{-- Menu Client --}}
             @role('Client')
+                <a href="{{ route('hunian.index') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">apartment</span><span class="font-body-md text-body-md">Katalog Hunian</span></a>
                 @if (Route::has('pendaftaran.create'))
                     <a href="{{ route('pendaftaran.create') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('pendaftaran.*') ? $activeClass : $inactiveClass }}">
@@ -230,6 +223,18 @@
                         </span>
                     </a>
                 @endif
+
+            @if (auth()->user()?->hasRole('Client') && Route::has('pembayaran.index'))
+                <a href="{{ route('pembayaran.index') }}"
+                   class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('pembayaran.*') ? $activeClass : $inactiveClass }}">
+                    <span class="material-symbols-outlined text-[20px]">
+                        payments
+                    </span>
+                    <span class="font-body-md text-body-md">
+                        Pembayaran
+                    </span>
+                </a>
+            @endif
 
                 @if (Route::has('penempatan.index'))
                     <a href="{{ route('penempatan.index') }}"
@@ -260,17 +265,7 @@
                 @endif
             @endrole
 
-            @if (auth()->user()?->hasRole('Client') && Route::has('pembayaran.index'))
-                <a href="{{ route('pembayaran.index') }}"
-                   class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('pembayaran.*') ? $activeClass : $inactiveClass }}">
-                    <span class="material-symbols-outlined text-[20px]">
-                        payments
-                    </span>
-                    <span class="font-body-md text-body-md">
-                        Pembayaran
-                    </span>
-                </a>
-            @endif
+
 
             @yield('sidebar-items')
         </nav>
@@ -279,17 +274,7 @@
     {{-- Bottom Logout --}}
     @auth
         <div class="p-space-md">
-            <form action="{{ route('logout') }}" method="POST">
-                @csrf
-
-                <button type="submit"
-                        class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary/40 hover:bg-error text-primary-fixed hover:text-on-error font-caption-sm-medium text-caption-sm-medium transition-colors cursor-pointer">
-                    <span class="material-symbols-outlined text-[16px]">
-                        logout
-                    </span>
-                    <span>Keluar Sistem</span>
-                </button>
-            </form>
+            <button type="button" data-logout class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary/40 hover:bg-error text-primary-fixed hover:text-on-error font-caption-sm-medium transition-colors cursor-pointer"><span class="material-symbols-outlined text-[16px]">logout</span>Keluar Sistem</button>
         </div>
     @endauth
 </aside>

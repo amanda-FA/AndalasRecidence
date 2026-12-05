@@ -57,7 +57,7 @@ Route::middleware(['auth', 'role:GO|General Officer'])
         Route::get('/profil', [ProfilGOController::class, 'index'])
             ->name('profil.index');
 
-        Route::put('/profil', [ProfilGOController::class, 'update'])
+        Route::put('/profil', [\App\Http\Controllers\ProfileController::class, 'update'])
             ->name('profil.update');
 
         Route::put('/profil/password', [ProfilGOController::class, 'updatePassword'])

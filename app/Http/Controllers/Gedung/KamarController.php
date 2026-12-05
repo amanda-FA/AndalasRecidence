@@ -7,9 +7,11 @@ use App\Models\Gedung;
 use App\Models\Kamar;
 use App\Models\TipeKamar;
 use App\Services\FacilitySelectionService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\QueryException;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class KamarController extends Controller
 {
@@ -47,8 +49,8 @@ class KamarController extends Controller
         if ($search = $request->query('q')) {
             $query->where(function ($q) use ($search) {
                 $q->where('nomor_kamar', 'like', "%{$search}%")
-                  ->orWhereHas('tipeKamar', fn ($tk) => $tk->where('nama_tipe', 'like', "%{$search}%"))
-                  ->orWhereHas('gedung', fn ($g) => $g->where('nama_gedung', 'like', "%{$search}%"));
+                    ->orWhereHas('tipeKamar', fn ($tk) => $tk->where('nama_tipe', 'like', "%{$search}%"))
+                    ->orWhereHas('gedung', fn ($g) => $g->where('nama_gedung', 'like', "%{$search}%"));
             });
         }
 
@@ -83,12 +85,24 @@ class KamarController extends Controller
 
     public function create(Request $request)
     {
+        if (! $request->filled('gedung_id')) {
+            return redirect()->route('gedung.index')->with('error', 'Pilih gedung yang akan dikelola terlebih dahulu.');
+        }
+        Gedung::findOrFail($request->query('gedung_id'));
         $gedungs = Gedung::withCount('kamars')->orderBy('nama_gedung')->get();
-        $tipeKamars = TipeKamar::orderBy('nama_tipe')->get();
         $tipeKamars = TipeKamar::orderBy('nama_tipe')->get();
         $selectedGedungId = $request->query('gedung_id');
 
         return view('kamar.create', compact('gedungs', 'tipeKamars', 'selectedGedungId') + app(FacilitySelectionService::class)->formData('kamar'));
+    }
+
+    public function show(Request $request, Kamar $kamar)
+    {
+        $kamar->load(['gedung', 'tipeKamar', 'fasilitas', 'beds']);
+        $occupants = $kamar->penempatanKamars()->current()->with('pendaftaranHunian.client.pengguna')->get();
+
+        return response()->view($request->boolean('modal') ? 'kamar._detail' : 'kamar.show', compact('kamar', 'occupants'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request)
@@ -106,14 +120,13 @@ class KamarController extends Controller
     {
         $gedungs = Gedung::withCount('kamars')->orderBy('nama_gedung')->get();
         $tipeKamars = TipeKamar::orderBy('nama_tipe')->get();
-        $tipeKamars = TipeKamar::orderBy('nama_tipe')->get();
 
         return view('kamar.edit', compact('kamar', 'gedungs', 'tipeKamars') + app(FacilitySelectionService::class)->formData('kamar', $kamar));
     }
 
     public function update(Request $request, Kamar $kamar)
     {
-        $data = $this->validatedData($request);
+        $data = $this->validatedData($request, $kamar);
 
         $this->saveKamar($request, $data, $kamar);
 
@@ -128,30 +141,40 @@ class KamarController extends Controller
         try {
             $deleted = DB::transaction(function () use ($kamar) {
                 $owner = Kamar::whereKey($kamar->id_kamar)->lockForUpdate()->firstOrFail();
-                if ($owner->penempatanKamars()->exists() || ! app(FacilitySelectionService::class)->deleteUnusedInventory($owner)) return false;
+                if ($owner->penempatanKamars()->exists() || ! app(FacilitySelectionService::class)->deleteUnusedInventory($owner)) {
+                    return false;
+                }
+
                 return $owner->delete();
             });
         } catch (QueryException $exception) {
-            if ((string) $exception->getCode() !== '23000') throw $exception;
+            if ((string) $exception->getCode() !== '23000') {
+                throw $exception;
+            }
             $deleted = false;
         }
-        if (! $deleted) return redirect()->route('kamar.index', ['gedung_id' => $gedungId])->with('error', 'Kamar atau fasilitasnya masih digunakan pada penempatan, laporan kerusakan, atau pengecekan.');
+        if (! $deleted) {
+            return redirect()->route('kamar.index', ['gedung_id' => $gedungId])->with('error', 'Kamar atau fasilitasnya masih digunakan pada penempatan, laporan kerusakan, atau pengecekan.');
+        }
 
         return redirect()
             ->route('kamar.index', ['gedung_id' => $gedungId])
             ->with('success', 'Data kamar berhasil dihapus.');
     }
 
-    private function validatedData(Request $request): array
+    private function validatedData(Request $request, ?Kamar $kamar = null): array
     {
+        $buildingId = $kamar?->id_gedung ?? $request->query('gedung_id', $request->input('gedung_id'));
+        $building = Gedung::findOrFail($buildingId);
         $validated = $request->validate([
-            'gedung_id' => ['required', 'exists:gedung,id_gedung'],
-            'nomor_kamar' => ['required', 'string', 'max:20'],
-            'lantai' => ['required', 'integer', 'min:1', 'max:20'],
-            'tipe_kamar' => ['required', 'string', 'max:100'],
-            'kapasitas_bed' => ['nullable', 'integer', 'min:1', 'max:20'],
-            'tarif' => ['nullable', 'numeric', 'min:0'],
-            'status' => ['required', 'string', 'max:30'],
+            'gedung_id' => ['required', 'integer', Rule::in([(int) $building->id_gedung])],
+            'nomor_kamar' => ['required', 'string', 'max:20', Rule::unique('kamar', 'nomor_kamar')->where('id_gedung', $building->id_gedung)->ignore($kamar?->id_kamar, 'id_kamar')],
+            'lantai' => ['required', 'integer', 'min:1', 'max:'.$building->jumlah_lantai],
+            'tipe_kamar' => ['required', Rule::in(TipeKamar::NAMES)],
+            'kapasitas_bed' => ['required', 'integer', 'min:1', 'max:20'],
+            'tarif' => ['required', 'integer', 'min:1', 'max:9999999999'],
+            'satuan_tarif' => ['required', Rule::in(['tahun', 'bulan', 'hari'])],
+            'status' => ['required', Rule::in(['tersedia', 'perbaikan'])],
         ] + FacilitySelectionService::rules('kamar'));
 
         return $validated;
@@ -160,11 +183,17 @@ class KamarController extends Controller
     private function saveKamar(Request $request, array $data, ?Kamar $kamar = null): void
     {
         DB::transaction(function () use ($request, $data, $kamar) {
+            Gedung::whereKey($data['gedung_id'])->lockForUpdate()->firstOrFail();
+            $owner = $kamar ? Kamar::whereKey($kamar->id_kamar)->lockForUpdate()->firstOrFail() : new Kamar;
+            if ($owner->exists) {
+                $active = $owner->penempatanKamars()->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->get();
+                if ($data['kapasitas_bed'] < max($active->count(), (int) $active->max('nomor_bed'))) {
+                    throw ValidationException::withMessages(['kapasitas_bed' => 'Kapasitas tidak dapat dikurangi di bawah jumlah atau nomor bed penghuni aktif.']);
+                }
+            }
             $type = TipeKamar::firstOrCreate(
-                ['nama_tipe' => $data['tipe_kamar']],
-                ['kapasitas' => $data['kapasitas_bed'] ?? 4, 'tarif' => $data['tarif'] ?? 0]
+                ['nama_tipe' => $data['tipe_kamar'], 'kapasitas' => $data['kapasitas_bed'], 'tarif' => $data['tarif'], 'satuan_tarif' => $data['satuan_tarif']]
             );
-            $owner = $kamar ? Kamar::whereKey($kamar->id_kamar)->lockForUpdate()->firstOrFail() : new Kamar();
             $owner->fill([
                 'id_gedung' => $data['gedung_id'],
                 'id_tipeKamar' => $type->id_tipeKamar,

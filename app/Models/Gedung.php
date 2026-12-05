@@ -21,12 +21,14 @@ class Gedung extends Model
         'jumlah_lantai',
         'keterangan',
         'foto',
+        'latitude', 'longitude', 'jumlah_kamar', 'lokasi_pengambilan_kunci',
     ];
 
     protected function casts(): array
     {
         return [
             'jumlah_lantai' => 'integer',
+            'latitude' => 'decimal:7', 'longitude' => 'decimal:7', 'jumlah_kamar' => 'integer',
         ];
     }
 
@@ -95,9 +97,24 @@ class Gedung extends Model
         return match ($this->jenis_penghuni) {
             'putra' => 'Khusus Putra',
             'putri' => 'Khusus Putri',
-            'campuran' => 'Campuran / Pascasarjana',
-            'tamu' => 'Guest House / Tamu',
+            'campuran', 'tamu' => 'Campuran',
             default => ucfirst($this->jenis_penghuni ?? 'Reguler'),
         };
+    }
+
+    public function getMapsUrlAttribute(): ?string
+    {
+        return $this->latitude !== null && $this->longitude !== null
+            ? 'https://www.google.com/maps?q='.rawurlencode($this->latitude.','.$this->longitude) : null;
+    }
+
+    public function getMapsEmbedUrlAttribute(): ?string
+    {
+        return $this->maps_url ? $this->maps_url.'&output=embed' : null;
+    }
+
+    public function getLokasiKunciAttribute(): string
+    {
+        return $this->lokasi_pengambilan_kunci ?: 'Pos pengambilan kunci '.$this->nama_gedung;
     }
 }

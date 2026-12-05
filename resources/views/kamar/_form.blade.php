@@ -1,157 +1,28 @@
 @php
     $kamar = $kamar ?? null;
-    $selectedGedung = old('gedung_id', $kamar?->gedung_id ?? ($selectedGedungId ?? ''));
+    $building = $kamar?->gedung ?? $gedungs->firstWhere('id_gedung', (int) ($selectedGedungId ?? 0));
+    $type = $kamar?->getRelationValue('tipeKamar');
+    $input = 'w-full rounded-xl bg-surface-container-low px-4 py-3 outline-none focus:ring-2 focus:ring-secondary';
 @endphp
-
 <div class="flex flex-col gap-space-lg">
-    {{-- Bagian 1: Identitas & Penempatan Kamar --}}
-    <div class="bg-surface-container-lowest rounded-2xl p-space-lg md:p-space-xl shadow-sm flex flex-col gap-space-lg">
-        <div class="pb-space-sm border-b border-surface-container">
-            <h2 class="font-headline-sm text-headline-sm text-primary">Identitas &amp; Penempatan Kamar</h2>
-            <p class="font-caption-sm text-caption-sm text-on-surface-variant">Tentukan penempatan gedung, lantai, dan jenis tata letak ruang kamar.</p>
+    <section class="bg-surface-container-lowest rounded-2xl p-space-lg md:p-space-xl shadow-sm space-y-space-lg">
+        <div class="pb-4 border-b border-surface-container"><h2 class="font-headline-sm text-headline-sm text-primary">Identitas &amp; Penempatan Kamar</h2><p class="text-caption-sm text-on-surface-variant mt-1">Gedung mengikuti lokasi yang sedang dikelola.</p></div>
+        <input type="hidden" name="gedung_id" value="{{ $building?->id_gedung }}">
+        <div class="grid md:grid-cols-2 gap-4">
+            <div><label for="gedung-display" class="block mb-2 font-label-md">Pilih Gedung</label><input id="gedung-display" readonly value="{{ $building?->nama_gedung }}" class="{{ $input }} opacity-75" aria-readonly="true"></div>
+            <div><label for="nomor_kamar" class="block mb-2 font-label-md">Nomor Kamar <span class="text-error">*</span></label><input id="nomor_kamar" name="nomor_kamar" required maxlength="20" value="{{ old('nomor_kamar', $kamar?->nomor_kamar) }}" class="{{ $input }}"></div>
+            <div><label for="lantai" class="block mb-2 font-label-md">Tingkat Lantai <span class="text-error">*</span></label><select id="lantai" name="lantai" required class="{{ $input }}">@for ($floor = 1; $floor <= ($building?->jumlah_lantai ?? 0); $floor++)<option value="{{ $floor }}" @selected((int) old('lantai', $kamar?->lantai ?? 1) === $floor)>Lantai {{ $floor }}</option>@endfor</select></div>
+            <div><label for="status" class="block mb-2 font-label-md">Status Kamar <span class="text-error">*</span></label><select id="status" name="status" required class="{{ $input }}"><option value="tersedia" @selected(old('status', $kamar?->status_kamar) !== 'perbaikan')>Operasional (Tersedia / Penuh)</option><option value="perbaikan" @selected(old('status', $kamar?->status_kamar) === 'perbaikan')>Dalam Perbaikan</option></select></div>
         </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-space-md">
-            <div class="flex flex-col gap-1.5 lg:col-span-2">
-                <label class="font-label-md text-label-md text-primary" for="gedung_id">
-                    Pilih Gedung Residensial <span class="text-error">*</span>
-                </label>
-                <div class="relative">
-                    <select id="gedung_id" name="gedung_id" required class="w-full appearance-none bg-surface-container-low hover:bg-surface-container px-space-md py-3 rounded-lg font-body-md text-body-md text-primary outline-none focus:bg-surface-container-lowest transition-colors pr-10 cursor-pointer">
-                        <option value="">-- Pilih Kompleks Gedung --</option>
-                        @foreach ($gedungs as $g)
-                            <option value="{{ $g->id }}" {{ (string) $selectedGedung === (string) $g->id ? 'selected' : '' }}>{{ $g->nama }} ({{ $g->peruntukan_label }})</option>
-                        @endforeach
-                    </select>
-                    <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">expand_more</span>
-                </div>
-            </div>
-
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="nomor_kamar">
-                    Nomor Kamar <span class="text-error">*</span>
-                </label>
-                <input id="nomor_kamar" name="nomor_kamar" value="{{ old('nomor_kamar', $kamar?->nomor_kamar) }}" required placeholder="misal: 206" type="text" class="w-full bg-surface-container-low hover:bg-surface-container px-space-md py-3 rounded-lg font-body-md text-body-md text-primary outline-none focus:bg-surface-container-lowest transition-colors placeholder:text-outline">
-            </div>
-
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="lantai">
-                    Tingkat Lantai <span class="text-error">*</span>
-                </label>
-                <input id="lantai" name="lantai" value="{{ old('lantai', $kamar?->lantai ?? 1) }}" min="1" max="20" required type="number" class="w-full bg-surface-container-low hover:bg-surface-container px-space-md py-3 rounded-lg font-body-md text-body-md text-primary outline-none focus:bg-surface-container-lowest transition-colors">
-            </div>
+    </section>
+    <section class="bg-surface-container-lowest rounded-2xl p-space-lg md:p-space-xl shadow-sm space-y-space-lg">
+        <div class="pb-4 border-b border-surface-container"><h2 class="font-headline-sm text-headline-sm text-primary">Tipe, Kapasitas &amp; Harga</h2><p class="text-caption-sm text-on-surface-variant mt-1">Harga berlaku untuk satu pendaftar sesuai satuan yang dipilih.</p></div>
+        <div class="grid md:grid-cols-2 gap-4">
+            <div><label for="tipe_kamar" class="block mb-2 font-label-md">Tipe Kamar <span class="text-error">*</span></label><select id="tipe_kamar" name="tipe_kamar" required class="{{ $input }}">@foreach (\App\Models\TipeKamar::NAMES as $name)<option value="{{ $name }}" @selected(old('tipe_kamar', $type?->label ?? 'Standar') === $name)>{{ $name }}</option>@endforeach</select></div>
+            <div><label for="kapasitas_bed" class="block mb-2 font-label-md">Kapasitas Kamar (Orang) <span class="text-error">*</span></label><input id="kapasitas_bed" name="kapasitas_bed" type="number" min="1" max="20" required value="{{ old('kapasitas_bed', $type?->kapasitas ?? 2) }}" class="{{ $input }}"></div>
+            <div><label for="tarif" class="block mb-2 font-label-md">Harga untuk Satu Pendaftar (Rp) <span class="text-error">*</span></label><input id="tarif" name="tarif" type="number" min="1" max="9999999999" step="1" required value="{{ old('tarif', $type ? (int) $type->tarif : null) }}" class="{{ $input }}"></div>
+            <div><label for="satuan_tarif" class="block mb-2 font-label-md">Satuan Harga</label><select id="satuan_tarif" name="satuan_tarif" required class="{{ $input }}">@foreach (['tahun' => 'Per tahun / orang', 'bulan' => 'Per bulan / orang', 'hari' => 'Per hari / orang'] as $value => $label)<option value="{{ $value }}" @selected(old('satuan_tarif', $type?->satuan_tarif ?? 'tahun') === $value)>{{ $label }}</option>@endforeach</select></div>
         </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-md">
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="sayap">Sayap / Zona Koridor</label>
-                @php $sayapVal = old('sayap', $kamar?->sayap ?? 'Sayap Barat'); @endphp
-                <div class="relative">
-                    <select id="sayap" name="sayap" class="w-full appearance-none bg-surface-container-low hover:bg-surface-container px-space-md py-3 rounded-lg font-body-md text-body-md text-primary outline-none focus:bg-surface-container-lowest transition-colors pr-10 cursor-pointer">
-                        @foreach (['Sayap Barat', 'Sayap Timur', 'Sayap Selatan', 'Koridor Utama'] as $s)
-                            <option value="{{ $s }}" {{ $sayapVal === $s ? 'selected' : '' }}>{{ $s }}</option>
-                        @endforeach
-                    </select>
-                    <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">expand_more</span>
-                </div>
-            </div>
-
-            <div class="flex flex-col gap-1.5 lg:col-span-2">
-                <label class="font-label-md text-label-md text-primary" for="tipe_kamar">
-                    Konfigurasi Tipe Kamar <span class="text-error">*</span>
-                </label>
-                @php
-                    $tipeKamars = $tipeKamars ?? collect();
-                    $tipeVal = old('tipe_kamar', $kamar?->tipe_kamar ?? ($tipeKamars->first()?->nama_tipe ?? 'Standar 4 Orang'));
-                @endphp
-                <div class="relative">
-                    <select id="tipe_kamar" name="tipe_kamar" required class="w-full appearance-none bg-surface-container-low hover:bg-surface-container px-space-md py-3 rounded-lg font-body-md text-body-md text-primary outline-none focus:bg-surface-container-lowest transition-colors pr-10 cursor-pointer">
-                        @foreach ($tipeKamars as $tk)
-                            <option value="{{ $tk->nama_tipe }}" data-kapasitas="{{ $tk->kapasitas }}" data-tarif="{{ (int) $tk->tarif }}" {{ $tipeVal === $tk->nama_tipe ? 'selected' : '' }}>
-                                {{ $tk->nama_tipe }} ({{ $tk->kapasitas }} Bed - Rp {{ number_format($tk->tarif, 0, ',', '.') }})
-                            </option>
-                        @endforeach
-                        @if ($tipeVal && ! $tipeKamars->contains('nama_tipe', $tipeVal))
-                            <option value="{{ $tipeVal }}" selected>{{ $tipeVal }}</option>
-                        @endif
-                    </select>
-                    <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[20px]">expand_more</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Bagian 2: Kapasitas, Tarif & Status Hunian --}}
-    <div class="bg-surface-container-lowest rounded-2xl p-space-lg md:p-space-xl shadow-sm flex flex-col gap-space-lg">
-        <div class="pb-space-sm border-b border-surface-container">
-            <h2 class="font-headline-sm text-headline-sm text-primary">Kapasitas, Tarif &amp; Status Hunian</h2>
-            <p class="font-caption-sm text-caption-sm text-on-surface-variant">Atur kapasitas alokasi bed, jumlah terisi saat ini, tarif, serta kontrol akses.</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-space-md">
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="kapasitas_bed">Kapasitas Bed <span class="text-caption-sm text-outline font-normal">(Sesuai Tipe)</span></label>
-                <input id="kapasitas_bed" name="kapasitas_bed" value="{{ old('kapasitas_bed', $kamar?->kapasitas_bed ?? 2) }}" min="1" max="20" readonly type="number" class="w-full bg-surface-container-low/70 px-space-md py-3 rounded-lg font-body-md text-body-md text-on-surface-variant outline-none cursor-not-allowed">
-            </div>
-
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="bed_terisi">Bed Terisi <span class="text-caption-sm text-outline font-normal">(Otomatis)</span></label>
-                <input id="bed_terisi" name="bed_terisi" value="{{ old('bed_terisi', $kamar?->bed_terisi ?? 0) }}" min="0" max="20" readonly type="number" class="w-full bg-surface-container-low/70 px-space-md py-3 rounded-lg font-body-md text-body-md text-on-surface-variant outline-none cursor-not-allowed">
-            </div>
-
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="tarif">Tarif / Bulan (Rp) <span class="text-caption-sm text-outline font-normal">(Sesuai Tipe)</span></label>
-                <input id="tarif" name="tarif" value="{{ old('tarif', $kamar?->tarif ?? 1250000) }}" min="0" readonly type="number" class="w-full bg-surface-container-low/70 px-space-md py-3 rounded-lg font-body-md text-body-md text-on-surface-variant outline-none cursor-not-allowed">
-            </div>
-
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary" for="status">Status Kamar <span class="text-error">*</span></label>
-                @php $statusVal = old('status', $kamar?->status_kamar === 'perbaikan' ? 'perbaikan' : 'tersedia'); @endphp
-                <select id="status" name="status" required class="w-full bg-surface-container-low px-space-md py-3 rounded-lg font-body-md text-body-md text-primary outline-none cursor-pointer">
-                    <option value="tersedia" {{ $statusVal === 'tersedia' ? 'selected' : '' }}>Operasional (Otomatis Tersedia / Penuh)</option>
-                    <option value="perbaikan" {{ $statusVal === 'perbaikan' ? 'selected' : '' }}>Dalam Perbaikan</option>
-                </select>
-            </div>
-
-            <div class="flex flex-col gap-1.5">
-                <label class="font-label-md text-label-md text-primary">Sistem Akses Pintu</label>
-                <label class="flex items-center justify-between p-2.5 px-space-md rounded-xl bg-surface-container-low h-[48px] cursor-pointer">
-                    <span class="font-caption-sm-medium text-caption-sm-medium text-primary">Tag RFID</span>
-                    <input type="checkbox" name="rfid_enabled" value="1" {{ old('rfid_enabled', $kamar?->rfid_enabled ?? true) ? 'checked' : '' }} class="w-4 h-4 accent-secondary cursor-pointer">
-                </label>
-            </div>
-        </div>
-    </div>
-
+    </section>
     @include('partials.facility-selector', ['facilityTitle' => 'Kelengkapan Fasilitas Kamar', 'facilityDescription' => 'Pilih fasilitas yang terpasang di kamar ini.'])
-
-    {{-- Bagian 4: Catatan Teknis --}}
-    <div class="bg-surface-container-lowest rounded-2xl p-space-lg md:p-space-xl shadow-sm flex flex-col gap-space-lg">
-        <div class="pb-space-sm border-b border-surface-container">
-            <h2 class="font-headline-sm text-headline-sm text-primary">Catatan Teknis</h2>
-            <p class="font-caption-sm text-caption-sm text-on-surface-variant">Catatan penting bagi teknisi atau penghuni kamar.</p>
-        </div>
-
-        <div class="flex flex-col gap-1.5">
-            <label class="font-label-md text-label-md text-primary" for="catatan">Deskripsi Khusus &amp; Catatan Fasilitator</label>
-            <textarea id="catatan" name="catatan" rows="3" placeholder="Tuliskan keterangan sirkulasi udara, daya MCB, atau catatan teknis..." class="w-full bg-surface-container-low p-space-md rounded-xl font-body-md text-body-md text-primary outline-none focus:bg-surface-container-lowest transition-colors">{{ old('catatan', $kamar?->catatan) }}</textarea>
-        </div>
-    </div>
 </div>
-
-@push('scripts')
-<script>
-    document.getElementById('tipe_kamar')?.addEventListener('change', function () {
-        const selected = this.options[this.selectedIndex];
-        if (!selected) return;
-        const kapasitasInput = document.getElementById('kapasitas_bed');
-        const tarifInput = document.getElementById('tarif');
-        if (kapasitasInput && selected.dataset.kapasitas) {
-            kapasitasInput.value = selected.dataset.kapasitas;
-        }
-        if (tarifInput && selected.dataset.tarif) {
-            tarifInput.value = selected.dataset.tarif;
-        }
-    });
-</script>
-@endpush

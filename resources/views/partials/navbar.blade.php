@@ -21,13 +21,17 @@
 
         <div class="h-8 w-[1px] bg-outline-variant/40 hidden sm:block"></div>
 
-        <div class="flex items-center gap-space-sm">
+        <div class="flex items-center gap-space-sm relative" data-profile-menu>
             <div class="flex-col text-right hidden sm:flex">
                 <span class="font-label-md text-label-md text-on-surface">{{ $user?->name ?? 'Pengguna' }}</span>
                 <span class="font-caption-sm text-caption-sm text-on-surface-variant">{{ $roleLabel }}</span>
             </div>
-            <div class="w-9 h-9 rounded-full bg-primary flex items-center justify-center shrink-0">
+            <button type="button" id="profile-menu-toggle" aria-label="Buka menu profil" aria-expanded="false" aria-controls="profile-menu" class="w-9 h-9 rounded-full bg-primary flex items-center justify-center shrink-0 cursor-pointer focus-visible:ring-2 focus-visible:ring-secondary">
                 <span class="material-symbols-outlined text-on-primary text-[18px]">person</span>
+            </button>
+            <div id="profile-menu" hidden class="absolute right-0 top-full mt-3 w-56 rounded-xl bg-surface-container-lowest shadow-xl border border-outline-variant/30 p-2">
+                <a href="{{ route('profile.edit') }}" class="flex items-center gap-2 rounded-lg p-3 hover:bg-surface-container-low text-primary"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">manage_accounts</span>Pengaturan Profil</a>
+                <button type="button" data-logout class="w-full flex items-center gap-2 rounded-lg p-3 hover:bg-error-container text-error cursor-pointer"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>Keluar</button>
             </div>
         </div>
     </div>

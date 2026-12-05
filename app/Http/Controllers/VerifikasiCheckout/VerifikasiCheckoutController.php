@@ -4,10 +4,11 @@ namespace App\Http\Controllers\VerifikasiCheckout;
 
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanCheckout;
-use App\Models\SuratBebasAsrama;
+use App\Services\CheckoutLetterService;
+use App\Services\CheckoutService;
+use App\Services\PaymentClearanceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class VerifikasiCheckoutController extends Controller
@@ -108,7 +109,15 @@ class VerifikasiCheckoutController extends Controller
             "pengecekan/{$pengajuan->id_pengajuan}"
         );
 
+        $paymentRegistration = $pengajuan->penempatanKamar->pendaftaranHunian;
+        $clearance = app(PaymentClearanceService::class)->summary($paymentRegistration);
+        $paymentLetter = app(PaymentClearanceService::class)->sync($paymentRegistration);
+
+        $checkoutLetters = app(CheckoutLetterService::class)->issue($pengajuan);
+
         return view('verifikasi-checkout.show', compact(
+            'checkoutLetters',
+            'paymentRegistration', 'clearance', 'paymentLetter',
             'pengajuan',
             'fotosPengecekan'
         ));
@@ -119,113 +128,16 @@ class VerifikasiCheckoutController extends Controller
      */
     public function setujui($id)
     {
-        DB::transaction(function () use ($id) {
-            $pengajuan = PengajuanCheckout::where(
-                'id_pengajuan',
-                $id
-            )->lockForUpdate()->firstOrFail();
+        app(CheckoutService::class)->setujuiCheckout(PengajuanCheckout::findOrFail($id), Auth::id());
 
-            // Pastikan pengajuan masih menunggu persetujuan
-            if (
-                $pengajuan->status_pengajuan !==
-                PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN
-            ) {
-                abort(422, 'Pengajuan ini sudah diproses atau belum siap diverifikasi.');
-            }
-
-            // Pastikan pemeriksaan GO sudah selesai
-            $pengecekan = $pengajuan->pengecekan;
-
-            if (
-                !$pengecekan ||
-                $pengecekan->status_verifikasi !== 'selesai'
-            ) {
-                abort(422, 'Pemeriksaan General Office belum selesai.');
-            }
-
-            // Pastikan SKBA belum pernah diterbitkan
-            if ($pengajuan->suratBebasAsrama()->exists()) {
-                abort(422, 'SKBA untuk pengajuan ini sudah diterbitkan.');
-            }
-
-            $tahun = now()->format('Y');
-
-            // Nomor surat sementara berdasarkan ID pengajuan
-            $nomorSurat = 'SKBA/AR/' . $tahun . '/' .
-                str_pad($pengajuan->id_pengajuan, 4, '0', STR_PAD_LEFT);
-
-            // Simpan keputusan Fasilitator
-            $pengajuan->update([
-                'status_pengajuan' => PengajuanCheckout::STATUS_DISETUJUI,
-                'id_fasilitator' => Auth::id(),
-                'tangal_verifikasi' => now()->toDateString(),
-                'alasan_penolakan' => null,
-            ]);
-
-            // Terbitkan SKBA otomatis
-            $pengajuan->suratBebasAsrama()->create([
-                'jenis_surat' => 'SKBA',
-                'nomor_surat' => $nomorSurat,
-                'tanggal_terbit' => now()->toDateString(),
-                'file_surat' => null,
-            ]);
-        });
-
-        return redirect()
-            ->route('fasilitator.verifikasi-checkout.show', $id)
-            ->with('success', 'Pengajuan berhasil disetujui dan SKBA berhasil diterbitkan.');
+        return redirect()->route('fasilitator.verifikasi-checkout.show', $id)->with('success', 'Check-out disetujui dan dokumen diterbitkan sesuai kategori Client.');
     }
 
-    /**
-     * Menolak pengajuan check-out.
-     */
     public function tolak(Request $request, $id)
     {
-        $validated = $request->validate([
-            'alasan_penolakan' => [
-                'required',
-                'string',
-            ],
-        ], [
-            'alasan_penolakan.required' => 'Alasan penolakan wajib diisi.',
-            'alasan_penolakan.string' => 'Alasan penolakan harus berupa teks.',
-        ]);
+        $data = $request->validate(['alasan_penolakan' => ['required', 'string', 'max:2000']]);
+        app(CheckoutService::class)->tolakCheckout(PengajuanCheckout::findOrFail($id), $data['alasan_penolakan'], Auth::id());
 
-        DB::transaction(function () use ($id, $validated) {
-            $pengajuan = PengajuanCheckout::where(
-                'id_pengajuan',
-                $id
-            )->lockForUpdate()->firstOrFail();
-
-            // Pastikan pengajuan masih menunggu persetujuan
-            if (
-                $pengajuan->status_pengajuan !==
-                PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN
-            ) {
-                abort(422, 'Pengajuan ini sudah diproses atau belum siap diverifikasi.');
-            }
-
-            // Pastikan pemeriksaan GO sudah selesai
-            $pengecekan = $pengajuan->pengecekan;
-
-            if (
-                !$pengecekan ||
-                $pengecekan->status_verifikasi !== 'selesai'
-            ) {
-                abort(422, 'Pemeriksaan General Office belum selesai.');
-            }
-
-            // Simpan keputusan penolakan
-            $pengajuan->update([
-                'status_pengajuan' => PengajuanCheckout::STATUS_DITOLAK,
-                'id_fasilitator' => Auth::id(),
-                'tangal_verifikasi' => now()->toDateString(),
-                'alasan_penolakan' => $validated['alasan_penolakan'],
-            ]);
-        });
-
-        return redirect()
-            ->route('fasilitator.verifikasi-checkout.show', $id)
-            ->with('success', 'Pengajuan check-out berhasil ditolak.');
+        return redirect()->route('fasilitator.verifikasi-checkout.show', $id)->with('success', 'Pengajuan ditolak. Client dapat mengajukan kembali untuk pemeriksaan GO yang baru.');
     }
 }

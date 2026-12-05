@@ -1,0 +1,112 @@
+[
+  {
+    "nama_gedung": "Asrama RPX (A)",
+    "jenis_penghuni": "putri",
+    "lokasi_pengambilan_kunci": "Asrama RPX (A)",
+    "keterangan": "Gedung hunian RPX (A) Andalas Residence.",
+    "jumlah_lantai": 4,
+    "jumlah_kamar": 131,
+    "latitude": "-0.9162900",
+    "longitude": "100.4544689",
+    "foto": "gedung/rpx.png"
+  },
+  {
+    "nama_gedung": "Asrama Rusunawa (B)",
+    "jenis_penghuni": "putri",
+    "lokasi_pengambilan_kunci": "Asrama Rusunawa (B)",
+    "keterangan": "Gedung hunian Rusunawa (B) Andalas Residence.",
+    "jumlah_lantai": 5,
+    "jumlah_kamar": 100,
+    "latitude": "-0.9161580",
+    "longitude": "100.4540169",
+    "foto": "gedung/rusunawa.png"
+  },
+  {
+    "nama_gedung": "Asrama Pupera Putri (C)",
+    "jenis_penghuni": "putri",
+    "lokasi_pengambilan_kunci": "Asrama Pupera Putri (C)",
+    "keterangan": "Gedung hunian Pupera Putri (C) Andalas Residence.",
+    "jumlah_lantai": 4,
+    "jumlah_kamar": 49,
+    "latitude": "-0.9143501",
+    "longitude": "100.4581894",
+    "foto": "gedung/pupera_putri.png"
+  },
+  {
+    "nama_gedung": "Asrama Menpera (D)",
+    "jenis_penghuni": "putri",
+    "lokasi_pengambilan_kunci": "Asrama Menpera (D)",
+    "keterangan": "Gedung hunian Menpera (D) Andalas Residence.",
+    "jumlah_lantai": 5,
+    "jumlah_kamar": 100,
+    "latitude": "-0.9167397",
+    "longitude": "100.4533879",
+    "foto": "gedung/menpera.png"
+  },
+  {
+    "nama_gedung": "Asrama RMS (E)",
+    "jenis_penghuni": "putri",
+    "lokasi_pengambilan_kunci": "Asrama RMS (E)",
+    "keterangan": "Gedung hunian RMS (E) Andalas Residence.",
+    "jumlah_lantai": 4,
+    "jumlah_kamar": 88,
+    "latitude": "-0.9162486",
+    "longitude": "100.4530903",
+    "foto": "gedung/asrama_RMS.png"
+  },
+  {
+    "nama_gedung": "Asrama Oren (F)",
+    "jenis_penghuni": "putra",
+    "lokasi_pengambilan_kunci": "Asrama Oren (F)",
+    "keterangan": "Gedung hunian Oren (F) Andalas Residence.",
+    "jumlah_lantai": 5,
+    "jumlah_kamar": 99,
+    "latitude": "-0.9175478",
+    "longitude": "100.4532257",
+    "foto": "gedung/asrama_oren.png"
+  },
+  {
+    "nama_gedung": "Asrama Hijau (G)",
+    "jenis_penghuni": "putra",
+    "lokasi_pengambilan_kunci": "Asrama Hijau (G)",
+    "keterangan": "Gedung hunian Hijau (G) Andalas Residence.",
+    "jumlah_lantai": 5,
+    "jumlah_kamar": 96,
+    "latitude": "-0.9174624",
+    "longitude": "100.4535402",
+    "foto": "gedung/asrama_hijau.png"
+  },
+  {
+    "nama_gedung": "Asrama Pupera Putera (H)",
+    "jenis_penghuni": "putra",
+    "lokasi_pengambilan_kunci": "Asrama Pupera Putera (H)",
+    "keterangan": "Gedung hunian Pupera Putera (H) Andalas Residence.",
+    "jumlah_lantai": 3,
+    "jumlah_kamar": 41,
+    "latitude": "-0.9162947",
+    "longitude": "100.4538855",
+    "foto": "gedung/pupera_putra.png"
+  },
+  {
+    "nama_gedung": "Asrama Nakes",
+    "jenis_penghuni": "campuran",
+    "lokasi_pengambilan_kunci": "Asrama Nakes",
+    "keterangan": "Gedung hunian Nakes Andalas Residence.",
+    "jumlah_lantai": 4,
+    "jumlah_kamar": 50,
+    "latitude": "-0.9207100",
+    "longitude": "100.4557091",
+    "foto": "gedung/rusun_nakes.webp"
+  },
+  {
+    "nama_gedung": "Asrama ASN",
+    "jenis_penghuni": "campuran",
+    "lokasi_pengambilan_kunci": "Asrama ASN",
+    "keterangan": "Gedung hunian ASN Andalas Residence.",
+    "jumlah_lantai": 3,
+    "jumlah_kamar": 44,
+    "latitude": "-0.9206002",
+    "longitude": "100.4563599",
+    "foto": "gedung/rusun_ASN.png"
+  }
+]

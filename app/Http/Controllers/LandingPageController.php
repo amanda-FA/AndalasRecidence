@@ -32,8 +32,8 @@ class LandingPageController extends Controller
 
                 return [
                     'nomor' => $room->nomor_kamar, 'lantai' => $room->lantai,
-                    'tipe' => $type?->nama_tipe ?? 'Belum ditentukan', 'tipe_id' => $type?->id_tipeKamar,
-                    'kapasitas' => $type?->kapasitas, 'tarif' => $type?->tarif,
+                    'tipe' => $type?->label ?? 'Belum ditentukan', 'tipe_id' => $type?->id_tipeKamar,
+                    'kapasitas' => $type?->kapasitas, 'tarif' => $type?->tarif > 0 ? $type->tarif : null, 'satuan_tarif' => $type?->satuan_tarif ?? 'tahun',
                     'tersedia' => $available, 'sisa_bed' => $available ? $remaining : 0,
                     'status' => $available ? 'Tersedia' : match ($room->status_kamar) {
                         'perbaikan' => 'Dalam perbaikan', 'penuh' => 'Penuh',
@@ -45,6 +45,7 @@ class LandingPageController extends Controller
             return [
                 'id' => $building->id_gedung, 'nama' => $building->nama_gedung,
                 'foto_url' => $building->foto_url,
+                'maps_url' => $building->maps_url, 'maps_embed_url' => $building->maps_embed_url,
                 'peruntukan' => $building->jenis_penghuni, 'label' => $building->peruntukan_label,
                 'keterangan' => $building->keterangan, 'lantai' => $building->jumlah_lantai,
                 'fasilitas' => $building->fasilitas->pluck('nama_fasilitas')->unique()->values(),
@@ -82,7 +83,7 @@ class LandingPageController extends Controller
 
     public function catalog(Request $request): View
     {
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'peruntukan' => ['nullable', 'in:putra,putri,campuran,tamu']]);
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'peruntukan' => ['nullable', 'in:putra,putri,campuran']]);
         $buildings = $this->buildings()->filter(fn ($building) =>
             (! ($filters['peruntukan'] ?? null) || $building['peruntukan'] === $filters['peruntukan'])
             && (! ($filters['q'] ?? null) || mb_stripos($building['nama'], trim($filters['q'])) !== false))->values();

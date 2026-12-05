@@ -32,7 +32,7 @@ class FacilitySelectionTest extends TestCase
 
     private function roomFields(Gedung $building, array $ids): array
     {
-        return ['gedung_id' => $building->id_gedung, 'nomor_kamar' => '1A.02', 'lantai' => 1, 'tipe_kamar' => 'Standar', 'kapasitas_bed' => 2, 'status' => 'tersedia', 'fasilitas_present' => 1, 'fasilitas' => $ids];
+        return ['gedung_id' => $building->id_gedung, 'nomor_kamar' => '1A.02', 'lantai' => 1, 'tipe_kamar' => 'Standar', 'kapasitas_bed' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun', 'status' => 'tersedia', 'fasilitas_present' => 1, 'fasilitas' => $ids];
     }
 
     private function buildingFields(array $ids): array
@@ -62,7 +62,7 @@ class FacilitySelectionTest extends TestCase
         foreach ([route('gedung.create'), route('gedung.edit', $building)] as $url) {
             $this->get($url)->assertOk()->assertSee('Dispenser Air')->assertSee('data-facility-selector', false)->assertSee('data-facility-dialog', false)->assertSee('Pilih semua');
         }
-        $this->get(route('kamar.create'))->assertOk()->assertViewHas('facilityOptions', fn ($items) => $items->isEmpty());
+        $this->get(route('kamar.create', ['gedung_id' => $building->id_gedung]))->assertOk()->assertViewHas('facilityOptions', fn ($items) => $items->isEmpty());
         $this->get(route('kamar.edit', $room))->assertOk()->assertViewHas('facilityOptions', fn ($items) => $items->isEmpty());
         $roomChoice = $this->postJson(route('pilihan-fasilitas.store'), ['nama_fasilitas' => 'Dispenser Air', 'lingkup' => 'kamar'])->assertCreated()->json('id');
         $this->assertNotSame($id, $roomChoice);
@@ -210,7 +210,7 @@ class FacilitySelectionTest extends TestCase
         $this->assertSame($room->id_kamar, $inventory->fresh()->id_kamar);
     }
 
-    public function test_forms_start_with_seven_building_and_eight_room_choices_and_keep_custom_additions_separate(): void
+    public function test_forms_start_with_workbook_choices_and_keep_custom_additions_separate(): void
     {
         $building = $this->building();
         $room = $this->room($building);
@@ -219,19 +219,19 @@ class FacilitySelectionTest extends TestCase
         $this->seed(PilihanFasilitasSeeder::class);
         $this->actingAs($this->user());
         foreach ([route('gedung.create'), route('gedung.edit', $building)] as $url) {
-            $this->get($url)->assertOk()->assertViewHas('facilityOptions', fn ($items) => $items->count() === 7)
-                ->assertSee('Dapur / Pantry')->assertDontSee('AC Pendingin Ruangan')->assertDontSee('Nama inventaris lama');
+            $this->get($url)->assertOk()->assertViewHas('facilityOptions', fn ($items) => $items->count() === 1)
+                ->assertSee('Kamar Mandi Luar')->assertDontSee('AC Pendingin Ruangan')->assertDontSee('Nama inventaris lama');
         }
-        foreach ([route('kamar.create'), route('kamar.edit', $room)] as $url) {
-            $this->get($url)->assertOk()->assertViewHas('facilityOptions', fn ($items) => $items->count() === 8)
-                ->assertSee('AC Pendingin Ruangan')->assertDontSee('Dapur / Pantry')->assertDontSee('Fasilitas khusus lama');
+        foreach ([route('kamar.create', ['gedung_id' => $building->id_gedung]), route('kamar.edit', $room)] as $url) {
+            $this->get($url)->assertOk()->assertViewHas('facilityOptions', fn ($items) => $items->count() === 11)
+                ->assertSee('Full Furniture')->assertDontSee('Dapur / Pantry')->assertDontSee('Fasilitas khusus lama');
         }
         $this->postJson(route('pilihan-fasilitas.store'), ['nama_fasilitas' => 'Dispenser khusus', 'lingkup' => 'gedung'])->assertCreated();
-        $this->get(route('gedung.create'))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 8)->assertSee('Dispenser khusus');
-        $this->get(route('kamar.create'))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 8)->assertDontSee('Dispenser khusus');
+        $this->get(route('gedung.create'))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 2)->assertSee('Dispenser khusus');
+        $this->get(route('kamar.create', ['gedung_id' => $building->id_gedung]))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 11)->assertDontSee('Dispenser khusus');
         $this->postJson(route('pilihan-fasilitas.store'), ['nama_fasilitas' => 'Nama inventaris lama', 'lingkup' => 'kamar'])->assertCreated()->assertJsonPath('id', $hiddenChoice->id_fasilitas);
-        $this->get(route('kamar.create'))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 9)->assertSee('Nama inventaris lama');
-        $this->get(route('gedung.create'))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 8)->assertDontSee('Nama inventaris lama');
+        $this->get(route('kamar.create', ['gedung_id' => $building->id_gedung]))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 12)->assertSee('Nama inventaris lama');
+        $this->get(route('gedung.create'))->assertViewHas('facilityOptions', fn ($items) => $items->count() === 2)->assertDontSee('Nama inventaris lama');
         $this->put(route('kamar.update', $room), $this->roomFields($building, []))->assertSessionHasNoErrors();
         $this->assertTrue($legacy->fresh()->aktif);
         $this->assertSame('Rusak Berat', $legacy->fresh()->kondisi);

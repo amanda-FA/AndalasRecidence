@@ -26,7 +26,7 @@ class TeknisiKerusakanBackendTest extends TestCase
     private function defaultViewData(array $extra = []): array
     {
         return array_merge([
-            'errors' => new ViewErrorBag(),
+            'errors' => new ViewErrorBag,
         ], $extra);
     }
 
@@ -145,7 +145,7 @@ class TeknisiKerusakanBackendTest extends TestCase
             'teknisi' => (object) ['nama_lengkap' => 'Teknisi Uji'],
         ]));
 
-        $view->assertSee('Belum ada laporan kerusakan fasilitas yang ditugaskan atau masuk saat ini.');
+        $view->assertSee('Belum ada laporan yang ditugaskan kepada Anda.');
     }
 
     /**
@@ -185,10 +185,8 @@ class TeknisiKerusakanBackendTest extends TestCase
 
         $editView->assertSee('teknisi/laporan-kerusakan/101/status');
         $editView->assertSee('value="PUT"', false);
-        $editView->assertSee('Menunggu selang fleksibel 5/8 inch');
-        $editView->assertSee('Lihat Bukti Perbaikan');
-        $editView->assertSee('modal-peringatan-status');
-        $editView->assertDontSee('alert(');
+        $editView->assertSee('Mulai Pengerjaan')->assertSee('Foto Bukti Pengerjaan')->assertSee('Simpan &amp; Lanjutkan', false);
+        $editView->assertDontSee('<select name="status_perbaikan"', false);
 
         $pkView = $this->view('teknisi.kerusakan.print-pk', $this->defaultViewData([
             'report' => $dummyReport,
@@ -223,8 +221,8 @@ class TeknisiKerusakanBackendTest extends TestCase
             $teknisiA = Pengguna::create([
                 'id_role' => $roleTeknisi->id_role,
                 'nama_lengkap' => 'Teknisi Integrasi A',
-                'email' => 'teknisi.integrasi.a.' . uniqid() . '@unand.ac.id',
-                'username' => 'tek_int_a_' . uniqid(),
+                'email' => 'teknisi.integrasi.a.'.uniqid().'@unand.ac.id',
+                'username' => 'tek_int_a_'.uniqid(),
                 'no_hp' => '081200001111',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -233,8 +231,8 @@ class TeknisiKerusakanBackendTest extends TestCase
             $teknisiB = Pengguna::create([
                 'id_role' => $roleTeknisi->id_role,
                 'nama_lengkap' => 'Teknisi Integrasi B',
-                'email' => 'teknisi.integrasi.b.' . uniqid() . '@unand.ac.id',
-                'username' => 'tek_int_b_' . uniqid(),
+                'email' => 'teknisi.integrasi.b.'.uniqid().'@unand.ac.id',
+                'username' => 'tek_int_b_'.uniqid(),
                 'no_hp' => '081200002222',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -243,8 +241,8 @@ class TeknisiKerusakanBackendTest extends TestCase
             $client = Pengguna::create([
                 'id_role' => $roleClient->id_role,
                 'nama_lengkap' => 'Mahasiswa Pelapor Uji',
-                'email' => 'client.uji.' . uniqid() . '@unand.ac.id',
-                'username' => 'cli_uji_' . uniqid(),
+                'email' => 'client.uji.'.uniqid().'@unand.ac.id',
+                'username' => 'cli_uji_'.uniqid(),
                 'no_hp' => '081200003333',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -282,6 +280,9 @@ class TeknisiKerusakanBackendTest extends TestCase
                 'id_pengguna' => $teknisiB->id_pengguna,
             ]);
 
+            $laporan->update(['status_perbaikan' => 'ditugaskan']);
+            PenugasanPerbaikan::create(['id_laporan' => $laporan->id_laporan, 'id_pengguna' => $teknisiA->id_pengguna, 'aktif' => true, 'waktu_penugasan' => now()]);
+
             // Client ditolak mengakses halaman teknisi
             $this->actingAs($client)->get(route('teknisi.kerusakan.index'))->assertForbidden();
 
@@ -303,29 +304,15 @@ class TeknisiKerusakanBackendTest extends TestCase
                     'status_perbaikan' => 'selesai',
                 ])->assertNotFound();
 
-            // Ubah status ke Tertunda tanpa alasan -> gagal validasi
-            $this->actingAs($teknisiA)
-                ->from(route('teknisi.kerusakan.edit-status', $laporan->id_laporan))
-                ->put(route('teknisi.kerusakan.update-status', $laporan->id_laporan), [
-                    'status_perbaikan' => 'tertunda',
-                    'alasan_tertunda' => '',
-                ])
-                ->assertRedirect(route('teknisi.kerusakan.edit-status', $laporan->id_laporan))
-                ->assertSessionHasErrors('alasan_tertunda');
-
-            // Ubah status ke Tertunda dengan alasan -> tersimpan ke laporan_kerusakan, penugasan_perbaikan, dan riwayat_perbaikan
-            $this->actingAs($teknisiA)
-                ->put(route('teknisi.kerusakan.update-status', $laporan->id_laporan), [
-                    'status_perbaikan' => 'tertunda',
-                    'alasan_tertunda' => 'Menunggu selang drainase baru',
-                    'catatan' => 'Unit dimatikan sementara.',
-                ])
-                ->assertRedirect(route('teknisi.kerusakan.index'))
-                ->assertSessionHas('success');
-
-            $laporan->refresh();
-            $this->assertSame('tertunda', $laporan->status_perbaikan);
-            $this->assertSame($fotoAwalPath, $laporan->foto); // Foto awal Client TIDAK tertimpa!
+            $this->actingAs($teknisiA)->put(route('teknisi.kerusakan.update-status', $laporan->id_laporan), [
+                'status_perbaikan' => 'selesai', 'bukti_perbaikan' => UploadedFile::fake()->createWithContent('awal.png', file_get_contents(public_path('images/logo_unand.png'))),
+            ])->assertSessionHasErrors('status_perbaikan');
+            $this->put(route('teknisi.kerusakan.update-status', $laporan->id_laporan), [
+                'status_perbaikan' => 'dalam_pengerjaan', 'catatan' => 'Pemeriksaan awal.',
+                'bukti_perbaikan' => UploadedFile::fake()->createWithContent('proses.png', file_get_contents(public_path('images/logo_unand.png'))),
+            ])->assertSessionHasNoErrors();
+            $this->assertSame('dalam_pengerjaan', $laporan->fresh()->status_perbaikan);
+            $this->assertSame($fotoAwalPath, $laporan->fresh()->foto);
 
             // Ubah status ke Selesai dengan unggah bukti perbaikan
             $buktiFile = UploadedFile::fake()->createWithContent('bukti.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB1sAAAAASUVORK5CYII='));
@@ -335,14 +322,14 @@ class TeknisiKerusakanBackendTest extends TestCase
                     'catatan' => 'Selang baru sudah dipasang dan AC kembali dingin.',
                     'bukti_perbaikan' => $buktiFile,
                 ])
-                ->assertRedirect(route('teknisi.kerusakan.index'))
+                ->assertRedirect(route('teknisi.kerusakan.show', $laporan->id_laporan))
                 ->assertSessionHas('success');
 
             $laporan->refresh();
             $fasilitas->refresh();
             $this->assertSame('selesai', $laporan->status_perbaikan);
             $this->assertNotNull($laporan->tanggal_selesai);
-            $this->assertSame('Baik', $fasilitas->kondisi);
+            $this->assertSame('Dalam Perbaikan', $fasilitas->kondisi); // Tiket B pada fasilitas sama masih aktif.
             $this->assertSame($fotoAwalPath, $laporan->foto); // Foto kondisi awal tetap utuh
 
             $penugasan = PenugasanPerbaikan::where('id_laporan', $laporan->id_laporan)->first();
@@ -362,9 +349,8 @@ class TeknisiKerusakanBackendTest extends TestCase
             $this->actingAs($teknisiA)
                 ->put(route('teknisi.kerusakan.update-status', $laporan->id_laporan), [
                     'status_perbaikan' => 'dalam_pengerjaan',
-                ])
-                ->assertRedirect(route('teknisi.kerusakan.index'))
-                ->assertSessionHas('error');
+                    'bukti_perbaikan' => UploadedFile::fake()->createWithContent('ulang.png', file_get_contents(public_path('images/logo_unand.png'))),
+                ])->assertSessionHasErrors('status_perbaikan');
 
             $laporan->refresh();
             $this->assertSame('selesai', $laporan->status_perbaikan);

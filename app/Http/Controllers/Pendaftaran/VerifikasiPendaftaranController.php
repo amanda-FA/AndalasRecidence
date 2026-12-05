@@ -3,49 +3,78 @@
 namespace App\Http\Controllers\Pendaftaran;
 
 use App\Http\Controllers\Controller;
-use App\Models\{BerkasPendaftaran, Gedung, JenisBerkas, JenisClient, PendaftaranHunian, PeriodePendaftaran};
+use App\Models\BerkasPendaftaran;
+use App\Models\Gedung;
+use App\Models\JenisBerkas;
+use App\Models\JenisClient;
+use App\Models\PendaftaranHunian;
+use App\Models\PeriodePendaftaran;
+use App\Services\PaymentClearanceService;
+use App\Services\PembayaranService;
 use App\Services\RegistrationVerificationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\{DB, Storage};
-use Illuminate\Validation\{Rule, ValidationException};
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class VerifikasiPendaftaranController extends Controller
 {
-    public const STATUSES = ['menunggu_verifikasi' => 'Menunggu Verifikasi', 'perlu_perbaikan' => 'Perlu Perbaikan', 'terverifikasi' => 'Terverifikasi', 'ditolak' => 'Ditolak', 'batal' => 'Batal'];
+    public const STATUSES = ['menunggu_pembayaran' => 'Menunggu Pembayaran', 'menunggu_verifikasi' => 'Menunggu Verifikasi', 'perlu_perbaikan' => 'Perlu Perbaikan', 'terverifikasi' => 'Terverifikasi', 'ditolak' => 'Ditolak', 'batal' => 'Batal'];
 
     public function index(Request $request)
     {
         $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'jenis' => ['nullable', 'integer', 'exists:jenis_client,id_jenis_client'], 'periode' => ['nullable', 'integer', 'exists:periode_pendaftaran,id_periode'], 'status' => ['nullable', Rule::in([...array_keys(self::STATUSES), 'ditolak_batal'])]]);
-        $query = PendaftaranHunian::with(['client.pengguna', 'client.jenisClient', 'periode', 'tipeKamar', 'kamar.gedung', 'kamar.tipeKamar', 'penempatanKamars.kamar.gedung', 'penempatanKamars.kamar.tipeKamar']);
-        if ($filters['q'] ?? null) $query->where(fn ($q) => $q->whereHas('client.pengguna', fn ($u) => $u->where('nama_lengkap', 'like', '%'.$filters['q'].'%'))->orWhere('id_pendaftaran', $filters['q']));
-        if ($filters['jenis'] ?? null) $query->whereHas('client', fn ($q) => $q->where('id_jenis_client', $filters['jenis']));
-        if ($filters['periode'] ?? null) $query->where('id_periode', $filters['periode']);
+        $query = PendaftaranHunian::where('status_pendaftaran', '!=', 'menunggu_pembayaran')->with(['client.pengguna', 'client.jenisClient', 'periode', 'gedung', 'tipeKamar', 'kamar.gedung', 'kamar.tipeKamar', 'penempatanKamars.kamar.gedung', 'penempatanKamars.kamar.tipeKamar']);
+        if ($filters['q'] ?? null) {
+            $query->where(fn ($q) => $q->whereHas('client.pengguna', fn ($u) => $u->where('nama_lengkap', 'like', '%'.$filters['q'].'%'))->orWhere('id_pendaftaran', $filters['q']));
+        }
+        if ($filters['jenis'] ?? null) {
+            $query->whereHas('client', fn ($q) => $q->where('id_jenis_client', $filters['jenis']));
+        }
+        if ($filters['periode'] ?? null) {
+            $query->where('id_periode', $filters['periode']);
+        }
         $counts = (clone $query)->reorder()->select('status_pendaftaran')->selectRaw('COUNT(*) AS total')->groupBy('status_pendaftaran')->pluck('total', 'status_pendaftaran');
         if ($filters['status'] ?? null) {
-            if ($filters['status'] === 'ditolak_batal') $query->whereIn('status_pendaftaran', ['ditolak','batal']);
-            elseif ($filters['status'] === 'menunggu_verifikasi') $query->whereIn('status_pendaftaran', ['menunggu_verifikasi','menunggu','diajukan']);
-            else $query->where('status_pendaftaran', $filters['status']);
+            if ($filters['status'] === 'ditolak_batal') {
+                $query->whereIn('status_pendaftaran', ['ditolak', 'batal']);
+            } elseif ($filters['status'] === 'menunggu_verifikasi') {
+                $query->whereIn('status_pendaftaran', ['menunggu_verifikasi', 'menunggu', 'diajukan']);
+            } else {
+                $query->where('status_pendaftaran', $filters['status']);
+            }
         }
+
         return view('verifikasi-pendaftaran.index', [
             'waiting' => (clone $query)->whereIn('status_pendaftaran', RegistrationVerificationService::PENDING)
                 ->orderBy('tanggal_daftar')->orderBy('id_pendaftaran')->paginate(10, ['*'], 'antrean_page')->withQueryString()->fragment('verification-waiting'),
             'history' => (clone $query)->whereNotIn('status_pendaftaran', RegistrationVerificationService::PENDING)
                 ->orderByRaw('COALESCE(tanggal_verifikasi, tanggal_daftar) DESC')->orderByDesc('id_pendaftaran')
                 ->paginate(10, ['*'], 'riwayat_page')->withQueryString()->fragment('verification-history'),
-            'counts' => $counts, 'statuses' => self::STATUSES + ['ditolak_batal' => 'Ditolak / Batal'], 'kinds' => JenisClient::all(), 'periods' => PeriodePendaftaran::orderByDesc('tanggal_buka')->get(), 
+            'counts' => $counts, 'statuses' => array_diff_key(self::STATUSES, ['menunggu_pembayaran' => true]) + ['ditolak_batal' => 'Ditolak / Batal'], 'kinds' => JenisClient::all(), 'periods' => PeriodePendaftaran::orderByDesc('tanggal_buka')->get(),
         ]);
     }
 
-    public function show(PendaftaranHunian $pendaftaran)
+    public function show(Request $request, PendaftaranHunian $pendaftaran)
     {
-        $pendaftaran->load(['client.pengguna', 'client.jenisClient', 'periode', 'tipeKamar', 'kamar.gedung', 'kamar.tipeKamar', 'admin', 'berkasPendaftarans.jenisBerkas', 'penempatanKamars.kamar.gedung']);
-        return view('verifikasi-pendaftaran.show', ['registration' => $pendaftaran, 'types' => JenisBerkas::all(), 'statuses' => self::STATUSES]);
+        $pendaftaran->load(['client.pengguna', 'client.jenisClient', 'periode', 'gedung', 'tipeKamar', 'kamar.gedung', 'kamar.tipeKamar', 'admin', 'berkasPendaftarans.jenisBerkas', 'penempatanKamars.kamar.gedung']);
+
+        $clearance = app(PaymentClearanceService::class)->summary($pendaftaran);
+        $paymentLetter = app(PaymentClearanceService::class)->sync($pendaftaran);
+        $pendaftaran->refresh();
+
+        return view($request->boolean('modal') ? 'verifikasi-pendaftaran._detail' : 'verifikasi-pendaftaran.show', ['readOnly' => $request->boolean('modal'), 'clearance' => $clearance, 'paymentLetter' => $paymentLetter, 'registration' => $pendaftaran, 'types' => JenisBerkas::all(), 'statuses' => self::STATUSES, 'paymentReady' => app(PembayaranService::class)->readyForVerification($pendaftaran)]);
     }
 
-    public function document(PendaftaranHunian $pendaftaran, BerkasPendaftaran $berkas)
+    public function document(Request $request, PendaftaranHunian $pendaftaran, BerkasPendaftaran $berkas)
     {
         abort_unless($berkas->id_pendaftaran === $pendaftaran->id_pendaftaran, 404);
         abort_unless(Storage::disk('local')->exists($berkas->path_file), 404);
+        if ($request->boolean('download')) {
+            return Storage::disk('local')->download($berkas->path_file, 'REG-'.$pendaftaran->id_pendaftaran.'-berkas-'.$berkas->id_berkas.'.'.pathinfo($berkas->path_file, PATHINFO_EXTENSION), ['Cache-Control' => 'private, no-store']);
+        }
+
         return response()->file(Storage::disk('local')->path($berkas->path_file), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
@@ -61,69 +90,72 @@ class VerifikasiPendaftaranController extends Controller
             }
             $document->update($data);
         });
+
         return redirect()->route('verifikasi-pendaftaran.show', $pendaftaran)->with('success', 'Jenis berkas lama berhasil disimpan.');
     }
 
     public function verify(PendaftaranHunian $pendaftaran)
     {
+        if ($pendaftaran->status_pendaftaran === 'menunggu_pembayaran') {
+            throw ValidationException::withMessages(['pembayaran' => 'Pembayaran Client belum selesai.']);
+        }
         if (! in_array($pendaftaran->status_pendaftaran, RegistrationVerificationService::PENDING, true)) {
             throw ValidationException::withMessages(['verifikasi' => 'Pendaftaran sudah diproses. Muat ulang halaman.']);
         }
-        if ($pendaftaran->client->requiresAdminPlacement()) return redirect()->route('verifikasi-pendaftaran.penempatan', $pendaftaran);
-        return redirect()->route('verifikasi-pendaftaran.jadwal', $pendaftaran);
+        if (! app(PembayaranService::class)->readyForVerification($pendaftaran)) {
+            throw ValidationException::withMessages(['pembayaran' => 'Pembayaran Client belum selesai.']);
+        }
+
+        return redirect()->route('verifikasi-pendaftaran.penempatan', $pendaftaran);
     }
 
     public function schedule(PendaftaranHunian $pendaftaran)
     {
-        abort_if($pendaftaran->client->requiresAdminPlacement(), 403);
-        if (! in_array($pendaftaran->status_pendaftaran, RegistrationVerificationService::PENDING, true)) return redirect()->route('verifikasi-pendaftaran.show', $pendaftaran)->with('error', 'Pendaftaran sudah diproses.');
-        $pendaftaran->load(['client.pengguna', 'client.jenisClient', 'kamar.gedung', 'kamar.tipeKamar']);
-        if (! $pendaftaran->kamar) return redirect()->route('verifikasi-pendaftaran.show', $pendaftaran)->with('error', 'Pilihan kamar client belum tercatat.');
-        return view('verifikasi-pendaftaran.jadwal', [
-            'registration' => $pendaftaran,
-            'start' => $pendaftaran->tanggal_masuk?->toDateString() ?? today()->toDateString(),
-            'end' => $pendaftaran->rencana_keluar?->toDateString() ?? today()->addMonths(6)->toDateString(),
-        ]);
+        return redirect()->route('verifikasi-pendaftaran.penempatan', $pendaftaran);
     }
 
     public function saveSchedule(Request $request, PendaftaranHunian $pendaftaran, RegistrationVerificationService $service)
     {
-        abort_if($pendaftaran->client->requiresAdminPlacement(), 403);
-        $request->validate(['id_kamar' => ['prohibited'], 'id_gedung' => ['prohibited'], 'nomor_bed' => ['prohibited'], 'pilihan_bed' => ['prohibited']]);
-        $data = $this->validatedSchedule($request);
-        $service->verify($pendaftaran, $request->user()->id_pengguna, $data);
-        return redirect()->route('verifikasi-pendaftaran.index')->with('success', 'Pendaftaran berhasil diverifikasi dan jadwal hunian berhasil disimpan.');
+        return $this->assign($request, $pendaftaran, $service);
     }
 
     public function placement(Request $request, PendaftaranHunian $pendaftaran, RegistrationVerificationService $service)
     {
-        abort_unless($pendaftaran->client->requiresAdminPlacement(), 403);
-        if (! in_array($pendaftaran->status_pendaftaran, RegistrationVerificationService::PENDING, true)) return redirect()->route('verifikasi-pendaftaran.show', $pendaftaran)->with('error', 'Pendaftaran sudah diproses.');
+        if (! in_array($pendaftaran->status_pendaftaran, RegistrationVerificationService::PENDING, true)) {
+            return redirect()->route('verifikasi-pendaftaran.show', $pendaftaran)->with('error', 'Pendaftaran sudah diproses.');
+        }
         $input = $request->validate(['id_gedung' => ['nullable', 'integer', 'exists:gedung,id_gedung'], 'tanggal_masuk' => ['nullable', 'date'], 'rencana_keluar' => ['nullable', 'date', 'after_or_equal:tanggal_masuk'], 'tersedia' => ['nullable', 'boolean']]);
-        $start = $input['tanggal_masuk'] ?? today()->toDateString();
-        $end = $input['rencana_keluar'] ?? today()->addMonths(6)->toDateString();
+        $start = $pendaftaran->client->canChooseRoom() && $pendaftaran->tanggal_masuk ? $pendaftaran->tanggal_masuk->toDateString() : ($input['tanggal_masuk'] ?? today()->toDateString());
+        $end = $pendaftaran->client->canChooseRoom() && $pendaftaran->rencana_keluar ? $pendaftaran->rencana_keluar->toDateString() : ($input['rencana_keluar'] ?? today()->addMonths(6)->toDateString());
         $buildings = Gedung::whereIn('jenis_penghuni', $service->allowedBuildingTypes($pendaftaran->client))
             ->where(function ($q) use ($pendaftaran) {
-                $q->whereDoesntHave('eligibleJenisClients')
-                    ->orWhereHas('eligibleJenisClients', fn ($jc) => $jc->where('jenis_client.id_jenis_client', $pendaftaran->client->id_jenis_client));
+                $q->whereHas('eligibleJenisClients', fn ($jc) => $jc->where('jenis_client.id_jenis_client', $pendaftaran->client->id_jenis_client));
             })
+            ->when($pendaftaran->client->canChooseRoom(), fn ($q) => $q->whereKey($pendaftaran->id_gedung ?? $pendaftaran->kamar?->id_gedung))
             ->whereHas('kamars')
             ->orderBy('nama_gedung')
             ->get();
         $building = $buildings->firstWhere('id_gedung', $input['id_gedung'] ?? null) ?? $buildings->first();
-        $rooms = $building ? $building->kamars()->with('tipeKamar')->orderBy('nomor_kamar')->get()->map(function ($room) use ($service, $start, $end) {
+        $rooms = $building ? $building->kamars()->when($pendaftaran->client->canChooseRoom(), fn ($q) => $q->where('id_tipeKamar', $pendaftaran->id_tipeKamar))->with(['tipeKamar', 'beds'])->orderBy('nomor_kamar')->get()->map(function ($room) use ($service, $start, $end) {
             $room->setAttribute('occupied_beds', $service->occupiedBeds($room, $start, $end));
+            $operational = $room->beds->where('nomor_bed', '<=', $room->kapasitas_bed)
+                ->where('status_operasional', 'layak')->pluck('nomor_bed')->all();
+            $room->setAttribute('available_beds', $room->status_kamar === 'tersedia' && ! $room->unrecorded_beds
+                ? array_values(array_diff($operational, $room->occupied_beds)) : []);
+
             return $room;
         }) : collect();
-        if ($request->boolean('tersedia')) $rooms = $rooms->filter(fn ($room) => $room->status_kamar === 'tersedia' && count($room->occupied_beds) < ($room->getRelation('tipeKamar')?->kapasitas ?? 0));
+        if ($request->boolean('tersedia')) {
+            $rooms = $rooms->filter(fn ($room) => count($room->available_beds) > 0);
+        }
+
         return view('verifikasi-pendaftaran.penempatan', ['registration' => $pendaftaran, 'buildings' => $buildings, 'building' => $building, 'groups' => $rooms->groupBy('id_tipeKamar'), 'start' => $start, 'end' => $end,
-            'hasAvailableBed' => $rooms->contains(fn ($room) => $room->status_kamar === 'tersedia' && count($room->occupied_beds) < ($room->getRelation('tipeKamar')?->kapasitas ?? 0)),
+            'hasAvailableBed' => $rooms->contains(fn ($room) => count($room->available_beds) > 0),
         ]);
     }
 
     public function assign(Request $request, PendaftaranHunian $pendaftaran, RegistrationVerificationService $service)
     {
-        abort_unless($pendaftaran->client->requiresAdminPlacement(), 403);
         $request->validate(['pilihan_bed' => ['nullable', 'regex:/^\d+:\d+$/']]);
         if ($request->filled('pilihan_bed')) {
             [$room, $bed] = explode(':', $request->input('pilihan_bed'));
@@ -132,35 +164,41 @@ class VerifikasiPendaftaranController extends Controller
         $roomData = $request->validate([
             'id_gedung' => ['required', 'integer', 'exists:gedung,id_gedung'], 'id_kamar' => ['required', 'integer', 'exists:kamar,id_kamar'], 'nomor_bed' => ['required', 'integer', 'min:1'],
         ]);
-        $data = $roomData + $this->validatedSchedule($request);
+        $data = $roomData + $this->validatedSchedule($request, $pendaftaran);
         $service->verify($pendaftaran, $request->user()->id_pengguna, $data);
+
         return redirect()->route('verifikasi-pendaftaran.index')->with('success', 'Pendaftaran terverifikasi dan penempatan kamar berhasil disimpan.');
     }
 
-    private function validatedSchedule(Request $request): array
+    private function validatedSchedule(Request $request, ?PendaftaranHunian $pendaftaran = null): array
     {
         $data = $request->validate([
-            'tanggal_masuk' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'], 'rencana_keluar' => ['required', 'date_format:Y-m-d', 'after:tanggal_masuk'],
+            'tanggal_masuk' => ['required', 'date_format:Y-m-d', ...($pendaftaran?->client->canChooseRoom() && $pendaftaran->tanggal_masuk ? [] : ['after_or_equal:today'])], 'rencana_keluar' => ['required', 'date_format:Y-m-d', 'after:tanggal_masuk'],
             'jadwal_kunci_mulai' => ['required', 'date_format:Y-m-d\TH:i', 'after_or_equal:today'], 'jadwal_kunci_selesai' => ['required', 'date_format:Y-m-d\TH:i', 'after:jadwal_kunci_mulai'],
-            'lokasi_kunci' => ['required', 'string', 'max:255'], 'penanggung_jawab' => ['required', 'string', 'max:150'], 'kontak_penanggung_jawab' => ['required', 'string', 'max:30'],
+            'lokasi_kunci' => ['nullable', 'string', 'max:255'], 'penanggung_jawab' => ['required', 'string', 'max:150'], 'kontak_penanggung_jawab' => ['required', 'string', 'regex:/\A[0-9]{11,13}\z/'],
         ]);
         if (substr($data['jadwal_kunci_mulai'], 0, 10) < $data['tanggal_masuk'] || substr($data['jadwal_kunci_selesai'], 0, 10) > $data['rencana_keluar']) {
             throw ValidationException::withMessages(['jadwal_kunci_mulai' => 'Jadwal pengambilan kunci harus berada dalam periode hunian.']);
         }
+        $data['lokasi_kunci'] = $data['lokasi_kunci'] ?? '';
+
         return $data;
     }
 
     public function decision(Request $request, PendaftaranHunian $pendaftaran)
     {
-        $data = $request->validate(['status' => ['required', Rule::in(['perlu_perbaikan', 'ditolak'])], 'catatan' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate(['status' => ['required', Rule::in(['perlu_perbaikan'])], 'catatan' => ['required', 'string', 'max:2000']]);
         DB::transaction(function () use ($request, $pendaftaran, $data) {
             $record = PendaftaranHunian::whereKey($pendaftaran->id_pendaftaran)->lockForUpdate()->firstOrFail();
-            if (! in_array($record->status_pendaftaran, RegistrationVerificationService::PENDING, true)) throw ValidationException::withMessages(['status' => 'Pendaftaran sudah diproses.']);
+            if (! in_array($record->status_pendaftaran, RegistrationVerificationService::PENDING, true)) {
+                throw ValidationException::withMessages(['status' => 'Pendaftaran sudah diproses.']);
+            }
             $record->update(['status_pendaftaran' => $data['status'], 'catatan_verifikasi' => $data['catatan'], 'id_admin' => $request->user()->id_pengguna, 'tanggal_verifikasi' => now()]);
         });
         if ($data['status'] === 'perlu_perbaikan') {
             return redirect()->route('verifikasi-pendaftaran.index')->with('success', 'Pendaftaran berhasil dikembalikan.');
         }
+
         return back()->with('success', 'Hasil pemeriksaan berhasil disimpan.');
     }
 }

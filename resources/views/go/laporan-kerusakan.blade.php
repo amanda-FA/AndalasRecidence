@@ -7,6 +7,8 @@
         <span class="material-symbols-outlined text-secondary text-[22px]">build</span>
         <span class="font-title-md text-title-md">Master Tiket Kerusakan</span>
     </div>
+@include('partials.repair-timeline-dialog')
+<script type="application/json" data-repair-records>@json($tikets->values())</script>
 @endsection
 
 @section('content')
@@ -91,7 +93,7 @@
                         <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Lokasi</th>
                         <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Tanggal</th>
                         <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Teknisi</th>
-                        <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Status</th>
+                        <th class="font-label-md text-label-md text-on-surface-variant px-space-md py-space-sm text-left">Status</th><th class="p-4">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-outline-variant/20">
@@ -124,11 +126,11 @@
                                 <span class="font-label-md text-[12px] px-3 py-1 rounded-full inline-block {{ $statusColor }}">
                                     {{ $statusLabel }}
                                 </span>
-                            </td>
+                            </td><td class="p-4">@if(is_array($tiket) && isset($tiket['id_laporan']))<button type="button" data-open-repair="{{ $tiket['id_laporan'] }}" aria-label="Detail laporan {{ $noTiket }}" class="w-10 h-10 rounded-full text-secondary inline-flex items-center justify-center">@include('partials.detail-icon')</button>@endif</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="p-space-2xl text-center">
+                            <td colspan="7" class="p-space-2xl text-center">
                                 <span class="material-symbols-outlined text-on-surface-variant/50 text-[48px] block mb-space-sm">inbox</span>
                                 <span class="font-body-md text-body-md text-on-surface-variant">Belum ada tiket kerusakan tercatat.</span>
                             </td>
@@ -139,4 +141,6 @@
         </div>
     </div>
 </div>
+@include('partials.repair-timeline-dialog')
+<script type="application/json" data-repair-records>@json($tikets->values())</script>
 @endsection

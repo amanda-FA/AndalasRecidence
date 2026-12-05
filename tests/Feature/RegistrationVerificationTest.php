@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\{BerkasPendaftaran, Client, Gedung, JenisBerkas, JenisClient, Kamar, PendaftaranHunian, Pengguna, PenempatanKamar, PeriodePendaftaran, Role, TipeKamar};
-use Database\Seeders\{JenisBerkasSeeder, JenisClientSeeder, VerifikasiPendaftaranDemoSeeder};
+use Database\Seeders\{JenisBerkasSeeder, JenisClientSeeder};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -28,7 +28,8 @@ class RegistrationVerificationTest extends TestCase
         $this->admin = $this->user('Admin Layanan');
         $type = TipeKamar::create(['nama_tipe' => 'Standar Dua', 'kapasitas' => 2, 'tarif' => 1000000]);
         foreach (['putra' => 'Gedung Asrama Menpera (D)', 'putri' => 'Gedung Asrama Oren (F)'] as $gender => $name) {
-            $building = Gedung::create(['nama_gedung' => $name, 'jenis_penghuni' => $gender, 'jumlah_lantai' => 2]);
+            $building = Gedung::create(['nama_gedung' => $name, 'jenis_penghuni' => $gender, 'jumlah_lantai' => 2, 'lokasi_pengambilan_kunci' => 'Kantor Fasilitator']);
+            $building->eligibleJenisClients()->sync(JenisClient::pluck('id_jenis_client'));
             $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => $gender === 'putra' ? '101' : '201', 'lantai' => 1, 'status_kamar' => 'tersedia']);
             if ($gender === 'putra') $this->room = $room; else $this->femaleRoom = $room;
         }
@@ -44,13 +45,14 @@ class RegistrationVerificationTest extends TestCase
     private function registration(string $category = 'kipk', string $gender = 'laki-laki', bool $complete = true): PendaftaranHunian
     {
         $user = $this->user();
-        $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES[$category])->value('id_jenis_client'), 'jenis_kelamin' => $gender, 'status_KIPK' => $category === 'kipk']);
+        $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES[$category])->value('id_jenis_client'), 'nomor_identitas' => '2611502001', 'jenis_kelamin' => $gender, 'status_KIPK' => $category === 'kipk']);
         $registration = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_periode' => $this->period->id_periode, 'id_tipeKamar' => in_array($category, self::SELF_SELECTION, true) ? $this->room->id_tipeKamar : null, 'id_kamar' => in_array($category, self::SELF_SELECTION, true) ? $this->room->id_kamar : null, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_verifikasi']);
         if ($complete) foreach (JenisBerkas::all() as $type) {
             $path = 'pendaftaran/'.$registration->id_pendaftaran.'/'.$type->id_jenis_berkas.'.png';
             Storage::disk('local')->put($path, file_get_contents(public_path('images/logo_andalasresidence.png')));
             BerkasPendaftaran::create(['id_pendaftaran' => $registration->id_pendaftaran, 'id_jenis_berkas' => $type->id_jenis_berkas, 'path_file' => $path, 'tanggal_upload' => today()]);
         }
+        if (in_array($category, self::SELF_SELECTION, true)) \App\Models\Pembayaran::create(['id_pendaftaran' => $registration->id_pendaftaran, 'jumlah' => 1000000, 'metode_bayar' => 'virtual_account', 'status_pembayaran' => 'lunas', 'tanggal_bayar' => today()]);
         return $registration;
     }
 
@@ -62,19 +64,19 @@ class RegistrationVerificationTest extends TestCase
 
     private function scheduleData(): array
     {
-        return \Illuminate\Support\Arr::except($this->assignment(), ['id_gedung','id_kamar','nomor_bed']);
+        return $this->assignment();
     }
 
     private function applicant(string $category = 'reguler'): Pengguna
     {
         $user = $this->user();
-        Client::create(['id_pengguna' => $user->id_pengguna,'id_jenis_client' => JenisClient::where('jenis',JenisClient::CATEGORIES[$category])->value('id_jenis_client'),'jenis_kelamin' => 'laki-laki','status_KIPK' => $category === 'kipk']);
+        Client::create(['id_pengguna' => $user->id_pengguna,'id_jenis_client' => JenisClient::where('jenis',JenisClient::CATEGORIES[$category])->value('id_jenis_client'),'nomor_identitas' => '2611502001','jenis_kelamin' => 'laki-laki','status_KIPK' => $category === 'kipk']);
         return $user;
     }
 
     private function application(): array
     {
-        $data = ['id_periode' => $this->period->id_periode,'id_gedung' => $this->room->id_gedung,'id_tipeKamar' => $this->room->id_tipeKamar,'id_kamar' => $this->room->id_kamar,'nomor_identitas' => '2611502001','jenis_kelamin' => 'laki-laki','alamat_asal' => 'Padang','persetujuan' => 1,'berkas' => [],'id_jenis_berkas' => []];
+        $data = ['id_periode' => $this->period->id_periode,'id_gedung' => $this->room->id_gedung,'id_tipeKamar' => $this->room->id_tipeKamar,'tanggal_masuk' => today()->toDateString(), 'rencana_keluar' => today()->addMonth()->toDateString(), 'nomor_identitas' => '2611502001','jenis_kelamin' => 'laki-laki','alamat_asal' => 'Padang','persetujuan' => 1,'berkas' => [],'id_jenis_berkas' => []];
         foreach (JenisBerkas::all() as $kind) {
             $data['berkas'][$kind->id_jenis_berkas] = \Illuminate\Http\UploadedFile::fake()->createWithContent('dokumen.png',file_get_contents(public_path('images/logo_andalasresidence.png')));
             $data['id_jenis_berkas'][$kind->id_jenis_berkas] = $kind->id_jenis_berkas;
@@ -82,20 +84,22 @@ class RegistrationVerificationTest extends TestCase
         return $data;
     }
 
-    public function test_all_self_selection_categories_save_the_selected_room_and_verify_without_creating_a_placement(): void
+    public function test_all_self_selection_categories_save_building_and_type_then_admin_assigns_a_bed(): void
     {
         foreach (self::SELF_SELECTION as $category) {
+            $room = $this->room->replicate(); $room->nomor_kamar = 'ROOM-'.$category; $room->save(); $this->room = $room;
             $user = $this->applicant($category);
-            $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('name="id_kamar"',false)->assertSee('name="id_gedung"',false);
-            $this->post(route('pendaftaran.store'),$this->application())->assertSessionHasNoErrors();
-            $record = PendaftaranHunian::where('id_client',$user->client->id_client)->sole();
-            $this->assertSame($this->room->id_kamar,$record->id_kamar);
-            $this->assertSame($this->room->id_gedung,$record->kamar->id_gedung);
-            $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.verify',$record))->assertRedirect(route('verifikasi-pendaftaran.jadwal',$record));
-            $this->assertSame('menunggu_verifikasi',$record->fresh()->status_pendaftaran);
-            $this->post(route('verifikasi-pendaftaran.jadwal.store',$record),$this->scheduleData())->assertSessionHasNoErrors()->assertRedirect(route('verifikasi-pendaftaran.index'));
-            $this->assertSame('terverifikasi',$record->fresh()->status_pendaftaran);
-            $this->assertSame(0,$record->penempatanKamars()->count());
+            $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertDontSee('name="id_kamar"', false)->assertSee('name="id_gedung"', false);
+            $this->post(route('pendaftaran.store'), $this->application())->assertSessionHasNoErrors()->assertRedirect(route('pembayaran.index'));
+            $record = $user->client->pendaftaranHunians()->sole();
+            $this->assertNull($record->id_kamar);
+            $this->assertSame($this->room->id_gedung, $record->id_gedung);
+            $payment = app(\App\Services\PembayaranService::class)->terbitkanTagihan($record);
+            $payment->update(['status_pembayaran' => 'lunas', 'tanggal_bayar' => today()]);
+            $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.verify', $record))->assertRedirect(route('verifikasi-pendaftaran.penempatan', $record));
+            $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasNoErrors();
+            $this->assertSame('terverifikasi', $record->fresh()->status_pendaftaran);
+            $this->assertSame(1, $record->penempatanKamars()->count());
         }
     }
 
@@ -103,45 +107,43 @@ class RegistrationVerificationTest extends TestCase
     {
         $this->actingAs($this->applicant());
         $data = $this->application(); $data['id_gedung'] = $this->femaleRoom->id_gedung;
-        $this->post(route('pendaftaran.store'),$data)->assertSessionHasErrors('id_kamar');
+        $this->post(route('pendaftaran.store'), $data)->assertSessionHasErrors('id_tipeKamar');
         $data = $this->application(); $data['jenis_kelamin'] = 'perempuan';
-        $this->post(route('pendaftaran.store'),$data)->assertSessionHasErrors('id_kamar');
-        $anotherType = TipeKamar::create(['nama_tipe' => 'Tipe Berbeda','kapasitas' => 4,'tarif' => 2000000]);
-        $data = $this->application(); $data['id_tipeKamar'] = $anotherType->id_tipeKamar;
-        $this->post(route('pendaftaran.store'),$data)->assertSessionHasErrors('id_kamar');
+        $this->post(route('pendaftaran.store'), $data)->assertSessionHasErrors('jenis_kelamin');
+        $another = TipeKamar::create(['nama_tipe' => 'Premium', 'kapasitas' => 4, 'tarif' => 2000000]);
+        $data = $this->application(); $data['id_tipeKamar'] = $another->id_tipeKamar;
+        $this->post(route('pendaftaran.store'), $data)->assertSessionHasErrors('id_tipeKamar');
         $this->room->update(['status_kamar' => 'perbaikan']);
-        $this->post(route('pendaftaran.store'),$this->application())->assertSessionHasErrors('id_kamar');
-        $this->assertDatabaseCount('pendaftaran_hunian',0);
-        $this->assertSame([],Storage::disk('local')->allFiles());
+        $this->post(route('pendaftaran.store'), $this->application())->assertSessionHasErrors('id_tipeKamar');
+        $this->assertDatabaseCount('pendaftaran_hunian', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
-    public function test_regular_schedule_requires_complete_dates_key_details_and_keeps_the_clients_room(): void
+    public function test_all_assignments_require_room_bed_dates_and_key_details(): void
     {
         $record = $this->registration('reguler');
-        $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.jadwal.store',$record),[])
-            ->assertSessionHasErrors(['tanggal_masuk','rencana_keluar','jadwal_kunci_mulai','jadwal_kunci_selesai','lokasi_kunci','penanggung_jawab','kontak_penanggung_jawab']);
-        $this->assertSame('menunggu_verifikasi',$record->fresh()->status_pendaftaran);
-        $this->assertNull($record->fresh()->tanggal_masuk);
-        $bad = $this->scheduleData(); $bad['rencana_keluar'] = today()->subDay()->toDateString();
-        $this->post(route('verifikasi-pendaftaran.jadwal.store',$record),$bad)->assertSessionHasErrors('rencana_keluar');
-        $bad = $this->scheduleData(); $bad['tanggal_masuk'] = today()->addDay()->toDateString();
-        $this->post(route('verifikasi-pendaftaran.jadwal.store',$record),$bad)->assertSessionHasErrors('jadwal_kunci_mulai');
-        $forged = $this->scheduleData() + ['id_kamar' => $this->femaleRoom->id_kamar,'id_gedung' => $this->femaleRoom->id_gedung];
-        $this->post(route('verifikasi-pendaftaran.jadwal.store',$record),$forged)->assertSessionHasErrors(['id_kamar','id_gedung']);
-        $this->assertSame($this->room->id_kamar,$record->fresh()->id_kamar);
-        $this->assertDatabaseCount('penempatan_kamar',0);
+        $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.assign', $record), [])->assertSessionHasErrors(['id_gedung', 'id_kamar', 'nomor_bed']);
+        $this->post(route('verifikasi-pendaftaran.assign', $record), ['id_gedung' => $this->room->id_gedung, 'id_kamar' => $this->room->id_kamar, 'nomor_bed' => 1])->assertSessionHasErrors(['tanggal_masuk', 'rencana_keluar', 'jadwal_kunci_mulai', 'jadwal_kunci_selesai', 'penanggung_jawab', 'kontak_penanggung_jawab']);
+        $bad = $this->assignment(); $bad['rencana_keluar'] = today()->subDay()->toDateString();
+        $this->post(route('verifikasi-pendaftaran.assign', $record), $bad)->assertSessionHasErrors('rencana_keluar');
+        $bad = $this->assignment(); $bad['tanggal_masuk'] = today()->addDay()->toDateString();
+        $this->post(route('verifikasi-pendaftaran.assign', $record), $bad)->assertSessionHasErrors('jadwal_kunci_mulai');
+        $bad = $this->assignment($this->femaleRoom);
+        $this->post(route('verifikasi-pendaftaran.assign', $record), $bad)->assertSessionHasErrors('id_kamar');
+        $this->assertDatabaseCount('penempatan_kamar', 0);
     }
 
     public function test_schedule_endpoint_does_not_allow_clients_or_skip_room_assignment_for_admin_placed_categories(): void
     {
         $regular = $this->registration('reguler');
-        $this->actingAs($regular->client->pengguna)->get(route('verifikasi-pendaftaran.jadwal',$regular))->assertForbidden();
-        $this->post(route('verifikasi-pendaftaran.jadwal.store',$regular),$this->scheduleData())->assertForbidden();
+        $this->actingAs($regular->client->pengguna)->get(route('verifikasi-pendaftaran.jadwal', $regular))->assertForbidden();
+        $this->post(route('verifikasi-pendaftaran.jadwal.store', $regular), $this->scheduleData())->assertForbidden();
         foreach (self::ADMIN_SELECTION as $category) {
             $record = $this->registration($category);
-            $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.jadwal',$record))->assertForbidden();
-            $this->post(route('verifikasi-pendaftaran.jadwal.store',$record),$this->scheduleData())->assertForbidden();
-            $this->assertSame('menunggu_verifikasi',$record->fresh()->status_pendaftaran);
+            $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.jadwal', $record))->assertRedirect(route('verifikasi-pendaftaran.penempatan', $record));
+            $data = \Illuminate\Support\Arr::except($this->assignment(), ['id_kamar', 'nomor_bed']);
+            $this->post(route('verifikasi-pendaftaran.jadwal.store', $record), $data)->assertSessionHasErrors(['id_kamar', 'nomor_bed']);
+            $this->assertSame('menunggu_verifikasi', $record->fresh()->status_pendaftaran);
         }
     }
 
@@ -151,7 +153,7 @@ class RegistrationVerificationTest extends TestCase
             $this->actingAs($this->applicant($category))->get(route('pendaftaran.create'))->assertOk()
                 ->assertDontSee('name="id_kamar"', false)->assertDontSee('name="id_gedung"', false)
                 ->assertSee('Gedung dan kamar ditentukan Admin Layanan');
-            $this->post(route('pendaftaran.store'),$this->application())->assertSessionHasErrors(['id_kamar','id_gedung','id_tipeKamar']);
+            $this->post(route('pendaftaran.store'), $this->application() + ['id_kamar' => $this->room->id_kamar])->assertSessionHasErrors(['id_kamar','id_gedung','id_tipeKamar']);
         }
         $this->assertDatabaseCount('pendaftaran_hunian',0);
     }
@@ -232,19 +234,6 @@ class RegistrationVerificationTest extends TestCase
         $last->assertSee('Menampilkan 11–12 dari 12 pendaftaran')->assertSee('Halaman 2 dari 2');
     }
 
-    public function test_realistic_sample_records_have_rooms_where_required_and_do_not_duplicate(): void
-    {
-        $this->seed(\Database\Seeders\PendaftaranContohSeeder::class);
-        $this->seed(\Database\Seeders\PendaftaranContohSeeder::class);
-        $records = PendaftaranHunian::whereHas('client.pengguna',fn($q) => $q->where('email','like','%@example.test'))->get();
-        $this->assertCount(8,$records);
-        foreach ($records as $record) {
-            $this->assertStringNotContainsString('Uji',$record->client->pengguna->nama_lengkap);
-            $this->assertSame(3,$record->berkasPendaftarans()->count());
-            if (! $record->client->requiresAdminPlacement()) $this->assertNotNull($record->id_kamar);
-        }
-    }
-
     public function test_seven_categories_are_seeded_and_registration_saves_the_selected_category(): void
     {
         $this->assertEqualsCanonicalizing([
@@ -254,7 +243,7 @@ class RegistrationVerificationTest extends TestCase
         $form = $this->get(route('register'))->assertOk();
         foreach (JenisClient::CATEGORIES as $key => $name) {
             $form->assertSee($name);
-            $this->post(route('register'), ['name' => 'Pendaftar '.$key, 'email' => $key.'@example.com', 'applicant_category' => $key, 'password' => 'Password123!', 'password_confirmation' => 'Password123!'])->assertRedirect(route('login'));
+            $this->post(route('register'), ['name' => 'Pendaftar '.$key, 'email' => $key.'@example.com', 'applicant_category' => $key, 'identity_number' => '00123456789', 'phone' => '081234567890', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'])->assertRedirect(route('login'));
             $client = Pengguna::where('email',$key.'@example.com')->firstOrFail()->client;
             $this->assertSame($name, $client->jenisClient->jenis);
             $this->assertSame($key === 'kipk', $client->status_KIPK);
@@ -304,37 +293,21 @@ class RegistrationVerificationTest extends TestCase
         $kip = $this->registration('kipk'); $regular = $this->registration('reguler');
         $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.index'))->assertOk()->assertSee('Ditempatkan Admin')->assertSee('Tanggal &amp; Jam', false)->assertSee($kip->client->pengguna->nama_lengkap)->assertDontSee('Data contoh')->assertDontSee('verification-detail-dialog');
         $this->get(route('verifikasi-pendaftaran.index', ['jenis' => $kip->client->id_jenis_client]))->assertOk()->assertSee($kip->client->pengguna->nama_lengkap)->assertDontSee($regular->client->pengguna->nama_lengkap)->assertViewHas('waiting', fn ($rows) => $rows->total() === 1);
-        $this->get(route('verifikasi-pendaftaran.show',$kip))->assertOk()->assertSee('Berkas Persyaratan')->assertSee('Fotocopy KTP');
+        $this->get(route('verifikasi-pendaftaran.show',$kip))->assertOk()->assertSee('Berkas Persyaratan')->assertSee('KTP');
     }
 
-    public function test_all_self_selection_categories_save_their_housing_schedule_and_verify_without_an_admin_placement(): void
+    public function test_all_self_selection_categories_receive_numbered_beds_and_key_schedules_from_admin(): void
     {
         foreach (self::SELF_SELECTION as $category) {
+            $room = $this->room->replicate(); $room->nomor_kamar = 'CHECK-'.$category; $room->save(); $this->room = $room;
             $record = $this->registration($category);
-            $response = $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.verify',$record));
-            $response->assertRedirect(route('verifikasi-pendaftaran.jadwal',$record));
-            $this->assertSame('menunggu_verifikasi',$record->fresh()->status_pendaftaran);
-            $this->get(route('verifikasi-pendaftaran.jadwal',$record))->assertOk()
-                ->assertSeeInOrder(['Gedung dan Kamar Pilihan Client','Gedung Asrama Menpera (D)','101','1. Atur Periode Hunian','2. Jadwal Pengambilan Kunci'])
-                ->assertDontSee('name="id_kamar"',false)->assertDontSee('name="id_gedung"',false)->assertDontSee('name="pilihan_bed"',false);
-            $response = $this->post(route('verifikasi-pendaftaran.jadwal.store',$record),$this->scheduleData());
-            $response->assertSessionHasNoErrors()->assertRedirect(route('verifikasi-pendaftaran.index'))
-                ->assertSessionHas('success', 'Pendaftaran berhasil diverifikasi dan jadwal hunian berhasil disimpan.');
-            $this->followRedirects($response)->assertOk()
-                ->assertSeeInOrder(['Pendaftaran berhasil diverifikasi dan jadwal hunian berhasil disimpan.', 'Ringkasan verifikasi pendaftaran'])
-                ->assertSee('check_circle');
-            $this->assertSame('terverifikasi',$record->fresh()->status_pendaftaran);
-            $this->assertSame($this->admin->id_pengguna,$record->fresh()->id_admin);
-            $this->assertNotNull($record->fresh()->tanggal_verifikasi);
-            $this->assertSame(today()->toDateString(),$record->fresh()->tanggal_masuk->toDateString());
-            $this->assertSame(today()->addMonth()->toDateString(),$record->fresh()->rencana_keluar->toDateString());
-            $this->assertSame('Kantor Fasilitator',$record->fresh()->lokasi_kunci);
-            $this->assertSame('09:00',$record->fresh()->jadwal_kunci_mulai->format('H:i'));
-            $this->assertSame('12:00',$record->fresh()->jadwal_kunci_selesai->format('H:i'));
-            $this->get(route('verifikasi-pendaftaran.show',$record))->assertOk()->assertSee('Kantor Fasilitator')->assertSee('Petugas Uji');
-            $this->post(route('verifikasi-pendaftaran.jadwal.store',$record),$this->scheduleData())->assertSessionHasErrors('verifikasi');
-            $this->assertSame(0,$record->penempatanKamars()->count());
-            $this->post(route('verifikasi-pendaftaran.verify',$record))->assertSessionHasErrors('verifikasi');
+            $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.penempatan', $record))->assertOk()->assertSee('name="pilihan_bed"', false);
+            $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasNoErrors();
+            $this->assertSame('terverifikasi', $record->fresh()->status_pendaftaran);
+            $this->assertSame('Kantor Fasilitator', $record->fresh()->lokasi_kunci);
+            $this->assertSame('09:00', $record->fresh()->jadwal_kunci_mulai->format('H:i'));
+            $this->assertSame(1, $record->penempatanKamars()->sole()->nomor_bed);
+            $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasErrors('verifikasi');
         }
     }
 
@@ -425,7 +398,7 @@ class RegistrationVerificationTest extends TestCase
         Storage::disk('local')->put($path, file_get_contents(public_path('images/logo_andalasresidence.png')));
         $document = $record->berkasPendaftarans()->create(['id_jenis_berkas' => null, 'path_file' => $path, 'tanggal_upload' => today()]);
         $url = route('verifikasi-pendaftaran.berkas.jenis', [$record, $document]);
-        $type = JenisBerkas::where('nama_berkas', 'Fotocopy KTP')->firstOrFail();
+        $type = JenisBerkas::where('nama_berkas', 'KTP')->firstOrFail();
         $this->post($url, ['id_jenis_berkas' => $type->id_jenis_berkas])->assertRedirect(route('login'));
         $this->actingAs($record->client->pengguna)->post($url, ['id_jenis_berkas' => $type->id_jenis_berkas])->assertForbidden();
         $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.show', $record))->assertOk()
@@ -510,33 +483,39 @@ class RegistrationVerificationTest extends TestCase
         $this->get(route('verifikasi-pendaftaran.berkas',[$other,$document]))->assertNotFound();
     }
 
-    public function test_rejection_and_revision_notes_are_persisted_and_processed_records_cannot_be_overwritten(): void
+    public function test_revision_reason_is_saved_and_rejection_is_not_an_available_action(): void
     {
         $record = $this->registration();
-        $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.decision',$record),['status' => 'ditolak'])->assertSessionHasErrors('catatan');
-        $response = $this->post(route('verifikasi-pendaftaran.decision',$record),['status' => 'perlu_perbaikan','catatan' => 'Dokumen perlu diperjelas.']);
-        $response->assertSessionHasNoErrors()->assertRedirect(route('verifikasi-pendaftaran.index'))
-            ->assertSessionHas('success', 'Pendaftaran berhasil dikembalikan.');
-        $this->followRedirects($response)->assertOk()
-            ->assertSeeInOrder(['Pendaftaran berhasil dikembalikan.', 'Ringkasan verifikasi pendaftaran'])
-            ->assertSee('check_circle');
-        $this->assertSame('perlu_perbaikan',$record->fresh()->status_pendaftaran);
-        $this->post(route('verifikasi-pendaftaran.decision',$record),['status' => 'ditolak','catatan' => 'Persyaratan tidak sesuai.'])->assertSessionHasNoErrors();
-        $this->post(route('verifikasi-pendaftaran.assign',$record),$this->assignment())->assertSessionHasErrors('verifikasi');
-        $this->assertSame('ditolak',$record->fresh()->status_pendaftaran);
+        $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.decision', $record), ['status' => 'perlu_perbaikan', 'catatan' => 'Perjelas dokumen.'])->assertSessionHasNoErrors();
+        $this->assertSame('perlu_perbaikan', $record->fresh()->status_pendaftaran);
+        $this->assertSame('Perjelas dokumen.', $record->fresh()->catatan_verifikasi);
+        $this->post(route('verifikasi-pendaftaran.decision', $record), ['status' => 'ditolak', 'catatan' => 'Tidak diizinkan'])->assertSessionHasErrors('status');
+        $record->update(['status_pendaftaran' => 'terverifikasi']);
+        $this->post(route('verifikasi-pendaftaran.decision', $record), ['status' => 'perlu_perbaikan', 'catatan' => 'Ubah'])->assertSessionHasErrors('status');
+        $this->assertSame('terverifikasi', $record->fresh()->status_pendaftaran);
     }
 
-    public function test_demo_seeder_creates_seven_pending_applications_and_twenty_one_private_files_without_duplicates(): void
+    public function test_placement_uses_only_registered_operational_beds_and_stores_the_bed_id(): void
     {
-        $this->seed(VerifikasiPendaftaranDemoSeeder::class);
-        $this->seed(VerifikasiPendaftaranDemoSeeder::class);
-        $records = PendaftaranHunian::whereHas('client.pengguna',fn($q) => $q->where('email','like','uji.verifikasi.%@andalas.test'))->get();
-        $this->assertCount(7,$records);
-        foreach ($records as $record) {
-            $this->assertSame('menunggu_verifikasi',$record->status_pendaftaran);
-            $this->assertSame(3,$record->berkasPendaftarans()->count());
-            $this->assertSame(! $record->client->requiresAdminPlacement(), $record->id_kamar !== null);
-            foreach ($record->berkasPendaftarans as $file) Storage::disk('local')->assertExists($file->path_file);
+        $record = $this->registration();
+        $bed = $this->room->beds()->where('nomor_bed', 1)->firstOrFail();
+        $this->actingAs($this->admin);
+
+        foreach (['perbaikan', 'nonaktif'] as $status) {
+            $bed->update(['status_operasional' => $status]);
+            $this->get(route('verifikasi-pendaftaran.penempatan', $record))->assertOk()
+                ->assertViewHas('groups', fn ($groups) => ! in_array(1, $groups->flatten()->firstWhere('id_kamar', $this->room->id_kamar)->available_beds, true));
+            $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasErrors('nomor_bed');
+            $this->assertDatabaseCount('penempatan_kamar', 0);
         }
+        $bed->delete();
+        $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasErrors('nomor_bed');
+        $this->assertDatabaseCount('penempatan_kamar', 0);
+
+        $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment(bed: 2))->assertSessionHasNoErrors();
+        $placement = $record->penempatanKamars()->sole();
+        $this->assertSame($this->room->beds()->where('nomor_bed', 2)->value('id_bed'), $placement->id_bed);
+        $this->assertSame(2, $placement->bed->nomor_bed);
     }
+
 }

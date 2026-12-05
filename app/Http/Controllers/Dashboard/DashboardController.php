@@ -8,10 +8,22 @@ use App\Models\JenisClient;
 use App\Models\Kamar;
 use App\Models\PenempatanKamar;
 use App\Models\PeriodePendaftaran;
+use App\Services\FinancialReportService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class DashboardController extends Controller
 {
+    public function keuangan(Request $request)
+    {
+        $data = $request->validate(['periode' => ['nullable', 'integer', 'exists:periode_pendaftaran,id_periode'], 'bank' => ['nullable', 'in:bni,bsi,bca,bri,cimb'], 'q' => ['nullable', 'string', 'max:100']]);
+        $finance = app(FinancialReportService::class)->report($data['periode'] ?? null, $data['bank'] ?? null, $data['q'] ?? null);
+        $page = max(1, $request->integer('page', 1));
+        $bills = new LengthAwarePaginator($finance['bills']->forPage($page, 15)->values(), $finance['bills']->count(), 15, $page, ['path' => $request->url(), 'query' => $request->query()]);
+
+        return view('dashboard.keuangan', ['finance' => $finance, 'bills' => $bills, 'periods' => PeriodePendaftaran::orderByDesc('id_periode')->get()]);
+    }
+
     public function index(Request $request)
     {
         return view('dashboard.index', $this->buildOccupancyReport($request));
@@ -25,7 +37,7 @@ class DashboardController extends Controller
     public function exportCsv(Request $request)
     {
         $report = $this->buildOccupancyReport($request);
-        $filename = 'laporan-okupansi-andalas-residence-' . now('Asia/Jakarta')->format('Ymd-His') . '.csv';
+        $filename = 'laporan-okupansi-andalas-residence-'.now('Asia/Jakarta')->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($report) {
             $out = fopen('php://output', 'w');
@@ -41,7 +53,7 @@ class DashboardController extends Controller
                     $row['total_bed'],
                     $row['terisi'],
                     $row['tersedia'],
-                    $row['persentase'] . '%',
+                    $row['persentase'].'%',
                     $row['status'],
                 ]);
             }
@@ -151,7 +163,7 @@ class DashboardController extends Controller
             'total_tersedia' => $totalTersedia,
             'persentase_okupansi' => $persentaseOkupansi,
             'persentase_tersedia' => $persentaseTersedia,
-            'kamar_perbaikan' => Kamar::where('status_kamar', 'perbaikan')->count(),
+            'kamar_perbaikan' => Kamar::whereIn('status_kamar', ['perbaikan', 'dalam_perbaikan'])->count(),
             'total_kamar' => $gedungList->sum('kamar'),
             'total_gedung' => $gedungList->count(),
         ];
@@ -186,7 +198,7 @@ class DashboardController extends Controller
             ? round(($count / $totalTerisi) * 100, 1)
             : 0.0;
 
-        $formatPersen = fn (int $count): string => number_format($calcPct($count), 1) . '%';
+        $formatPersen = fn (int $count): string => number_format($calcPct($count), 1).'%';
 
         $komposisi = [
             ['label' => 'Reguler & S1 Non-Maba', 'jumlah' => $komposisiCounts['reguler'], 'pct' => $calcPct($komposisiCounts['reguler']), 'persen' => $formatPersen($komposisiCounts['reguler']), 'dot' => 'bg-secondary', 'stroke' => 'text-secondary'],
@@ -195,7 +207,10 @@ class DashboardController extends Controller
             ['label' => 'Non Mahasiswa (Umum)', 'jumlah' => $komposisiCounts['umum'], 'pct' => $calcPct($komposisiCounts['umum']), 'persen' => $formatPersen($komposisiCounts['umum']), 'dot' => 'bg-on-primary-fixed-variant', 'stroke' => 'text-on-primary-fixed-variant'],
         ];
 
+        $finance = app(FinancialReportService::class)->report($selectedPeriode?->id_periode);
+
         return compact(
+            'finance',
             'gedungList',
             'kpi',
             'komposisi',

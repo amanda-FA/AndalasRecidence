@@ -81,12 +81,12 @@ class MidtransWebhookController extends Controller
         $expectedSignature = hash(
             'sha512',
             $data['order_id']
-            . $data['status_code']
-            . $data['gross_amount']
-            . $secretKey
+            .$data['status_code']
+            .$data['gross_amount']
+            .$secretKey
         );
 
-        if (!hash_equals(
+        if (! hash_equals(
             $expectedSignature,
             strtolower($data['signature_key'])
         )) {
@@ -111,7 +111,7 @@ class MidtransWebhookController extends Controller
             $data['order_id']
         )->first();
 
-        if (!$bayar) {
+        if (! $bayar) {
 
             return response()->json([
                 'message' => 'Transaction not found.',
@@ -127,7 +127,7 @@ class MidtransWebhookController extends Controller
         try {
 
             $status = app(MidtransSyncService::class)
-                ->sync($bayar);
+                ->sync($bayar, $request->validate(['transaction_id' => ['nullable', 'string', 'max:100']])['transaction_id'] ?? null);
 
             Log::info(
                 'Midtrans Sandbox webhook berhasil diproses.',

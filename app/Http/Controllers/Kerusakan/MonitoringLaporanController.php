@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Teknisi\TeknisiKerusakanController;
 use App\Models\Gedung;
 use App\Models\LaporanKerusakan;
+use App\Services\RepairTimelineService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class MonitoringLaporanController extends Controller
             if ($normalizedFilter === 'dalam_pengerjaan') {
                 $query->whereIn('status_perbaikan', ['dalam_pengerjaan', 'diproses', 'ditugaskan']);
             } elseif ($normalizedFilter === 'diajukan') {
-                $query->whereIn('status_perbaikan', ['diajukan', 'menunggu']);
+                $query->whereIn('status_perbaikan', ['diajukan', 'menunggu', 'menunggu_distribusi']);
             } else {
                 $query->where('status_perbaikan', $normalizedFilter);
             }
@@ -74,7 +75,7 @@ class MonitoringLaporanController extends Controller
 
         // Filter kata kunci pencarian
         if ($filters['search'] !== '') {
-            $term = '%' . $filters['search'] . '%';
+            $term = '%'.$filters['search'].'%';
             $numericId = preg_replace('/\D+/', '', $filters['search']);
 
             $query->where(function (Builder $q) use ($term, $numericId) {
@@ -180,7 +181,7 @@ class MonitoringLaporanController extends Controller
             'riwayatPerbaikans',
         ])->findOrFail($laporan);
 
-        $penugasan = $report->penugasanPerbaikans->first();
+        $penugasan = $report->penugasanPerbaikans->firstWhere('aktif', true);
         $buktiPath = $penugasan?->bukti_perbaikan
             ?? $report->riwayatPerbaikans->whereNotNull('bukti_perbaikan')->last()?->bukti_perbaikan;
 
@@ -209,7 +210,7 @@ class MonitoringLaporanController extends Controller
         }, 200, [
             'Content-Type' => $mimeType,
             'Content-Length' => $size,
-            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -218,7 +219,7 @@ class MonitoringLaporanController extends Controller
     private function normalizePimpinanStatus(string $raw): string
     {
         return match (strtolower(trim($raw))) {
-            'diajukan', 'menunggu' => 'diajukan',
+            'diajukan', 'menunggu', 'menunggu_distribusi' => 'diajukan',
             'dalam_pengerjaan', 'diproses', 'ditugaskan' => 'dalam_pengerjaan',
             'tertunda' => 'tertunda',
             'selesai' => 'selesai',
@@ -254,7 +255,7 @@ class MonitoringLaporanController extends Controller
         $kamar = $fasilitas?->kamar;
         $gedung = $fasilitas?->gedung ?? $kamar?->gedung;
         $pelapor = $report->pengguna;
-        $penugasan = $report->penugasanPerbaikans->first();
+        $penugasan = $report->penugasanPerbaikans->firstWhere('aktif', true);
         $riwayats = $report->riwayatPerbaikans ?? collect();
         $tanggal = $report->tanggal_lapor ? Carbon::parse($report->tanggal_lapor) : Carbon::now();
 
@@ -277,7 +278,7 @@ class MonitoringLaporanController extends Controller
         };
 
         [$urgensi, $slaJam] = TeknisiKerusakanController::classifyUrgencyAndSla($report->deskripsi, $fasilitas?->nama_fasilitas);
-        $slaLabel = 'Maks. ' . ($slaJam >= 24 ? ($slaJam / 24) . ' Hari (' . $slaJam . ' Jam)' : $slaJam . ' Jam') . ' — Urgensi ' . $urgensi;
+        $slaLabel = 'Maks. '.($slaJam >= 24 ? ($slaJam / 24).' Hari ('.$slaJam.' Jam)' : $slaJam.' Jam').' — Urgensi '.$urgensi;
 
         // Foto kondisi & bukti perbaikan
         $fotoUrl = null;
@@ -327,7 +328,7 @@ class MonitoringLaporanController extends Controller
                 'tahap' => 'Laporan Diterima Sistem',
                 'waktu' => $tanggal->locale('id')->translatedFormat('d M Y'),
                 'status' => 'selesai',
-                'keterangan' => 'Dilaporkan oleh ' . ($pelapor?->nama_lengkap ?? 'Penghuni'),
+                'keterangan' => 'Dilaporkan oleh '.($pelapor?->nama_lengkap ?? 'Penghuni'),
             ],
         ];
 
@@ -347,21 +348,21 @@ class MonitoringLaporanController extends Controller
                 };
                 $detail = array_filter([
                     $rw->pengguna?->nama_lengkap,
-                    $rw->alasan_tertunda ? 'Alasan: ' . $rw->alasan_tertunda : null,
+                    $rw->alasan_tertunda ? 'Alasan: '.$rw->alasan_tertunda : null,
                     $rw->catatan,
                 ]);
                 $linimasa[] = [
                     'tahap' => $rwTitle,
-                    'waktu' => Carbon::parse($rw->waktu_perubahan)->locale('id')->translatedFormat('d M Y, H:i') . ' WIB',
+                    'waktu' => Carbon::parse($rw->waktu_perubahan)->locale('id')->translatedFormat('d M Y, H:i').' WIB',
                     'status' => $rwDot,
                     'keterangan' => implode(' · ', $detail),
                 ];
             }
         } elseif ($penugasan) {
             $linimasa[] = [
-                'tahap' => 'Penugasan Teknisi (' . ($penugasan->pengguna?->nama_lengkap ?? 'Teknisi') . ')',
+                'tahap' => 'Penugasan Teknisi ('.($penugasan->pengguna?->nama_lengkap ?? 'Teknisi').')',
                 'waktu' => $penugasan->waktu_penugasan
-                    ? Carbon::parse($penugasan->waktu_penugasan)->locale('id')->translatedFormat('d M Y, H:i') . ' WIB'
+                    ? Carbon::parse($penugasan->waktu_penugasan)->locale('id')->translatedFormat('d M Y, H:i').' WIB'
                     : $tanggal->locale('id')->translatedFormat('d M Y'),
                 'status' => $statusNormalized === 'selesai' ? 'selesai' : ($statusNormalized === 'tertunda' ? 'tertunda' : 'proses'),
                 'keterangan' => $catatanPenanganan,
@@ -385,7 +386,8 @@ class MonitoringLaporanController extends Controller
 
         return [
             'id_laporan' => $report->id_laporan,
-            'nomor_tiket' => 'TKT-' . $tanggal->format('Y') . '-' . str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT),
+            'stages' => app(RepairTimelineService::class)->steps($report),
+            'nomor_tiket' => 'TKT-'.$tanggal->format('Y').'-'.str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT),
             'tanggal_lapor_raw' => $tanggal->toDateString(),
             'tanggal_lapor' => $tanggal->locale('id')->translatedFormat('d M Y'),
             'tanggal_selesai' => $report->tanggal_selesai
@@ -395,7 +397,7 @@ class MonitoringLaporanController extends Controller
             'deskripsi' => $report->deskripsi,
             'gedung_id' => $gedung?->id_gedung,
             'gedung_nama' => $gedung?->nama_gedung ?? 'Gedung Asrama',
-            'kamar_nomor' => $kamar ? 'Kamar ' . $kamar->nomor_kamar : 'Fasilitas Bersama',
+            'kamar_nomor' => $kamar ? 'Kamar '.$kamar->nomor_kamar : 'Fasilitas Bersama',
             'pelapor_nama' => $pelapor?->nama_lengkap ?? 'Penghuni Asrama',
             'kontak_pelapor' => $pelapor?->no_hp ?? '-',
             'teknisi_nama' => $penugasan?->pengguna?->nama_lengkap ?? 'Belum Ditugaskan',

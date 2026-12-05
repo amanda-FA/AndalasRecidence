@@ -7,6 +7,7 @@ use App\Http\Controllers\Pendaftaran\MidtransWebhookController;
 require __DIR__.'/modules/landing.php';
 
 require __DIR__.'/modules/auth.php';
+require __DIR__.'/modules/accounts.php';
 require __DIR__.'/modules/dashboard.php';
 require __DIR__.'/modules/gedung.php';
 require __DIR__.'/modules/periode.php';

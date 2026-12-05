@@ -10,7 +10,7 @@ class TeknisiLaporanKerusakanFrontendTest extends TestCase
     private function defaultViewData(array $extra = []): array
     {
         return array_merge([
-            'errors' => new ViewErrorBag(),
+            'errors' => new ViewErrorBag,
         ], $extra);
     }
 
@@ -87,46 +87,13 @@ class TeknisiLaporanKerusakanFrontendTest extends TestCase
         ]));
 
         // Cek Judul & Header
-        $view->assertSee('Laporan Kerusakan Fasilitas');
-        $view->assertSee('Muat Ulang');
+        foreach (['Penanganan Laporan Kerusakan', 'Total Ditugaskan', 'Menunggu Pengerjaan', 'TKT-2026-0101', 'AC Split 1 PK', 'Muhammad Fadhil', 'Gedung Menpera (D)', 'Lihat Detail', 'Cetak Surat Tugas PK'] as $text) {
+            $view->assertSee($text);
+        }
+        $view->assertSee(route('teknisi.kerusakan.show', 101), false);
+        $view->assertDontSee('name="bukti_perbaikan"', false);
+        $view->assertDontSee('<select name="status_perbaikan"', false);
 
-        // Cek Metrik KPI Cards
-        $view->assertSee('Total Laporan Ditangani');
-        $view->assertSee('Menunggu Penanganan');
-        $view->assertSee('Dalam Perbaikan Lapangan');
-        $view->assertSee('Laporan Tertunda');
-
-        // Cek Navigasi Tab Pengelompokan
-        $view->assertSee('Semua Penugasan');
-        $view->assertSee('Kebutuhan Tindakan Cepat');
-        $view->assertSee('Dalam Pengerjaan');
-        $view->assertSee('Riwayat Selesai');
-
-        // Cek Kolom Tabel
-        $view->assertSee('ID Tiket');
-        $view->assertSee('Tgl Lapor');
-        $view->assertSee('Kerusakan &amp; Fasilitas', false);
-        $view->assertSee('Lokasi Hunian');
-        $view->assertSee('Tingkat Urgensi');
-        $view->assertSee('Status Perbaikan');
-
-        // Cek Data Baris
-        $view->assertSee('TKT-2026-0101');
-        $view->assertSee('AC Split 1 PK');
-        $view->assertSee('Muhammad Fadhil');
-        $view->assertSee('Gedung Menpera (D)');
-
-        // Cek Bagian Standar Operasional Respon Teknisi (SLA)
-        $view->assertSee('Standar Operasional Respon Teknisi (SLA)');
-        $view->assertSee('&lt; 4 Jam', false);
-        $view->assertSee('&lt; 24 Jam', false);
-        $view->assertSee('&lt; 48 Jam (2 Hari)', false);
-        $view->assertSee('&lt; 72 Jam (3 Hari)', false);
-
-        // Cek Modal Detail & Tombol Aksi
-        $view->assertSee('teknisi-detail-dialog');
-        $view->assertSee('Cetak Surat Tugas PK (.PDF)');
-        $view->assertSee('Ubah Status Perbaikan');
     }
 
     /**
@@ -182,6 +149,7 @@ class TeknisiLaporanKerusakanFrontendTest extends TestCase
         $dummyReport = [
             'id_laporan' => 101,
             'nomor_tiket' => 'TKT-2026-0101',
+            'tanggal_lapor' => '26 Nov 2026',
             'urgensi' => 'Darurat',
             'fasilitas_nama' => 'AC Split 1 PK',
             'deskripsi' => 'Unit pendingin ruangan di kamar 204 mengeluarkan tetesan air.',
@@ -206,18 +174,11 @@ class TeknisiLaporanKerusakanFrontendTest extends TestCase
             'teknisi' => (object) ['nama_lengkap' => 'Teknisi Pemeliharaan'],
         ]));
 
-        $view->assertSee('Ubah Status Perbaikan');
-        $view->assertSee('TKT-2026-0101');
-        $view->assertSee('Pilih Status Perbaikan Terbaru');
-        $view->assertSee('Menunggu');
-        $view->assertSee('Diproses (Pengerjaan)');
-        $view->assertSee('Tertunda');
-        $view->assertSee('Selesai Diperbaiki');
-        $view->assertSee('Alasan Penundaan');
-        $view->assertSee('Catatan Pekerjaan &amp; Pemeriksaan Lapangan', false);
-        $view->assertSee('Unggah Bukti Perbaikan');
-        $view->assertSee('Konfirmasi Perubahan Status');
-        $view->assertSee('Periksa Kembali');
-        $view->assertSee('Ya, Simpan Perubahan');
+        foreach (['Lanjutkan Pekerjaan', 'TKT-2026-0101', 'Penyelesaian Pekerjaan', 'Foto Bukti Penyelesaian', 'Selesaikan Pekerjaan', 'Batal', 'data-work-photo-preview'] as $text) {
+            $view->assertSee($text);
+        }
+        $view->assertSee('name="bukti_perbaikan"', false);
+        $view->assertDontSee('<select name="status_perbaikan"', false);
+
     }
 }

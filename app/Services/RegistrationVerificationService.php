@@ -2,17 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\{
-    Client,
-    Gedung,
-    JenisBerkas,
-    Kamar,
-    PendaftaranHunian,
-    PenempatanKamar
-};
+use App\Models\Bed;
+use App\Models\Client;
+use App\Models\Gedung;
+use App\Models\JenisBerkas;
+use App\Models\Kamar;
+use App\Models\PendaftaranHunian;
+use App\Models\PenempatanKamar;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 class RegistrationVerificationService
@@ -21,7 +20,7 @@ class RegistrationVerificationService
         'menunggu_verifikasi',
         'menunggu',
         'diajukan',
-        'perlu_perbaikan'
+        'perlu_perbaikan',
     ];
 
     public const SCHEDULE_FIELDS = [
@@ -31,7 +30,7 @@ class RegistrationVerificationService
         'jadwal_kunci_selesai',
         'lokasi_kunci',
         'penanggung_jawab',
-        'kontak_penanggung_jawab'
+        'kontak_penanggung_jawab',
     ];
 
     public function overlaps($query, string $start, string $end)
@@ -90,12 +89,10 @@ class RegistrationVerificationService
             'l', 'laki-laki', 'laki laki', 'putra' => [
                 'putra',
                 'campuran',
-                'tamu'
             ],
             'p', 'perempuan', 'putri' => [
                 'putri',
                 'campuran',
-                'tamu'
             ],
             default => [],
         };
@@ -108,7 +105,7 @@ class RegistrationVerificationService
         }
 
         if (! $building->eligibleJenisClients()->exists()) {
-            return true;
+            return false;
         }
 
         return $building->eligibleJenisClients()
@@ -136,9 +133,13 @@ class RegistrationVerificationService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (!in_array($record->status_pendaftaran, self::PENDING, true)) {
+            if ($record->status_pendaftaran === 'menunggu_pembayaran') {
+                if (!app(PembayaranService::class)->readyForVerification($record)) throw ValidationException::withMessages(['pembayaran' => 'Pembayaran Client belum selesai.']);
+                $record->update(['status_pendaftaran' => 'menunggu_verifikasi']);
+            }
+            if (! in_array($record->status_pendaftaran, self::PENDING, true)) {
                 throw ValidationException::withMessages([
-                    'verifikasi' => 'Pendaftaran sudah diproses. Muat ulang halaman.'
+                    'verifikasi' => 'Pendaftaran sudah diproses. Muat ulang halaman.',
                 ]);
             }
 
@@ -148,7 +149,7 @@ class RegistrationVerificationService
                     ->exists()
             ) {
                 throw ValidationException::withMessages([
-                    'berkas' => 'Tentukan jenis semua berkas lama pada halaman detail sebelum memverifikasi pendaftaran.'
+                    'berkas' => 'Tentukan jenis semua berkas lama pada halaman detail sebelum memverifikasi pendaftaran.',
                 ]);
             }
 
@@ -161,198 +162,73 @@ class RegistrationVerificationService
                 )->isNotEmpty()
             ) {
                 throw ValidationException::withMessages([
-                    'berkas' => 'Berkas persyaratan belum lengkap.'
+                    'berkas' => 'Berkas persyaratan belum lengkap.',
                 ]);
             }
 
             foreach ($record->berkasPendaftarans as $document) {
-                if (!Storage::disk('local')->exists($document->path_file)) {
+                if (! Storage::disk('local')->exists($document->path_file)) {
                     throw ValidationException::withMessages([
-                        'berkas' => 'Salah satu file berkas belum tersedia.'
+                        'berkas' => 'Salah satu file berkas belum tersedia.',
                     ]);
                 }
             }
 
-            /*
-             * PENEMPATAN OLEH ADMIN
-             * Berlaku untuk Client yang memerlukan penentuan kamar oleh Admin.
-             */
-            if ($client->requiresAdminPlacement()) {
-
-                if (!$assignment) {
-                    throw ValidationException::withMessages([
-                        'penempatan' => 'Pilih gedung, kamar, dan bed terlebih dahulu.'
-                    ]);
-                }
-
-                $room = Kamar::with(['gedung', 'tipeKamar'])
-                    ->whereKey($assignment['id_kamar'])
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                $capacity = $room->getRelation('tipeKamar')?->kapasitas ?? 0;
-
-                if (
-                    $room->id_gedung != $assignment['id_gedung'] ||
-                    ! $this->isBuildingEligibleForClient($room->gedung, $client) ||
-                    $room->status_kamar !== 'tersedia' ||
-                    $assignment['nomor_bed'] > $capacity ||
-                    $assignment['nomor_bed'] < 1
-                ) {
-                    throw ValidationException::withMessages([
-                        'id_kamar' => 'Kamar atau bed tidak sesuai dengan peruntukan dan kapasitas.'
-                    ]);
-                }
-
-                $busy = $this->occupiedBeds(
-                    $room,
-                    $assignment['tanggal_masuk'],
-                    $assignment['rencana_keluar']
-                );
-
-                if ($room->unrecorded_beds) {
-                    throw ValidationException::withMessages([
-                        'nomor_bed' => 'Posisi bed penghuni lama belum tercatat. Pilih kamar lain atau lengkapi data bed lama terlebih dahulu.'
-                    ]);
-                }
-
-                if (
-                    count($busy) >= $capacity ||
-                    in_array((int) $assignment['nomor_bed'], $busy, true)
-                ) {
-                    throw ValidationException::withMessages([
-                        'nomor_bed' => 'Bed sudah terisi pada periode tersebut. Pilih bed lain.'
-                    ]);
-                }
-
-                $other = PenempatanKamar::whereHas(
-                    'pendaftaranHunian',
-                    fn ($q) => $q->where('id_client', $client->id_client)
-                );
-
-                if (
-                    $this->overlaps(
-                        $other,
-                        $assignment['tanggal_masuk'],
-                        $assignment['rencana_keluar']
-                    )->exists()
-                ) {
-                    throw ValidationException::withMessages([
-                        'penempatan' => 'Client sudah mempunyai penempatan pada rentang tanggal tersebut.'
-                    ]);
-                }
-
-                PenempatanKamar::create(
-                    Arr::except($assignment, ['id_gedung']) + [
-                        'id_pendaftaran' => $record->id_pendaftaran,
-                        'id_admin' => $adminId,
-                        'status_penempatan' => 'aktif'
-                    ]
-                );
-
-                $record->id_tipeKamar = $room->id_tipeKamar;
-                $record->id_kamar = $room->id_kamar;
-
-            } else {
-
-                /*
-                 * PENEMPATAN MANDIRI
-                 * Berlaku untuk Client yang memilih kamar sendiri.
-                 */
-
-                if (
-                    !$assignment ||
-                    array_diff(self::SCHEDULE_FIELDS, array_keys($assignment))
-                ) {
-                    throw ValidationException::withMessages([
-                        'jadwal' => 'Lengkapi periode hunian dan jadwal pengambilan kunci terlebih dahulu.'
-                    ]);
-                }
-
-                $room = Kamar::with(['gedung', 'tipeKamar'])
-                    ->whereKey($record->id_kamar)
-                    ->lockForUpdate()
-                    ->first();
-
-                if (!$room) {
-                    throw ValidationException::withMessages([
-                        'verifikasi' => 'Pilihan kamar client belum tercatat.'
-                    ]);
-                }
-
-                $capacity = $room->getRelation('tipeKamar')?->kapasitas ?? 0;
-
-                $occupied = $this->overlaps(
-                    PenempatanKamar::where('id_kamar', $room->id_kamar),
-                    $assignment['tanggal_masuk'],
-                    $assignment['rencana_keluar']
-                )->count();
-
-                if (
-                    $room->status_kamar !== 'tersedia' ||
-                    ! $this->isBuildingEligibleForClient($room->gedung, $client) ||
-                    $occupied >= $capacity
-                ) {
-                    throw ValidationException::withMessages([
-                        'verifikasi' => 'Kamar pilihan client sudah tidak tersedia atau tidak sesuai peruntukan.'
-                    ]);
-                }
-
-                // Pastikan Client tidak memiliki penempatan aktif
-                // pada rentang waktu yang sama.
-                $other = PenempatanKamar::whereHas(
-                    'pendaftaranHunian',
-                    fn ($q) => $q->where('id_client', $client->id_client)
-                );
-
-                if (
-                    $this->overlaps(
-                        $other,
-                        $assignment['tanggal_masuk'],
-                        $assignment['rencana_keluar']
-                    )->exists()
-                ) {
-                    throw ValidationException::withMessages([
-                        'penempatan' => 'Client sudah mempunyai penempatan pada rentang tanggal tersebut.'
-                    ]);
-                }
-
-                // Hindari membuat penempatan ganda untuk pendaftaran ini.
-                if (
-                    PenempatanKamar::where(
-                        'id_pendaftaran',
-                        $record->id_pendaftaran
-                    )->exists()
-                ) {
-                    throw ValidationException::withMessages([
-                        'penempatan' => 'Data penempatan untuk pendaftaran ini sudah tersedia.'
-                    ]);
-                }
-
-                // Simpan tipe kamar dan jadwal pada pendaftaran.
-                $record->id_tipeKamar = $room->id_tipeKamar;
-
-                $record->fill(
-                    Arr::only($assignment, self::SCHEDULE_FIELDS)
-                );
-
-                // Buat penempatan aktif agar dapat dibaca modul Check-out.
-                PenempatanKamar::create(
-                    Arr::only($assignment, self::SCHEDULE_FIELDS) + [
-                        'id_pendaftaran' => $record->id_pendaftaran,
-                        'id_kamar' => $room->id_kamar,
-                        'id_admin' => $adminId,
-                        'status_penempatan' => 'aktif'
-                    ]
-                );
+            if (! app(PembayaranService::class)->readyForVerification($record)) {
+                throw ValidationException::withMessages(['pembayaran' => 'Pembayaran Client belum selesai. Selesaikan pembayaran sebelum menerima verifikasi.']);
             }
+            if (! $assignment || array_diff(['id_gedung', 'id_kamar', 'nomor_bed', ...self::SCHEDULE_FIELDS], array_keys($assignment))) {
+                throw ValidationException::withMessages(['penempatan' => 'Pilih gedung, kamar, bed, dan lengkapi jadwal pengambilan kunci.']);
+            }
+            $room = Kamar::with(['gedung', 'tipeKamar'])->whereKey($assignment['id_kamar'])->lockForUpdate()->firstOrFail();
+            $capacity = $room->getRelation('tipeKamar')?->kapasitas ?? 0;
+            if ($room->id_gedung != $assignment['id_gedung'] || ! $this->isBuildingEligibleForClient($room->gedung, $client)
+                || $room->status_kamar !== 'tersedia' || $assignment['nomor_bed'] < 1 || $assignment['nomor_bed'] > $capacity) {
+                throw ValidationException::withMessages(['id_kamar' => 'Kamar atau bed tidak sesuai jenis kelamin, kategori, dan kapasitas.']);
+            }
+            $bed = Bed::where('id_kamar', $room->id_kamar)->where('nomor_bed', $assignment['nomor_bed'])
+                ->operasional()->lockForUpdate()->first();
+            if (! $bed) {
+                throw ValidationException::withMessages(['nomor_bed' => 'Bed belum terdaftar, sedang diperbaiki, atau dinonaktifkan.']);
+            }
+            if ($client->canChooseRoom()) {
+                $chosenBuilding = $record->id_gedung ?? $record->kamar?->id_gedung;
+                if ($room->id_gedung != $chosenBuilding || $room->id_tipeKamar != $record->id_tipeKamar) {
+                    throw ValidationException::withMessages(['id_kamar' => 'Penempatan harus mengikuti gedung dan tipe kamar yang didaftarkan Client.']);
+                }
+                if (($record->tanggal_masuk && $record->tanggal_masuk->toDateString() !== $assignment['tanggal_masuk'])
+                    || ($record->rencana_keluar && $record->rencana_keluar->toDateString() !== $assignment['rencana_keluar'])) {
+                    throw ValidationException::withMessages(['tanggal_masuk' => 'Periode hunian harus sesuai rencana hunian yang digunakan dalam pembayaran Client.']);
+                }
+            }
+            if (! preg_match('/\A[0-9]{11,13}\z/', (string) $assignment['kontak_penanggung_jawab'])) {
+                throw ValidationException::withMessages(['kontak_penanggung_jawab' => 'Nomor WhatsApp harus terdiri dari 11-13 digit angka.']);
+            }
+            $busy = $this->occupiedBeds($room, $assignment['tanggal_masuk'], $assignment['rencana_keluar']);
+            if ($room->unrecorded_beds || count($busy) >= $capacity || in_array((int) $assignment['nomor_bed'], $busy, true)) {
+                throw ValidationException::withMessages(['nomor_bed' => 'Bed sudah terisi atau posisi bed penghuni lama belum dicatat.']);
+            }
+            $other = PenempatanKamar::whereHas('pendaftaranHunian', fn ($q) => $q->where('id_client', $client->id_client));
+            if ($this->overlaps($other, $assignment['tanggal_masuk'], $assignment['rencana_keluar'])->exists()
+                || $record->penempatanKamars()->exists()) {
+                throw ValidationException::withMessages(['penempatan' => 'Client sudah mempunyai penempatan pada rentang tanggal tersebut.']);
+            }
+            $assignment['lokasi_kunci'] = $room->gedung->lokasi_kunci;
+            $assignment['id_bed'] = $bed->id_bed;
+            PenempatanKamar::create(Arr::except($assignment, ['id_gedung']) + [
+                'id_pendaftaran' => $record->id_pendaftaran, 'id_admin' => $adminId, 'status_penempatan' => 'aktif',
+            ]);
+            $record->fill(Arr::only($assignment, self::SCHEDULE_FIELDS));
+            $record->id_gedung = $room->id_gedung;
+            $record->id_tipeKamar = $room->id_tipeKamar;
+            $record->id_kamar = $room->id_kamar;
 
             // Simpan hasil verifikasi pendaftaran.
             $record->fill([
                 'id_admin' => $adminId,
                 'status_pendaftaran' => 'terverifikasi',
                 'tanggal_verifikasi' => now(),
-                'catatan_verifikasi' => null
+                'catatan_verifikasi' => null,
             ])->save();
         });
     }

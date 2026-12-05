@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\GO;
 
+use App\Models\Fasilitas;
+use App\Models\PengajuanCheckout;
 use Illuminate\Foundation\Http\FormRequest;
 
 class SimpanLaporanKerusakanRequest extends FormRequest
@@ -27,7 +29,7 @@ class SimpanLaporanKerusakanRequest extends FormRequest
             'tingkat_urgensi' => 'nullable|in:reguler,mendesak,darurat',
             'dampak_operasional' => 'nullable|in:sedang,kritis',
             'kode_aset' => 'nullable|string|max:100',
-            'tim_teknisi' => 'nullable|string|max:100',
+            'tim_teknisi' => 'prohibited',
             'catatan_disposisi' => 'nullable|string|max:1000',
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
             'foto_jarak_dekat' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
@@ -50,5 +52,20 @@ class SimpanLaporanKerusakanRequest extends FormRequest
             'foto.image' => 'File foto bukti harus berupa gambar valid (jpg, jpeg, png, webp).',
             'foto.max' => 'Ukuran file foto maksimal 10 MB.',
         ];
+    }
+
+    public function after(): array
+    {
+        return [function ($validator) {
+            if (! $this->filled('id_pengajuan')) {
+                return;
+            }
+            $checkout = PengajuanCheckout::find($this->input('id_pengajuan'));
+            $facility = Fasilitas::find($this->input('id_fasilitas'));
+            if (! $checkout || ! $facility || $facility->id_kamar !== $checkout->penempatanKamar?->id_kamar
+                || ! in_array($checkout->status_pengajuan, ['diajukan', 'audit_go', 'dalam_pengecekan'], true)) {
+                $validator->errors()->add('id_fasilitas', 'Fasilitas harus berasal dari kamar pada pengajuan yang sedang diperiksa.');
+            }
+        }];
     }
 }

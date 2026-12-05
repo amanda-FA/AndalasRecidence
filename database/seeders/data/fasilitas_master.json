@@ -1,0 +1,74 @@
+[
+  {
+    "nama_fasilitas": "1 Ruang Tamu",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "2 Kamar",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "AC",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Dapur",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Dipan",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Full Furniture",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Kamar Mandi Dalam",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Kamar Mandi Luar",
+    "kondisi": "Baik",
+    "lingkup": "gedung",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Lemari",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Meja",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Meja Belajar",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  },
+  {
+    "nama_fasilitas": "Spring Bed",
+    "kondisi": "Baik",
+    "lingkup": "kamar",
+    "aktif": 1
+  }
+]

@@ -20,7 +20,34 @@
 <section id="pendaftaran" class="landing-registration-section">
     <div class="landing-container"><div class="landing-section-heading"><div><span class="landing-eyebrow">MULAI PERJALANANMU</span><h2>Satu langkah menuju<br><em>hunian barumu.</em></h2><p>Periksa jadwal penerimaan dan siapkan pendaftaranmu melalui portal Client.</p></div><div class="landing-registration-info"><span class="material-symbols-outlined" aria-hidden="true">event_available</span><p>Periode dan status mengikuti<br>informasi pendaftaran terkini.</p></div></div>
         @unless ($hasOpenPeriod)<div class="landing-period-notice"><span class="material-symbols-outlined" aria-hidden="true">info</span>Belum ada periode pendaftaran yang sedang dibuka. Jadwal yang tersedia dapat dilihat di bawah.</div>@endunless
-        <div class="landing-period-grid">@forelse ($periods as $period)<article class="landing-period-card"><div class="landing-period-card-top"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><span class="landing-period-status status-{{ $period['status'] === 'Dibuka' ? 'open' : ($period['status'] === 'Akan Datang' ? 'upcoming' : 'closed') }}"><i></i>{{ $period['status'] }}</span></div><p class="landing-period-year">TAHUN AKADEMIK {{ $period['tahun'] }}</p><h3>{{ $period['nama'] }}</h3><dl><div><dt>Pembukaan</dt><dd>{{ $period['buka']->locale('id')->translatedFormat('d M Y') }}</dd></div><div><dt>Penutupan</dt><dd>{{ $period['tutup']->locale('id')->translatedFormat('d M Y') }}</dd></div></dl>@if ($period['status'] === 'Dibuka')@if (auth()->check() && ! auth()->user()->hasRole('Client'))<a href="{{ route('portal') }}" class="landing-button">Buka Portal <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a><p class="landing-period-inactive">Pendaftaran hunian diperuntukkan bagi akun Client.</p>@else<a href="{{ route('pendaftaran.create') }}" class="landing-button">Daftar Sekarang <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>@endif@else<p class="landing-period-inactive">{{ $period['status'] === 'Akan Datang' ? 'Pendaftaran dapat diakses saat periode dibuka.' : 'Pendaftaran untuk periode ini telah ditutup.' }}</p>@endif</article>@empty<div class="landing-empty"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><h3>Jadwal pendaftaran belum tersedia</h3><p>Silakan kunjungi halaman ini kembali untuk melihat informasi periode berikutnya.</p></div>@endforelse</div>
+        <div class="landing-period-grid">
+            @forelse ($periods as $period)
+                <article class="landing-period-card">
+                    <div class="landing-period-card-top">
+                        <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+                        <span class="landing-period-status status-{{ $period['status'] === 'Dibuka' ? 'open' : ($period['status'] === 'Akan Datang' ? 'upcoming' : 'closed') }}"><i></i>{{ $period['status'] }}</span>
+                    </div>
+                    <p class="landing-period-year">TAHUN AKADEMIK {{ $period['tahun'] }}</p>
+                    <h3>{{ $period['nama'] }}</h3>
+                    <dl>
+                        <div><dt>Pembukaan</dt><dd>{{ $period['buka']->locale('id')->translatedFormat('d M Y') }}</dd></div>
+                        <div><dt>Penutupan</dt><dd>{{ $period['tutup']->locale('id')->translatedFormat('d M Y') }}</dd></div>
+                    </dl>
+                    @if ($period['status'] === 'Dibuka')
+                        @if (auth()->check() && ! auth()->user()->hasRole('Client'))
+                            <a href="{{ route('portal') }}" class="landing-button">Buka Portal <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+                            <p class="landing-period-inactive">Pendaftaran hunian diperuntukkan bagi akun Client.</p>
+                        @else
+                            <a href="{{ route('pendaftaran.create') }}" class="landing-button">Daftar Sekarang <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+                        @endif
+                    @else
+                        <p class="landing-period-inactive">{{ $period['status'] === 'Akan Datang' ? 'Pendaftaran dapat diakses saat periode dibuka.' : 'Pendaftaran untuk periode ini telah ditutup.' }}</p>
+                    @endif
+                </article>
+            @empty
+                <div class="landing-empty"><span class="material-symbols-outlined" aria-hidden="true">calendar_month</span><h3>Jadwal pendaftaran belum tersedia</h3><p>Silakan kunjungi halaman ini kembali untuk melihat informasi periode berikutnya.</p></div>
+            @endforelse
+        </div>
         @if ($categories->isNotEmpty())<div class="landing-categories"><p>Kategori Client dalam sistem <small>Persyaratan pendaftaran mengikuti ketentuan layanan.</small></p><div>@foreach ($categories as $category)<span>{{ $category }}</span>@endforeach</div></div>@endif
     </div>
 </section>

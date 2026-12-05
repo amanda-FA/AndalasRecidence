@@ -18,9 +18,7 @@ class FacilitySelectionService
 
     public function formData(string $scope, Gedung|Kamar|null $owner = null): array
     {
-        $order = array_flip(Fasilitas::DEFAULT_CHOICES[$scope]);
-        $options = Fasilitas::pilihan($scope)->orderBy('nama_fasilitas')->get()
-            ->sortBy(fn ($option) => $order[$option->nama_fasilitas] ?? 1000)->values();
+        $options = Fasilitas::pilihan($scope)->orderBy('nama_fasilitas')->get();
         $existing = $owner ? $this->inventory($owner)->where('aktif', true)->get() : collect();
         return [
             'facilityScope' => $scope,
@@ -77,7 +75,7 @@ class FacilitySelectionService
                 'nama_fasilitas' => $choice->nama_fasilitas,
                 'id_gedung' => $owner->id_gedung,
                 'id_kamar' => $owner instanceof Kamar ? $owner->id_kamar : null,
-                'kondisi' => 'Baik', 'aktif' => true,
+                'kondisi' => 'Baik', 'aktif' => true, 'lingkup' => $scope,
             ]);
         }
     }

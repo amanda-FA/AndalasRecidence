@@ -5,6 +5,11 @@ use App\Http\Controllers\Kerusakan\LaporanKerusakanController;
 use App\Http\Controllers\Kerusakan\MonitoringLaporanController;
 use App\Http\Controllers\Kerusakan\KinerjaTeknisiController;
 
+Route::middleware('auth')->group(function () {
+    Route::get('/kerusakan/{laporan}/foto-awal', [\App\Http\Controllers\Kerusakan\RepairEvidenceController::class, 'show'])->name('repair.initial-photo');
+    Route::get('/kerusakan/{laporan}/riwayat/{riwayat}/foto', [\App\Http\Controllers\Kerusakan\RepairEvidenceController::class, 'show'])->whereNumber('riwayat')->name('repair.evidence');
+});
+
 Route::middleware(['auth', 'role:Client'])->group(function () {
     Route::get('/lapor-kerusakan', [LaporanKerusakanController::class, 'index'])->name('kerusakan.index');
     Route::post('/lapor-kerusakan', [LaporanKerusakanController::class, 'store'])->name('kerusakan.store');

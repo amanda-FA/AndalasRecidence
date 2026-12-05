@@ -208,7 +208,8 @@ class PimpinanMonitoringBackendTest extends TestCase
 
             $techRow = collect($kinerjaRes->viewData('teknisiList'))->firstWhere('id_pengguna', $teknisi->id_pengguna);
             $this->assertNotNull($techRow);
-            $this->assertSame(1, $techRow['total_tiket']);
+            $expectedAssignments = \App\Models\PenugasanPerbaikan::where('id_pengguna', $teknisi->id_pengguna)->where('aktif', true)->distinct()->count('id_laporan');
+            $this->assertSame($expectedAssignments, $techRow['total_tiket']);
             $this->assertSame(1, $techRow['selesai']);
             $this->assertEquals(100.0, $techRow['kepatuhan_sla']);
             $this->assertSame('6 Jam', $techRow['rata_waktu']);

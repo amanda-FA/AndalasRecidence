@@ -1,0 +1,110 @@
+[
+  {
+    "role_ref": "Pimpinan",
+    "nama_lengkap": "Ahmad Rizal",
+    "email": "pimpinan@unand.ac.id",
+    "no_hp": "081200000001",
+    "username": "pimpinan",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$O2UqvyESlF2lhsvu..27AukX5OF5nQKpu2pZstlkATDPynqs90EkO"
+  },
+  {
+    "role_ref": "Admin Layanan",
+    "nama_lengkap": "Siti Rahma",
+    "email": "admin@unand.ac.id",
+    "no_hp": "081200000002",
+    "username": "admin",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$gZ8LhYeJSG610gFsuntReumGIGta08FxtP/AUVAVrIUS1imh8LKG."
+  },
+  {
+    "role_ref": "Fasilitator",
+    "nama_lengkap": "Rina Amelia",
+    "email": "fasilitator@unand.ac.id",
+    "no_hp": "081200000003",
+    "username": "fasilitator",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$zO3YneiBXgF6y6IM84CUDOrGfG4TKe3OqWuE9nlcfUJYmbJkqKNnq"
+  },
+  {
+    "role_ref": "Fasilitator",
+    "nama_lengkap": "Dewi Putri",
+    "email": "dewi.fasilitator@unand.ac.id",
+    "no_hp": "081200000004",
+    "username": "dewi.fasilitator",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$Jawrjyjzny1z6fIiNkH6LeHGCejDMQgD5BfG6hFIeZ0vzYvKCORMi"
+  },
+  {
+    "role_ref": "Fasilitator",
+    "nama_lengkap": "Fajar Pratama",
+    "email": "fajar.fasilitator@unand.ac.id",
+    "no_hp": "081200000005",
+    "username": "fajar.fasilitator",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$EuQ2KeUMvSIKc/4CD6wZKuysg56QAbyKYbx2ETTEUo.MN5PaPK/sC"
+  },
+  {
+    "role_ref": "GO",
+    "nama_lengkap": "Andi Saputra",
+    "email": "go@unand.ac.id",
+    "no_hp": "081200000006",
+    "username": "go",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$.5YubXWJv6f.p/Mgg5sMje4RZDybcrk/FCgw2GHXPbSsy6lcsXOcK"
+  },
+  {
+    "role_ref": "GO",
+    "nama_lengkap": "Rudi Hartono",
+    "email": "rudi.go@unand.ac.id",
+    "no_hp": "081200000007",
+    "username": "rudi.go",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$TOnS3jaWgUQiVAmBpOSF2Okl2hiS5x418bYGCulo16FiVoaWnO6Km"
+  },
+  {
+    "role_ref": "GO",
+    "nama_lengkap": "Dedi Kurniawan",
+    "email": "dedi.go@unand.ac.id",
+    "no_hp": "081200000008",
+    "username": "dedi.go",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$s6xoJr2YSm6nki3QErRXeOGDVbar0ptIZ/TahL2a.1Qe.c/faQrWi"
+  },
+  {
+    "role_ref": "Teknisi",
+    "nama_lengkap": "Budi Santoso",
+    "email": "teknisi@unand.ac.id",
+    "no_hp": "081200000009",
+    "username": "teknisi",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$5ueE0ArBYi94ZQz14/utKuLTPMI5xGu1QSkTZzmS70GSlm5vEMv1S"
+  },
+  {
+    "role_ref": "Teknisi",
+    "nama_lengkap": "Hendri Saputra",
+    "email": "hendri.teknisi@unand.ac.id",
+    "no_hp": "081200000010",
+    "username": "hendri.teknisi",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$NsZx.6O2OR0noi/TdJeXROcIy0SQJE7ZxNgcbN7pfkxGqeUNcr1FS"
+  },
+  {
+    "role_ref": "Teknisi",
+    "nama_lengkap": "Rizky Ramadhan",
+    "email": "rizky.teknisi@unand.ac.id",
+    "no_hp": "081200000011",
+    "username": "rizky.teknisi",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$X7R2W4mCkAIGlfnwtCqXuukpxFtianJ9Koe2ETXwSPU6Z2pxrsxLC"
+  },
+  {
+    "role_ref": "Client",
+    "nama_lengkap": "Alya Putri Ramadhani",
+    "email": "client@unand.ac.id",
+    "no_hp": "081200000012",
+    "username": "client",
+    "status_aktif": 1,
+    "password_hash": "$2y$12$w4fR6nYPVK2JL2FZxH1b3OFRpSFdbE/M8qYY1jPUlV69N5aCijt7."
+  }
+]

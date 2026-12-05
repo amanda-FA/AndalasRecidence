@@ -52,7 +52,7 @@ class StatusPembayaranController extends Controller
             ->firstOrFail();
 
         abort_unless(
-            $pendaftaran->status_pendaftaran === 'terverifikasi',
+            $service->canInitiate($pendaftaran),
             403
         );
 
@@ -68,9 +68,8 @@ class StatusPembayaranController extends Controller
         } catch (\Exception $e) {
 
             return response()->json([
-                'message' =>
-                    'Status Midtrans belum dapat disinkronkan. '
-                    . 'Coba kembali.',
+                'message' => 'Status Midtrans belum dapat disinkronkan. '
+                    .'Coba kembali.',
             ], 502)->header(
                 'Cache-Control',
                 'no-store'

@@ -2,17 +2,22 @@
 
 namespace App\Models;
 
+use App\Services\BedInventoryService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
 class Kamar extends Model
 {
     use HasFactory;
 
     protected $table = 'kamar';
+
     protected $primaryKey = 'id_kamar';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -28,6 +33,16 @@ class Kamar extends Model
         return [
             'lantai' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saved(function (Kamar $room) {
+            if (($room->wasRecentlyCreated || $room->wasChanged('id_tipeKamar')) && Schema::hasTable('bed')) {
+                app(BedInventoryService::class)->syncRoom($room);
+                $room->unsetRelation('beds');
+            }
+        });
     }
 
     public function gedung(): BelongsTo
@@ -50,6 +65,18 @@ class Kamar extends Model
         return $this->hasMany(PenempatanKamar::class, 'id_kamar', 'id_kamar');
     }
 
+    public function beds(): HasMany
+    {
+        return $this->hasMany(Bed::class, 'id_kamar', 'id_kamar')->orderBy('nomor_bed');
+    }
+
+    public function scopeWithAvailableBeds(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('penempatanKamars', fn (Builder $placements) => $placements->current()->whereNull('id_bed'))
+            ->whereHas('beds', fn (Builder $beds) => $beds->operasional()
+                ->whereDoesntHave('penempatanKamars', fn (Builder $placements) => $placements->current()));
+    }
+
     // Accessors for UI compatibility
     public function getIdAttribute(): int
     {
@@ -63,7 +90,7 @@ class Kamar extends Model
 
     public function getStatusAttribute(): string
     {
-        if ($this->status_kamar === 'perbaikan') {
+        if (in_array($this->status_kamar, ['perbaikan', 'dalam_perbaikan'], true)) {
             return 'perbaikan';
         }
 
@@ -76,7 +103,7 @@ class Kamar extends Model
 
     public function getKapasitasBedAttribute(): int
     {
-        return $this->tipeKamar?->kapasitas ?? 4;
+        return $this->getRelationValue('tipeKamar')?->kapasitas ?? 4;
     }
 
     public function getBedTerisiAttribute(): int
@@ -91,11 +118,11 @@ class Kamar extends Model
 
     public function getTarifAttribute(): float
     {
-        return (float) ($this->tipeKamar?->tarif ?? 0);
+        return (float) ($this->getRelationValue('tipeKamar')?->tarif ?? 0);
     }
 
     public function getTipeKamarAttribute(): string
     {
-        return $this->tipeKamar?->nama_tipe ?? 'Reguler';
+        return $this->getRelationValue('tipeKamar')?->nama_tipe ?? 'Reguler';
     }
 }

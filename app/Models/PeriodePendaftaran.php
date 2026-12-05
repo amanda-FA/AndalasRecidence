@@ -11,8 +11,12 @@ class PeriodePendaftaran extends Model
     use HasFactory;
 
     protected $table = 'periode_pendaftaran';
+
     protected $primaryKey = 'id_periode';
+
     public $timestamps = false;
+
+    protected $attributes = ['kategori_client' => '["kipk","reguler"]'];
 
     protected $fillable = [
         'nama_periode',
@@ -20,6 +24,7 @@ class PeriodePendaftaran extends Model
         'tanggal_buka',
         'tanggal_tutup',
         'status',
+        'kategori_client',
     ];
 
     protected function casts(): array
@@ -27,11 +32,22 @@ class PeriodePendaftaran extends Model
         return [
             'tanggal_buka' => 'date',
             'tanggal_tutup' => 'date',
+            'kategori_client' => 'array',
         ];
     }
 
     public function pendaftaranHunians(): HasMany
     {
         return $this->hasMany(PendaftaranHunian::class, 'id_periode', 'id_periode');
+    }
+
+    public function acceptsCategory(string $category): bool
+    {
+        return in_array($category, $this->kategori_client ?? JenisClient::PERIOD_REQUIRED_CATEGORIES, true);
+    }
+
+    public function scopeForCategory($query, string $category)
+    {
+        return $query->where(fn ($q) => $q->whereNull('kategori_client')->orWhereJsonContains('kategori_client', $category));
     }
 }

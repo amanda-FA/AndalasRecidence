@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Fasilitas;
 use App\Models\LaporanKerusakan;
 use App\Models\PenempatanKamar;
+use App\Services\RepairAssignmentService;
+use App\Services\RepairTimelineService;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -47,7 +49,7 @@ class LaporanKerusakanController extends Controller
                 ]];
             })->all();
         $reports = $models->map(function ($report): array {
-            $penugasan = $report->penugasanPerbaikans->first();
+            $penugasan = $report->penugasanPerbaikans->firstWhere('aktif', true);
             $riwayats = $report->riwayatPerbaikans ?? collect();
             $technician = $penugasan?->pengguna?->nama_lengkap;
             $photo = $report->foto && $this->photoDisk($report->foto) ? route('kerusakan.photo', $report, false) : null;
@@ -107,14 +109,16 @@ class LaporanKerusakanController extends Controller
                 'catatan_teknisi' => $catatanTeknisi,
                 'alasan_tertunda' => $alasanTertunda,
                 'photos' => $photos,
+                'stages' => app(RepairTimelineService::class)->steps($report),
             ];
         })->all();
         $statuses = [
+            'menunggu_distribusi' => ['label' => 'Menunggu Distribusi', 'stage' => 2, 'warna' => 'bg-surface-container-low text-secondary'],
             'diajukan' => ['label' => 'Laporan Diajukan', 'stage' => 1, 'warna' => 'bg-surface-container-low text-secondary'],
-            'ditugaskan' => ['label' => 'Disposisi & Teknisi', 'stage' => 2, 'warna' => 'bg-primary-fixed text-on-primary-fixed-variant'],
-            'dalam_pengerjaan' => ['label' => 'Dalam Pengerjaan', 'stage' => 3, 'warna' => 'bg-[#fff3df] text-[#99620a]'],
-            'tertunda' => ['label' => 'Tertunda', 'stage' => 3, 'warna' => 'bg-error-container text-error'],
-            'selesai' => ['label' => 'Selesai', 'stage' => 4, 'warna' => 'bg-success-container text-success'],
+            'ditugaskan' => ['label' => 'Pekerjaan Didistribusikan', 'stage' => 3, 'warna' => 'bg-primary-fixed text-on-primary-fixed-variant'],
+            'dalam_pengerjaan' => ['label' => 'Dalam Pengerjaan', 'stage' => 4, 'warna' => 'bg-[#fff3df] text-[#99620a]'],
+            'tertunda' => ['label' => 'Tertunda', 'stage' => 4, 'warna' => 'bg-error-container text-error'],
+            'selesai' => ['label' => 'Selesai Diperbaiki', 'stage' => 5, 'warna' => 'bg-success-container text-success'],
         ];
         foreach ($models->pluck('status_perbaikan')->unique() as $value) {
             $statuses[$value] ??= ['label' => Str::headline($value), 'stage' => 0, 'warna' => 'bg-surface-container-low text-on-surface-variant'];
@@ -140,7 +144,9 @@ class LaporanKerusakanController extends Controller
             'jenis_fasilitas' => ['required', Rule::in(['kamar', 'bersama'])],
             'id_fasilitas' => ['required', 'integer', 'exists:fasilitas,id_fasilitas'],
             'deskripsi' => ['required', 'string', 'min:10', 'max:2000', function ($attribute, $value, $fail) {
-                if (mb_strlen(trim($value)) < 10) $fail('Jelaskan kerusakan minimal 10 karakter.');
+                if (mb_strlen(trim($value)) < 10) {
+                    $fail('Jelaskan kerusakan minimal 10 karakter.');
+                }
             }],
             'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
         ], [
@@ -170,18 +176,23 @@ class LaporanKerusakanController extends Controller
                         throw ValidationException::withMessages(['foto' => 'Foto belum berhasil disimpan. Silakan kirim ulang laporan.']);
                     }
                 }
-                return LaporanKerusakan::create([
+                $report = LaporanKerusakan::create([
                     'id_pengguna' => $request->user()->getAuthIdentifier(),
                     'id_fasilitas' => $data['id_fasilitas'],
                     'deskripsi' => trim($data['deskripsi']),
                     'foto' => $photoPath,
-                    'tanggal_lapor' => today('Asia/Jakarta')->toDateString(),
+                    'tanggal_lapor' => now(),
                     'status_perbaikan' => 'diajukan',
                     'tanggal_selesai' => null,
                 ]);
+                app(RepairAssignmentService::class)->receive($report);
+
+                return $report;
             });
         } catch (Throwable $exception) {
-            if ($photoPath) Storage::disk('local')->delete($photoPath);
+            if ($photoPath) {
+                Storage::disk('local')->delete($photoPath);
+            }
             throw $exception;
         }
 
@@ -193,7 +204,9 @@ class LaporanKerusakanController extends Controller
     private function photoDisk(string $path): ?string
     {
         foreach (['local', 'public'] as $disk) {
-            if (Storage::disk($disk)->exists($path)) return $disk;
+            if (Storage::disk($disk)->exists($path)) {
+                return $disk;
+            }
         }
 
         return null;
@@ -216,7 +229,7 @@ class LaporanKerusakanController extends Controller
             'riwayatPerbaikans',
         ]);
 
-        $buktiPath = $laporan->penugasanPerbaikans->first()?->bukti_perbaikan
+        $buktiPath = $laporan->penugasanPerbaikans->firstWhere('aktif', true)?->bukti_perbaikan
             ?? $laporan->riwayatPerbaikans->whereNotNull('bukti_perbaikan')->last()?->bukti_perbaikan;
 
         $disk = $buktiPath ? $this->photoDisk($buktiPath) : null;

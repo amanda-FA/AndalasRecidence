@@ -100,8 +100,8 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $clientUser = Pengguna::create([
                 'id_role' => $roleClient->id_role,
                 'nama_lengkap' => 'Client Integrasi Penuh',
-                'email' => 'client.e2e.' . uniqid() . '@unand.ac.id',
-                'username' => 'cli_e2e_' . uniqid(),
+                'email' => 'client.e2e.'.uniqid().'@unand.ac.id',
+                'username' => 'cli_e2e_'.uniqid(),
                 'no_hp' => '081299990001',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -119,8 +119,8 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $otherClient = Pengguna::create([
                 'id_role' => $roleClient->id_role,
                 'nama_lengkap' => 'Penghuni Lain',
-                'email' => 'other.e2e.' . uniqid() . '@unand.ac.id',
-                'username' => 'oth_e2e_' . uniqid(),
+                'email' => 'other.e2e.'.uniqid().'@unand.ac.id',
+                'username' => 'oth_e2e_'.uniqid(),
                 'no_hp' => '081299990002',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -129,8 +129,8 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $teknisiUser = Pengguna::create([
                 'id_role' => $roleTeknisi->id_role,
                 'nama_lengkap' => 'Budi Teknisi Integrasi',
-                'email' => 'tek.e2e.' . uniqid() . '@unand.ac.id',
-                'username' => 'tek_e2e_' . uniqid(),
+                'email' => 'tek.e2e.'.uniqid().'@unand.ac.id',
+                'username' => 'tek_e2e_'.uniqid(),
                 'no_hp' => '081299990003',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -139,8 +139,8 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $pimpinanUser = Pengguna::create([
                 'id_role' => $rolePimpinan->id_role,
                 'nama_lengkap' => 'Pimpinan Integrasi',
-                'email' => 'pimp.e2e.' . uniqid() . '@unand.ac.id',
-                'username' => 'pimp_e2e_' . uniqid(),
+                'email' => 'pimp.e2e.'.uniqid().'@unand.ac.id',
+                'username' => 'pimp_e2e_'.uniqid(),
                 'no_hp' => '081299990004',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -200,12 +200,13 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $reportId = (int) session('created_report_id');
             $this->assertGreaterThan(0, $reportId);
 
+            $teknisiUser = LaporanKerusakan::findOrFail($reportId)->penugasanPerbaikans()->where('aktif', true)->firstOrFail()->pengguna;
             // 2. Teknisi melihat laporan baru dari Client beserta foto kondisinya
             $tekClientRes = $this->actingAs($teknisiUser)
                 ->get(route('teknisi.kerusakan.index'))
                 ->assertOk()
-                ->assertSee('AC Kamar E2E meneteskan air ke lantai kamar sejak semalam.')
-                ->assertSee('2211529999');
+                ->assertSee('AC Kamar E2E meneteskan air ke lantai kamar sejak semalam.');
+            $this->get(route('teknisi.kerusakan.show', $reportId))->assertOk()->assertSee('Detail Pelaporan Kerusakan');
 
             $tekClientItem = collect($tekClientRes->viewData('reports'))->firstWhere('id_laporan', $reportId);
             $this->assertSame('NIM/ID: 2211529999', $tekClientItem['pelapor_identitas']);
@@ -218,11 +219,11 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             // 3. Teknisi mengubah status ke Tertunda
             $this->actingAs($teknisiUser)
                 ->put(route('teknisi.kerusakan.update-status', $reportId), [
-                    'status_perbaikan' => 'tertunda',
-                    'alasan_tertunda' => 'Menunggu selang pembuangan air dari gudang',
+                    'status_perbaikan' => 'dalam_pengerjaan',
+                    'bukti_perbaikan' => UploadedFile::fake()->createWithContent('proses.png', $pngBytes),
                     'catatan' => 'Kran pembuangan AC sudah dibersihkan awal.',
                 ])
-                ->assertRedirect(route('teknisi.kerusakan.index'));
+                ->assertRedirect(route('teknisi.kerusakan.show', $reportId));
 
             $fasilitas->refresh();
             $this->assertSame('Dalam Perbaikan', $fasilitas->kondisi);
@@ -230,15 +231,15 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             // 4. Client membuka halaman riwayat dan melihat status Tertunda terpetakan di Stage 3 + nama Teknisi + alasan
             $clientDelayedRes = $this->actingAs($clientUser)->get(route('kerusakan.index'))->assertOk();
             $statusesView = $clientDelayedRes->viewData('statuses');
-            $this->assertSame(3, $statusesView['tertunda']['stage']);
+            $this->assertSame(4, $statusesView['dalam_pengerjaan']['stage']);
 
             $clientReportDelayed = collect($clientDelayedRes->viewData('reports'))->firstWhere('id_laporan', $reportId);
             $this->assertNotNull($clientReportDelayed);
-            $this->assertSame('tertunda', $clientReportDelayed['status_perbaikan']);
-            $this->assertSame('Budi Teknisi Integrasi', $clientReportDelayed['teknisi']);
+            $this->assertSame('dalam_pengerjaan', $clientReportDelayed['status_perbaikan']);
+            $this->assertSame($teknisiUser->nama_lengkap, $clientReportDelayed['teknisi']);
             $this->assertNotNull($clientReportDelayed['tanggal_disposisi']);
             $this->assertNotNull($clientReportDelayed['tanggal_pengerjaan']);
-            $this->assertSame('Menunggu selang pembuangan air dari gudang', $clientReportDelayed['alasan_tertunda']);
+            $this->assertNull($clientReportDelayed['alasan_tertunda']);
 
             // 5. Teknisi menyelesaikan perbaikan dengan unggah foto bukti perbaikan
             $fotoBukti = UploadedFile::fake()->createWithContent('bukti-perbaikan.png', $pngBytes);
@@ -248,7 +249,7 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                     'catatan' => 'Selang baru terpasang dan AC dingin normal tanpa bocor.',
                     'bukti_perbaikan' => $fotoBukti,
                 ])
-                ->assertRedirect(route('teknisi.kerusakan.index'));
+                ->assertRedirect(route('teknisi.kerusakan.show', $reportId));
 
             $fasilitas->refresh();
             $this->assertSame('Baik', $fasilitas->kondisi);
@@ -276,7 +277,7 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 ->get(route('pimpinan.monitoring-kerusakan.index', ['gedung_id' => $gedung->id_gedung]))
                 ->assertOk()
                 ->assertSee('AC Kamar E2E')
-                ->assertSee('Budi Teknisi Integrasi');
+                ->assertSee($teknisiUser->nama_lengkap);
 
             $pimpItem = collect($pimpinanMonRes->viewData('reports'))->firstWhere('id_laporan', $reportId);
             $this->assertNotNull($pimpItem['foto']);
@@ -314,8 +315,8 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $goUser = Pengguna::create([
                 'id_role' => $roleGo->id_role,
                 'nama_lengkap' => 'Petugas GO Integrasi',
-                'email' => 'go.e2e.' . uniqid() . '@unand.ac.id',
-                'username' => 'go_e2e_' . uniqid(),
+                'email' => 'go.e2e.'.uniqid().'@unand.ac.id',
+                'username' => 'go_e2e_'.uniqid(),
                 'no_hp' => '081288880001',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -324,8 +325,8 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $teknisiUser = Pengguna::create([
                 'id_role' => $roleTeknisi->id_role,
                 'nama_lengkap' => 'Hendri Teknisi Plumbing',
-                'email' => 'hen.go.e2e.' . uniqid() . '@unand.ac.id',
-                'username' => 'hen_go_e2e_' . uniqid(),
+                'email' => 'hen.go.e2e.'.uniqid().'@unand.ac.id',
+                'username' => 'hen_go_e2e_'.uniqid(),
                 'no_hp' => '081288880002',
                 'password' => 'Password123!',
                 'status_aktif' => 1,
@@ -362,6 +363,7 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
 
             $goReport = LaporanKerusakan::where('id_pengguna', $goUser->id_pengguna)->latest('id_laporan')->firstOrFail();
 
+            $teknisiUser = $goReport->penugasanPerbaikans()->where('aktif', true)->firstOrFail()->pengguna;
             // 2. Teknisi melihat laporan GO dengan urgensi Tinggi (dari tag MENDESAK), identitas Petugas GO, & catatan disposisi
             $tekIndex = $this->actingAs($teknisiUser)->get(route('teknisi.kerusakan.index'))->assertOk();
             $tekItem = collect($tekIndex->viewData('reports'))->firstWhere('id_laporan', $goReport->id_laporan);
@@ -370,13 +372,15 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $this->assertSame('Petugas GO (Inspeksi Kamar)', $tekItem['pelapor_identitas']);
             $this->assertStringContainsString('Bawa siku besi dan sekrup kayu 2 inch', $tekItem['catatan_teknisi']);
 
+            $this->actingAs($teknisiUser)->put(route('teknisi.kerusakan.update-status', $goReport->id_laporan), ['status_perbaikan' => 'dalam_pengerjaan', 'bukti_perbaikan' => UploadedFile::fake()->createWithContent('proses.png', file_get_contents(public_path('images/logo_unand.png')))])->assertSessionHasNoErrors();
             // 3. Teknisi menyelesaikan perbaikan -> status kamar kembali ke 'tersedia' & fasilitas 'Baik'
             $this->actingAs($teknisiUser)
                 ->put(route('teknisi.kerusakan.update-status', $goReport->id_laporan), [
                     'status_perbaikan' => 'selesai',
                     'catatan' => 'Kaki meja telah dipasang siku besi dan kokoh kembali.',
+                    'bukti_perbaikan' => UploadedFile::fake()->createWithContent('selesai.png', file_get_contents(public_path('images/logo_unand.png'))),
                 ])
-                ->assertRedirect(route('teknisi.kerusakan.index'));
+                ->assertRedirect(route('teknisi.kerusakan.show', $goReport->id_laporan));
 
             $kamar->refresh();
             $fasilitas->refresh();
@@ -387,7 +391,7 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
             $this->actingAs($goUser)
                 ->get(route('go.laporan-kerusakan.index'))
                 ->assertOk()
-                ->assertSee('Hendri Teknisi Plumbing')
+                ->assertSee($teknisiUser->nama_lengkap)
                 ->assertSee('Selesai Diperbaiki');
         } finally {
             DB::connection('mysql')->rollBack();

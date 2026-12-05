@@ -16,7 +16,7 @@ if (placementPage) {
             if (!row.hidden) visible++;
         });
         empty.hidden = visible !== 0;
-        count.textContent = `Menampilkan ${visible} dari ${rows.length} catatan penempatan`;
+        count.textContent = `Menampilkan ${visible} dari ${rows.length} catatan hunian`;
     }
 
     period.addEventListener('change', filterHistory);

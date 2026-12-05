@@ -133,6 +133,7 @@
         @csrf
         @if ($checkout)
             <input type="hidden" name="id_pengajuan" value="{{ $checkout->id_pengajuan }}">
+            <div class="rounded-2xl bg-white p-5 mb-5"><label for="checkout-report-facility" class="block font-semibold text-primary mb-2">Fasilitas Kamar *</label><select id="checkout-report-facility" name="id_fasilitas" required class="w-full rounded-xl bg-surface-container-low p-3" onchange="document.getElementById('nama_komponen_input').value = this.selectedOptions[0]?.textContent || ''"><option value="">Pilih fasilitas yang diperiksa</option>@foreach($kamar->fasilitas as $facility)<option value="{{ $facility->id_fasilitas }}" @selected(old('id_fasilitas') == $facility->id_fasilitas)>{{ $facility->nama_fasilitas }}</option>@endforeach</select></div>
         @endif
 
         {{-- Section 1: Asal Sumber Temuan & Lokasi Fasilitas --}}
@@ -468,7 +469,7 @@
                                 <span class="font-label-md text-label-md text-primary">{{ $slot['title'] }}</span>
                                 <span class="font-caption-sm text-[11px] text-on-surface-variant mt-0.5 max-w-[200px]">{{ $slot['sub'] }}</span>
                                 <span class="mt-2.5 px-3 py-1 rounded-full bg-surface-container-lowest text-secondary font-label-md text-[11px] shadow-xs">Pilih Berkas JPG/PNG</span>
-                                <input type="file" name="{{ $slot['name'] }}" accept="image/*" class="hidden damage-file-input" onchange="handleDamagePhoto(this)">
+                                <input id="go-damage-{{ $slot['name'] }}" type="file" name="{{ $slot['name'] }}" accept="image/*" data-upload-preview data-max-photo-mb="10" class="hidden damage-file-input" onchange="handleDamagePhoto(this)">
                             </label>
 
                             <div class="preview-overlay hidden absolute inset-0 bg-gradient-to-t from-primary/85 via-transparent to-transparent pointer-events-none"></div>
@@ -490,6 +491,7 @@
                             </div>
                         </div>
 
+                        <div class="px-3 py-2 flex flex-wrap gap-2"><button type="button" data-camera-target="go-damage-{{ $slot['name'] }}" class="rounded-xl bg-white text-secondary px-3 py-2 text-caption-sm">Ambil Foto</button><button type="button" data-preview-input="go-damage-{{ $slot['name'] }}" disabled class="rounded-xl bg-white text-secondary px-3 py-2 text-caption-sm disabled:opacity-40">Preview Foto</button></div>
                         <div class="p-space-sm bg-surface-container-low flex items-center justify-between border-t border-outline-variant/15">
                             <span class="status-text font-caption-sm text-caption-sm text-on-surface-variant flex items-center gap-1">
                                 <span class="material-symbols-outlined text-[14px]">photo</span>
@@ -531,20 +533,9 @@
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
                 <div class="flex flex-col gap-1.5">
-                    <label class="font-label-md text-label-md text-on-surface" for="technician_division">Target Disposisi Tim Teknisi</label>
-                    <div class="relative">
-                        <span class="material-symbols-outlined absolute left-3 top-3 text-[20px] text-on-surface-variant pointer-events-none">engineering</span>
-                        <select id="technician_division"
-                                name="tim_teknisi"
-                                class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary transition-all appearance-none cursor-pointer">
-                            <option value="Teknisi MEP & Pendingin Ruangan (HVAC)">Teknisi MEP &amp; Pendingin Ruangan (HVAC) Kampus</option>
-                            <option value="Divisi Instalasi Daya Listrik">Divisi Instalasi Daya Listrik &amp; Penerangan</option>
-                            <option value="Divisi Saluran Air Bersih & Sanitasi">Divisi Saluran Air Bersih &amp; Sanitasi</option>
-                            <option value="Workshop Sipil & Mebel Kayu">Workshop Sipil &amp; Mebel Kayu Asrama</option>
-                            <option value="Vendor Resmi Eksternal">Rekomendasi Vendor Resmi Eksternal</option>
-                        </select>
-                        <span class="material-symbols-outlined absolute right-3 top-3 text-[20px] text-on-surface-variant pointer-events-none">expand_more</span>
-                    </div>
+                    <label class="font-label-md text-label-md text-on-surface">Distribusi Teknisi</label>
+                    <p class="rounded-xl bg-surface-container-low p-4 text-on-surface-variant">Sistem menentukan teknisi aktif berdasarkan beban kerja paling sedikit. Nama penanggung jawab akan tampil setelah laporan tersimpan.</p>
+                </div>
                     <span class="font-caption-sm text-caption-sm text-on-surface-variant">Tiket otomatis masuk ke antrean modul Teknisi Pemeliharaan.</span>
                 </div>
 
@@ -699,7 +690,7 @@
         const meta = card.querySelector('.preview-meta');
         const statusText = card.querySelector('.status-text');
 
-        if (input) input.value = '';
+        if (input) { input.value = ''; input.dispatchEvent(new Event('change', { bubbles: true })); }
         if (img) {
             img.src = '';
             img.classList.add('hidden');

@@ -43,9 +43,11 @@ class LandingPageTest extends TestCase
     public function test_guests_can_browse_landing_catalog_and_building_detail_without_login(): void
     {
         $data = $this->housing();
-        $this->get('/')->assertOk()->assertSee('Hunian Data Asli')->assertSee('Meja Belajar')->assertSee('Standar Dua')
+        $this->get('/')->assertOk()->assertSee('Hunian Data Asli')->assertSee('Meja Belajar')->assertSee('Standar')
             ->assertSee(route('login'))->assertSee(route('register'))->assertDontSee('name="password"', false)
-            ->assertViewHas('buildingCount', 1)->assertViewHas('roomCount', 1)->assertViewHas('typeCount', 1);
+            ->assertViewHas('buildingCount', 1)->assertViewHas('roomCount', 1)->assertViewHas('typeCount', 1)
+            ->assertViewHas('buildings', fn ($buildings) => $buildings->first()['kamar']->first()['tipe'] === 'Standar'
+                && $buildings->first()['kamar']->first()['kapasitas'] === 2);
         $this->get(route('hunian.index'))->assertOk()->assertSee('Hunian Data Asli');
         $this->get(route('hunian.show', $data['building']))->assertOk()->assertSee('1A.01')->assertSee('Rp 2.500.000')
             ->assertViewHas('building', fn ($building) => $building['kamar_tersedia'] === 1 && $building['sisa_bed'] === 2);
@@ -78,11 +80,15 @@ class LandingPageTest extends TestCase
         $response = $this->get('/')->assertOk()->assertSee('Dibuka Hari Ini')->assertSee('Periode Mendatang')->assertSee('Periode Selesai')->assertViewHas('hasOpenPeriod', true);
         $this->assertSame(['Dibuka', 'Akan Datang', 'Ditutup'], $response->viewData('periods')->pluck('status')->all());
         $this->assertSame(1, substr_count($response->getContent(), '>Daftar Sekarang '));
+        $response->assertDontSee('@else', false)
+            ->assertSee('Pendaftaran dapat diakses saat periode dibuka.')
+            ->assertSee('Pendaftaran untuk periode ini telah ditutup.');
+        $this->assertSame(2, substr_count($response->getContent(), '<p class="landing-period-inactive">'));
         $this->get(route('pendaftaran.create'))->assertRedirect(route('login'));
         $this->assertSame(route('pendaftaran.create'), session('url.intended'));
         $staff = Pengguna::create(['id_role' => Role::create(['nama_role' => 'Fasilitator'])->id_role, 'nama_lengkap' => 'Staff', 'email' => 'staff@example.com', 'username' => 'staff', 'password' => 'Password123!', 'status_aktif' => 1]);
         $this->actingAs($staff)->get('/')->assertOk()->assertSee('Pendaftaran hunian diperuntukkan bagi akun Client.')
-            ->assertDontSee('>Daftar Sekarang ', false);
+            ->assertDontSee('>Daftar Sekarang ', false)->assertDontSee('@else', false);
     }
 
     public function test_empty_data_renders_honest_empty_states_without_fake_periods(): void

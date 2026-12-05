@@ -37,6 +37,7 @@ class Pengguna extends Authenticatable
         return [
             'password' => 'hashed',
             'status_aktif' => 'boolean',
+            'no_hp' => 'string',
         ];
     }
 

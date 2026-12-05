@@ -72,8 +72,7 @@
                     <option value="">Semua Peruntukan</option>
                     <option value="putra" {{ request('peruntukan') === 'putra' ? 'selected' : '' }}>Khusus Putra</option>
                     <option value="putri" {{ request('peruntukan') === 'putri' ? 'selected' : '' }}>Khusus Putri</option>
-                    <option value="campuran" {{ request('peruntukan') === 'campuran' ? 'selected' : '' }}>Campuran / Pascasarjana</option>
-                    <option value="tamu" {{ request('peruntukan') === 'tamu' ? 'selected' : '' }}>Guest House / Tamu</option>
+                    <option value="campuran" {{ request('peruntukan') === 'campuran' ? 'selected' : '' }}>Campuran</option>
                 </select>
                 <span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-[18px] text-outline pointer-events-none">expand_more</span>
             </div>
@@ -202,6 +201,7 @@
                                 <span>Kelola Kamar</span>
                             </a>
                             <div class="flex items-center gap-1">
+                                <a href="{{ route('gedung.show', $gedung) }}" aria-label="Detail gedung {{ $gedung->nama }}" title="Detail gedung" class="w-9 h-9 rounded-full inline-flex items-center justify-center text-secondary hover:bg-surface-container-low">@include('partials.detail-icon')</a>
                                 <a href="{{ route('gedung.edit', $gedung) }}" class="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-secondary hover:bg-surface-container-low transition-colors" title="Edit Gedung">
                                     <span class="material-symbols-outlined text-[20px]">edit</span>
                                 </a>

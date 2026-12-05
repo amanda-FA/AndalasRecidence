@@ -7,8 +7,8 @@ use App\Models\JenisClient;
 use App\Models\Pembayaran;
 use App\Models\PendaftaranHunian;
 use App\Models\TarifHunian;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class PembayaranService
 {
@@ -72,7 +72,7 @@ class PembayaranService
             return 'belum_mendaftar';
         }
 
-        if ($pendaftaran->status_pendaftaran === 'terverifikasi') {
+        if (in_array($pendaftaran->status_pendaftaran, [...RegistrationVerificationService::PENDING, 'menunggu_pembayaran', 'terverifikasi'], true)) {
             return 'siap_penerbitan_tagihan';
         }
 
@@ -90,65 +90,57 @@ class PembayaranService
             'reguler' => [
                 'jenis' => 'mandiri',
                 'satuan' => 'Tahunan per orang',
-                'keterangan' =>
-                    'Pembayaran dilakukan sebelum check-in.',
+                'keterangan' => 'Pembayaran dilakukan sebelum verifikasi dan check-in.',
             ],
 
             's1_non_maba' => [
                 'jenis' => 'mandiri',
                 'satuan' => 'Tahunan per orang',
-                'keterangan' =>
-                    'Pembayaran dilakukan sebelum check-in. '
-                    . 'Pembayaran bulanan memerlukan '
-                    . 'verifikasi pengelola dan tarif resmi.',
+                'keterangan' => 'Pembayaran dilakukan sebelum verifikasi dan check-in. '
+                    .'Pembayaran bulanan memerlukan '
+                    .'verifikasi pengelola dan tarif resmi.',
             ],
 
             'international_private' => [
                 'jenis' => 'mandiri',
                 'satuan' => 'Sesuai ketentuan masa hunian',
-                'keterangan' =>
-                    'Pembayaran dilakukan secara mandiri. '
-                    . 'Skema tarif dan masa hunian '
-                    . 'harus ditetapkan pengelola.',
+                'keterangan' => 'Pembayaran dilakukan secara mandiri. '
+                    .'Skema tarif dan masa hunian '
+                    .'harus ditetapkan pengelola.',
             ],
 
             'guest' => [
                 'jenis' => 'mandiri',
                 'satuan' => 'Harian',
-                'keterangan' =>
-                    'Pembayaran berdasarkan tarif kamar '
-                    . 'dan durasi penyewaan.',
+                'keterangan' => 'Pembayaran berdasarkan tarif kamar '
+                    .'dan durasi penyewaan.',
             ],
 
             'kipk' => [
                 'jenis' => 'pembiayaan_khusus',
                 'satuan' => 'Pemotongan dana KIP-K',
-                'keterangan' =>
-                    'Invoice bernilai nol sementara. '
-                    . 'Pembiayaan dilakukan melalui KIP-K.',
+                'keterangan' => 'Invoice bernilai nol sementara. '
+                    .'Pembiayaan dilakukan melalui KIP-K.',
             ],
 
             'international_funded' => [
                 'jenis' => 'pihak_ketiga',
                 'satuan' => 'Pembiayaan beasiswa',
-                'keterangan' =>
-                    'Tagihan ditangani oleh pihak '
-                    . 'penanggung biaya sesuai ketentuan beasiswa.',
+                'keterangan' => 'Tagihan ditangani oleh pihak '
+                    .'penanggung biaya sesuai ketentuan beasiswa.',
             ],
 
             'summer_course' => [
                 'jenis' => 'pihak_ketiga',
                 'satuan' => 'Pembiayaan penyelenggara',
-                'keterangan' =>
-                    'Tagihan ditujukan kepada '
-                    . 'penyelenggara Summer Course.',
+                'keterangan' => 'Tagihan ditujukan kepada '
+                    .'penyelenggara Summer Course.',
             ],
 
             default => [
                 'jenis' => 'tidak_diketahui',
                 'satuan' => '-',
-                'keterangan' =>
-                    'Kategori Client belum dikenali.',
+                'keterangan' => 'Kategori Client belum dikenali.',
             ],
         };
     }
@@ -161,21 +153,18 @@ class PembayaranService
         string $kategoriTarif,
         string $satuanTarif
     ): TarifHunian {
-        $kamar = $pendaftaran->kamar;
-
-        if (! $kamar) {
-            throw new \DomainException(
-                'Data kamar belum tersedia.'
-            );
+        $buildingId = $pendaftaran->id_gedung ?? $pendaftaran->kamar?->id_gedung;
+        $typeId = $pendaftaran->id_tipeKamar ?? $pendaftaran->kamar?->id_tipeKamar;
+        if (! $buildingId || ! $typeId) {
+            throw new \DomainException('Gedung dan tipe kamar belum tersedia.');
         }
-
         $tarif = TarifHunian::where(
             'id_gedung',
-            $kamar->id_gedung
+            $buildingId
         )
             ->where(
                 'id_tipeKamar',
-                $kamar->id_tipeKamar
+                $typeId
             )
             ->where('kategori_tarif', $kategoriTarif)
             ->where('satuan_tarif', $satuanTarif)
@@ -184,7 +173,7 @@ class PembayaranService
         if (! $tarif) {
             throw new \DomainException(
                 'Tarif untuk gedung dan tipe kamar '
-                . 'ini belum tersedia.'
+                .'ini belum tersedia.'
             );
         }
 
@@ -209,7 +198,7 @@ class PembayaranService
         ) {
             throw new \DomainException(
                 'Tanggal masuk dan rencana keluar '
-                . 'belum tersedia.'
+                .'belum tersedia.'
             );
         }
 
@@ -235,90 +224,63 @@ class PembayaranService
     /**
      * Menghitung nominal tagihan Client.
      */
-    public function hitungTarif(
-        PendaftaranHunian $pendaftaran
-    ): string {
-        if ($pendaftaran->status_pendaftaran !== 'terverifikasi') {
-            throw new \DomainException(
-                'Pendaftaran belum terverifikasi.'
-            );
+    public function canInitiate(PendaftaranHunian $record): bool
+    {
+        return in_array($record->status_pendaftaran, [...RegistrationVerificationService::PENDING, 'menunggu_pembayaran', 'terverifikasi'], true);
+    }
+
+    public function readyForVerification(PendaftaranHunian $record): bool
+    {
+        return app(PaymentClearanceService::class)->summary($record)['ready'];
+    }
+
+    public function hitungTarif(PendaftaranHunian $pendaftaran): string
+    {
+        if (! $this->canInitiate($pendaftaran)) {
+            throw new \DomainException('Pendaftaran tidak dapat ditagihkan.');
+        }
+        $pendaftaran->loadMissing(['client.jenisClient', 'tipeKamar', 'kamar']);
+        $category = $this->getKategori($pendaftaran->client);
+        if ($category === 'kipk') {
+            return '0.00';
+        }
+        if (! $this->dapatMembayarMandiri($category)) {
+            throw new \DomainException($this->getSkemaPembayaran($category)['keterangan']);
+        }
+        $type = $pendaftaran->getRelation('tipeKamar');
+        if (! $type) {
+            throw new \DomainException('Tipe kamar belum dipilih.');
+        }
+        $unit = $type->satuan_tarif ?? ($category === 'guest' ? 'hari' : 'tahun');
+        $legacyUnit = ['tahun' => 'tahun_orang', 'bulan' => 'bulan_orang', 'hari' => 'hari'][$unit];
+        try {
+            $rate = $this->getTarif($pendaftaran, $category === 'guest' ? 'umum' : 'mahasiswa', $legacyUnit)->nominal;
+        } catch (\DomainException $exception) {
+            if ($exception->getMessage() === 'Nominal tarif tidak valid.') {
+                throw $exception;
+            }
+            $rate = $type->tarif;
+        }
+        if ($rate <= 0) {
+            throw new \DomainException('Harga per pendaftar belum ditetapkan pengelola.');
+        }
+        $duration = 1;
+        if ($pendaftaran->tanggal_masuk && $pendaftaran->rencana_keluar) {
+            $start = $pendaftaran->tanggal_masuk->startOfDay();
+            $end = $pendaftaran->rencana_keluar->startOfDay();
+            if ($end->lte($start)) {
+                throw new \DomainException('Tanggal keluar harus setelah tanggal masuk.');
+            }
+            $duration = match ($unit) {
+                'hari' => (int) $start->diffInDays($end),
+                'bulan' => (int) ceil($start->diffInMonths($end)),
+                default => (int) ceil($start->diffInYears($end)),
+            };
+        } elseif ($unit !== 'tahun') {
+            throw new \DomainException('Lengkapi rencana tanggal hunian sebelum melakukan pembayaran.');
         }
 
-        $pendaftaran->loadMissing([
-            'client.jenisClient',
-            'kamar',
-        ]);
-
-        $kategori = $this->getKategori(
-            $pendaftaran->client
-        );
-
-        switch ($kategori) {
-
-            // Pembayaran tahunan mahasiswa lokal.
-            case 'reguler':
-            case 's1_non_maba':
-
-                $tarif = $this->getTarif(
-                    $pendaftaran,
-                    'mahasiswa',
-                    'tahun_orang'
-                );
-
-                return (string) $tarif->nominal;
-
-            // Pembayaran mandiri internasional.
-            // Memerlukan penetapan skema tarif oleh pengelola.
-            case 'international_private':
-
-                throw new \DomainException(
-                    'Skema tarif dan masa hunian '
-                    . 'belum ditetapkan oleh pengelola.'
-                );
-
-            // Penghuni umum menggunakan tarif harian.
-            case 'guest':
-
-                $tarif = $this->getTarif(
-                    $pendaftaran,
-                    'umum',
-                    'hari'
-                );
-
-                $durasi = $this->hitungDurasiHarian(
-                    $pendaftaran
-                );
-
-                return number_format(
-                    $tarif->nominal * $durasi,
-                    2,
-                    '.',
-                    ''
-                );
-
-            // Invoice nol sementara untuk KIP-K.
-            case 'kipk':
-
-                return '0.00';
-
-            // Pembiayaan melalui pihak ketiga.
-            case 'international_funded':
-            case 'summer_course':
-
-                $skema = $this->getSkemaPembayaran(
-                    $kategori
-                );
-
-                throw new \DomainException(
-                    $skema['keterangan']
-                );
-
-            default:
-
-                throw new \DomainException(
-                    'Kategori Client belum dikenali.'
-                );
-        }
+        return number_format((float) $rate * max(1, $duration), 2, '.', '');
     }
 
     /**
@@ -327,12 +289,9 @@ class PembayaranService
     public function getPembayaran(
         PendaftaranHunian $pendaftaran
     ): ?Pembayaran {
-        return Pembayaran::where(
-            'id_pendaftaran',
-            $pendaftaran->id_pendaftaran
-        )
-            ->latest('id_pembayaran')
-            ->first();
+        $bills = Pembayaran::where('id_pendaftaran', $pendaftaran->id_pendaftaran)->orderByDesc('id_pembayaran')->get();
+
+        return $bills->first(fn ($bill) => ! app(PaymentClearanceService::class)->isPaid($bill)) ?? $bills->first();
     }
 
     /**
@@ -355,7 +314,7 @@ class PembayaranService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($record->status_pendaftaran !== 'terverifikasi') {
+            if (! $this->canInitiate($record)) {
                 throw new \DomainException(
                     'Pendaftaran belum terverifikasi.'
                 );
@@ -385,12 +344,6 @@ class PembayaranService
 
             if ($pembayaran) {
                 return $pembayaran;
-            }
-
-            if (! $record->kamar) {
-                throw new \DomainException(
-                    'Data kamar belum tersedia.'
-                );
             }
 
             $jumlah = $this->hitungTarif($record);

@@ -11,7 +11,9 @@ class SuratCheckout extends Model
     use HasFactory;
 
     protected $table = 'surat_checkout';
+
     protected $primaryKey = 'id_surat';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -20,12 +22,14 @@ class SuratCheckout extends Model
         'nomor_surat',
         'tanggal_terbit',
         'file_surat',
+        'snapshot',
     ];
 
     protected function casts(): array
     {
         return [
             'tanggal_terbit' => 'date',
+            'snapshot' => 'array',
         ];
     }
 

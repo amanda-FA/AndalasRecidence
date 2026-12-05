@@ -11,7 +11,9 @@ class SuratBebasAsrama extends Model
     use HasFactory;
 
     protected $table = 'surat_bebas_asrama';
+
     protected $primaryKey = 'id_surat_bebas_asrama';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -20,12 +22,14 @@ class SuratBebasAsrama extends Model
         'nomor_surat',
         'tanggal_terbit',
         'file_surat',
+        'snapshot',
     ];
 
     protected function casts(): array
     {
         return [
             'tanggal_terbit' => 'date',
+            'snapshot' => 'array',
         ];
     }
 

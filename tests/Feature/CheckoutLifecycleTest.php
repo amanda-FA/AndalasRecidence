@@ -1,0 +1,224 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Client;
+use App\Models\Fasilitas;
+use App\Models\Gedung;
+use App\Models\JenisClient;
+use App\Models\Kamar;
+use App\Models\LaporanKerusakan;
+use App\Models\Pembayaran;
+use App\Models\PendaftaranHunian;
+use App\Models\PenempatanKamar;
+use App\Models\PengajuanCheckout;
+use App\Models\Pengecekan;
+use App\Models\Pengguna;
+use App\Models\Role;
+use App\Models\SuratBebasAsrama;
+use App\Models\SuratCheckout;
+use App\Models\TipeKamar;
+use App\Services\FinancialReportService;
+use App\Services\RegistrationVerificationService;
+use Database\Seeders\JenisClientSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class CheckoutLifecycleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Pengguna $go;
+
+    private Pengguna $facilitator;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake('local');
+        Storage::fake('public');
+        $this->seed(JenisClientSeeder::class);
+        $this->go = $this->user('GO');
+        $this->facilitator = $this->user('Fasilitator');
+    }
+
+    private function user(string $role): Pengguna
+    {
+        $n = Pengguna::count() + 1;
+
+        return Pengguna::create(['id_role' => Role::firstOrCreate(['nama_role' => $role])->id_role, 'nama_lengkap' => $role.' '.$n, 'username' => 'checkout'.$n, 'email' => 'checkout'.$n.'@example.test', 'password' => 'Password123!', 'status_aktif' => true]);
+    }
+
+    private function resident(string $category = 'reguler'): array
+    {
+        $user = $this->user('Client');
+        $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES[$category])->value('id_jenis_client'), 'nomor_identitas' => '00123456789', 'jenis_kelamin' => 'perempuan']);
+        $building = Gedung::create(['nama_gedung' => 'Gedung Pengujian '.$user->id_pengguna, 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 2]);
+        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
+        $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'A'.$user->id_pengguna, 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $building->id_gedung, 'id_kamar' => $room->id_kamar, 'id_tipeKamar' => $type->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
+        $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => today()->subMonth(), 'rencana_keluar' => today()->addMonth(), 'status_penempatan' => 'aktif']);
+        $facilities = collect(['Lampu', 'Lemari'])->map(fn ($name) => Fasilitas::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => $name, 'kondisi' => 'Baik', 'aktif' => true]));
+        if (! in_array($category, ['kipk', 'international_funded', 'summer_course'])) {
+            Pembayaran::create(['id_pendaftaran' => $record->id_pendaftaran, 'jumlah' => 1000000, 'status_pembayaran' => 'lunas', 'tanggal_bayar' => today(), 'metode_bayar' => 'transfer']);
+        }
+
+        return compact('user', 'client', 'record', 'placement', 'room', 'facilities');
+    }
+
+    private function requestCheckout(array $resident): PengajuanCheckout
+    {
+        $this->actingAs($resident['user'])->post(route('checkout.store'), ['tanggal_rencanaKeluar' => today('Asia/Jakarta')->addDays(3)->format('Y-m-d'), 'alasan' => 'Masa tinggal telah selesai.'])->assertSessionHasNoErrors()->assertRedirect(route('checkout.index'));
+
+        return PengajuanCheckout::where('id_penempatan', $resident['placement']->id_penempatan)->latest('id_pengajuan')->firstOrFail();
+    }
+
+    private function photo(): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent('bukti.png', file_get_contents(public_path('images/logo_unand.png')));
+    }
+
+    private function inspect(array $resident, PengajuanCheckout $checkout): Pengecekan
+    {
+        $items = [];
+        foreach ($resident['facilities'] as $facility) {
+            $items[$facility->id_fasilitas] = ['kondisi' => 'baik', 'catatan' => 'Diperiksa dan berfungsi.', 'foto' => $this->photo()];
+        }
+        $this->actingAs($this->go)->post(route('go.pengecekan-kamar.selesai', $checkout), ['fasilitas' => $items, 'catatan' => 'Seluruh fasilitas telah diperiksa.'])->assertSessionHasNoErrors();
+
+        return $checkout->fresh()->pengecekan;
+    }
+
+    public function test_go_uses_only_actual_room_facilities_and_stores_private_photos(): void
+    {
+        $resident = $this->resident();
+        $other = $this->resident();
+        $checkout = $this->requestCheckout($resident);
+        $this->actingAs($this->go)->get(route('go.pengecekan-kamar.show', $checkout))->assertOk()->assertSee('Lampu')->assertSee('Lemari')->assertDontSee('RFID')->assertDontSee('name="kunci_fisik"', false);
+        $this->post(route('go.pengecekan-kamar.selesai', $checkout), ['fasilitas' => [$other['facilities'][0]->id_fasilitas => ['kondisi' => 'baik']]])->assertSessionHasErrors('fasilitas');
+        $this->post(route('go.pengecekan-kamar.selesai', $checkout), ['fasilitas' => [$resident['facilities'][0]->id_fasilitas => ['kondisi' => 'rusak_ringan']]])->assertSessionHasErrors();
+        $inspection = $this->inspect($resident, $checkout);
+        $this->assertCount(2, $inspection->detailPengecekans);
+        $this->assertSame($this->go->id_pengguna, $inspection->id_pengguna);
+        $detail = $inspection->detailPengecekans->first();
+        Storage::disk('local')->assertExists($detail->file_foto);
+        $this->actingAs($resident['user'])->get(route('inspection.photo', [$inspection, $detail]))->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->actingAs($other['user'])->get(route('inspection.photo', [$inspection, $detail]))->assertNotFound();
+        $this->assertSame('menunggu_persetujuan', $checkout->fresh()->status_pengajuan);
+        $this->actingAs($this->go)->post(route('go.pengecekan-kamar.draft', $checkout), ['fasilitas' => [$resident['facilities'][0]->id_fasilitas => ['kondisi' => 'baik']]])->assertStatus(422);
+    }
+
+    public function test_rejected_checkout_creates_a_fresh_go_review_and_preserves_previous_inspection(): void
+    {
+        $resident = $this->resident();
+        $first = $this->requestCheckout($resident);
+        $inspection = $this->inspect($resident, $first);
+        $photo = $inspection->detailPengecekans->first()->file_foto;
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.tolak', $first), ['alasan_penolakan' => 'Perlu pemeriksaan ulang setelah perbaikan.'])->assertSessionHasNoErrors();
+        $second = $this->requestCheckout($resident);
+        $this->assertNotSame($first->id_pengajuan, $second->id_pengajuan);
+        $this->assertSame('selesai', $inspection->fresh()->status_verifikasi);
+        $this->assertNull($second->pengecekan);
+        Storage::disk('local')->assertExists($photo);
+        $this->actingAs($this->go)->get(route('go.pengecekan-kamar.index'))->assertOk()->assertViewHas('antrean', fn ($rows) => $rows->contains('id_pengajuan', $second->id_pengajuan) && ! $rows->contains('id_pengajuan', $first->id_pengajuan));
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $second))->assertSessionHasErrors('checkout');
+        $this->assertSame('aktif', $resident['placement']->fresh()->status_penempatan);
+        $this->inspect($resident, $second);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $second))->assertSessionHasNoErrors();
+        $this->assertSame('ditolak', $first->fresh()->status_pengajuan);
+        $this->assertSame('selesai', $resident['placement']->fresh()->status_penempatan);
+        $this->actingAs($resident['user'])->get(route('penempatan.index'))->assertOk()->assertSee('Sudah Check-out');
+        $this->get(route('checkout.index'))->assertOk()->assertSee('Surat Check-out')->assertDontSee('Surat Bebas Asrama');
+    }
+
+    public function test_every_category_gets_checkout_letter_but_only_kipk_gets_bebas_letter(): void
+    {
+        foreach (array_keys(JenisClient::CATEGORIES) as $category) {
+            $resident = $this->resident($category);
+            $checkout = $this->requestCheckout($resident);
+            $this->inspect($resident, $checkout);
+            $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
+            $letter = SuratCheckout::where('id_pengajuan', $checkout->id_pengajuan)->sole();
+            $this->assertStringStartsWith('%PDF', Storage::disk('local')->get($letter->file_surat));
+            $this->assertSame($category === 'kipk', SuratBebasAsrama::where('id_pengajuan', $checkout->id_pengajuan)->exists());
+            $this->actingAs($resident['user'])->get(route('checkout.letter', [$checkout, 'checkout']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+            $this->get(route('checkout.letter', [$checkout, 'checkout', 'download' => 1]))->assertOk()->assertHeader('Content-Disposition');
+            $this->get(route('checkout.letter', [$checkout, 'bebas']))->assertStatus($category === 'kipk' ? 200 : 404);
+            $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
+            $this->assertSame($letter->id_surat, SuratCheckout::where('id_pengajuan', $checkout->id_pengajuan)->sole()->id_surat);
+        }
+    }
+
+    public function test_checkout_releases_the_bed_and_keeps_other_occupants_in_the_room(): void
+    {
+        $resident = $this->resident();
+        $other = $this->resident();
+        $other['placement']->update(['id_kamar' => $resident['room']->id_kamar, 'nomor_bed' => 2]);
+        $bedId = $resident['placement']->id_bed;
+        $this->assertSame('terisi', $resident['placement']->bed->status_hunian);
+        $checkout = $this->requestCheckout($resident);
+        $this->inspect($resident, $checkout);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
+        $this->assertSame('aktif', $other['placement']->fresh()->status_penempatan);
+        $this->assertSame('tersedia', $resident['room']->fresh()->status_kamar);
+        $this->assertSame(1, $resident['room']->fresh()->bed_terisi);
+        $beds = app(RegistrationVerificationService::class)->occupiedBeds($resident['room'], today()->toDateString(), today()->addWeek()->toDateString());
+        $this->assertSame([2], $beds);
+        $this->assertSame('kosong', \App\Models\Bed::findOrFail($bedId)->status_hunian);
+        $this->assertSame($bedId, $resident['placement']->fresh()->id_bed);
+        $this->assertSame('terisi', $other['placement']->fresh()->bed->status_hunian);
+    }
+
+    public function test_new_unpaid_bill_blocks_approval_and_hides_stale_letters(): void
+    {
+        $resident = $this->resident();
+        $checkout = $this->requestCheckout($resident);
+        $this->inspect($resident, $checkout);
+        $bill = Pembayaran::create(['id_pendaftaran' => $resident['record']->id_pendaftaran, 'jumlah' => 50000, 'status_pembayaran' => 'menunggu', 'metode_bayar' => 'transfer']);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasErrors('pembayaran');
+        $this->assertSame(0, SuratCheckout::count());
+        $bill->update(['status_pembayaran' => 'lunas', 'tanggal_bayar' => today()]);
+        $this->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
+        $this->get(route('fasilitator.verifikasi-checkout.show', $checkout))->assertOk()->assertDontSee('Rp');
+        $other = $this->resident();
+        $this->actingAs($other['user'])->get(route('checkout.letter', [$checkout, 'checkout']))->assertNotFound();
+        Pembayaran::create(['id_pendaftaran' => $resident['record']->id_pendaftaran, 'jumlah' => 50000, 'status_pembayaran' => 'menunggu', 'metode_bayar' => 'transfer']);
+        $this->actingAs($resident['user'])->get(route('checkout.letter', [$checkout, 'checkout']))->assertNotFound();
+    }
+
+    public function test_inspection_damage_modal_uses_real_facility_and_auto_assignment(): void
+    {
+        $resident = $this->resident();
+        $other = $this->resident();
+        $checkout = $this->requestCheckout($resident);
+        $this->user('Teknisi');
+        $payload = ['id_pengajuan' => $checkout->id_pengajuan, 'id_fasilitas' => $resident['facilities'][0]->id_fasilitas, 'judul_kerusakan' => 'Lampu tidak menyala', 'deskripsi' => 'Lampu kamar tidak menyala ketika diuji.', 'foto' => $this->photo()];
+        $this->actingAs($this->go)->postJson(route('go.laporan-kerusakan.store'), $payload)->assertCreated()->assertJsonStructure(['message', 'id_laporan']);
+        $report = LaporanKerusakan::sole();
+        $this->assertSame('ditugaskan', $report->status_perbaikan);
+        $this->assertSame(1, $report->penugasanPerbaikans()->where('aktif', true)->count());
+        $payload['id_fasilitas'] = $other['facilities'][0]->id_fasilitas;
+        $this->postJson(route('go.laporan-kerusakan.store'), $payload)->assertUnprocessable()->assertJsonValidationErrors('id_fasilitas');
+        $this->assertSame(1, LaporanKerusakan::count());
+    }
+
+    public function test_finance_dashboard_counts_actual_payments_and_separates_sandbox(): void
+    {
+        $this->app->instance('env', 'local');
+        config(['midtrans.is_production' => false]);
+        $resident = $this->resident();
+        Pembayaran::create(['id_pendaftaran' => $resident['record']->id_pendaftaran, 'jumlah' => 200000, 'status_pembayaran' => 'menunggu', 'bank' => 'bsi', 'metode_bayar' => 'snap', 'midtrans_order_id' => 'TEST-1', 'midtrans_transaction_id' => 'TX-1', 'midtrans_status' => 'settlement', 'paid_at' => now()]);
+        Pembayaran::create(['id_pendaftaran' => $resident['record']->id_pendaftaran, 'jumlah' => 300000, 'status_pembayaran' => 'menunggu', 'metode_bayar' => 'transfer']);
+        $summary = app(FinancialReportService::class)->report();
+        $this->assertSame(1000000.0, $summary['received']);
+        $this->assertSame(200000.0, $summary['sandbox']);
+        $this->assertSame(300000.0, $summary['pending']);
+        $leader = $this->user('Pimpinan');
+        $this->actingAs($leader)->get(route('dashboard.okupansi'))->assertOk()->assertSee('Dashboard Keuangan')->assertSee(route('dashboard.keuangan'), false);
+        $this->get(route('dashboard.keuangan'))->assertOk()->assertSee('1.000.000')->assertSee('200.000')->assertSee('300.000');
+        $this->actingAs($resident['user'])->get(route('dashboard.keuangan'))->assertForbidden();
+        $this->get(route('pembayaran.index'))->assertOk()->assertSee('data-payment-paid="false"',false);
+    }
+}

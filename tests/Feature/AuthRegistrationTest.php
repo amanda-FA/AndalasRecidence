@@ -17,6 +17,8 @@ class AuthRegistrationTest extends TestCase
 
         $response = $this->post('/register', [
             'name' => 'Test Client',
+            'identity_number' => '00123456789',
+            'phone' => '081234567890',
             'email' => 'client@example.com',
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
@@ -35,6 +37,8 @@ class AuthRegistrationTest extends TestCase
     {
         $this->post('/register', [
             'name' => 'Test Client',
+            'identity_number' => '00123456789',
+            'phone' => '081234567890',
             'email' => 'client@example.com',
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',

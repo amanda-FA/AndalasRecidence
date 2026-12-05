@@ -94,7 +94,7 @@ class ClientHousingDatabaseTest extends TestCase
         ])->assertRedirect(route('kerusakan.index'))->assertSessionHasNoErrors();
         $report = LaporanKerusakan::sole();
         $this->assertSame($data['owner']->id_pengguna, $report->id_pengguna);
-        $this->assertSame('diajukan', $report->status_perbaikan);
+        $this->assertSame('menunggu_distribusi', $report->status_perbaikan);
         $this->assertNull($report->tanggal_selesai);
         Storage::disk('local')->assertExists($report->foto);
         $this->get(route('kerusakan.index'))->assertOk()->assertSee('Lampu tidak menyala sejak pagi.');
@@ -112,7 +112,7 @@ class ClientHousingDatabaseTest extends TestCase
         $report = LaporanKerusakan::sole();
         $response->assertSessionHas('created_report_id', $report->id_laporan)
             ->assertSessionHas('success', 'Laporan kerusakan berhasil diajukan');
-        $this->assertSame('diajukan', $report->status_perbaikan);
+        $this->assertSame('menunggu_distribusi', $report->status_perbaikan);
         $this->assertNull($report->foto);
         $this->assertNull($report->tanggal_selesai);
         $this->assertSame('2026-11-19', $report->tanggal_lapor->toDateString());
@@ -163,7 +163,7 @@ class ClientHousingDatabaseTest extends TestCase
         $room = \App\Models\Kamar::with('tipeKamar')->findOrFail($data['room']);
         $this->put(route('kamar.update', $room), [
             'gedung_id' => $buildingId, 'nomor_kamar' => $room->nomor_kamar, 'lantai' => $room->lantai,
-            'tipe_kamar' => $room->getRelation('tipeKamar')->nama_tipe, 'status' => $room->status_kamar,
+            'tipe_kamar' => 'Standar', 'kapasitas_bed' => 4, 'tarif' => 1000000, 'satuan_tarif' => 'tahun', 'status' => $room->status_kamar,
             'fasilitas_present' => 1, 'fasilitas' => [$choice],
         ])->assertSessionHasNoErrors();
         $id = DB::table('fasilitas')->where('nama_fasilitas', 'Kipas kamar baru')->where('id_kamar', $room->id_kamar)->value('id_fasilitas');
