@@ -108,12 +108,13 @@ class AuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'applicant_category' => ['nullable', Rule::in(array_keys(JenisClient::CATEGORIES))],
-            'identity_number' => ['required', 'string', 'max:50', 'regex:/\A[0-9]+\z/'],
+            'identity_number' => ['required', 'string', 'max:16', 'regex:/\A[0-9]+\z/'],
             'email' => ['required', 'email', 'max:150', 'unique:pengguna,email'],
             'phone' => ['required', 'string', 'regex:/\A[0-9]{11,13}\z/'],
             'password' => ['required', 'confirmed', Password::defaults()],
         ], [
             'identity_number.regex' => 'NIM / nomor identitas hanya boleh berisi angka (0–9).',
+            'identity_number.max' => 'NIM / nomor KTP tidak boleh lebih dari 16 digit.',
             'phone.regex' => 'Nomor WhatsApp harus terdiri dari 11–13 digit angka (0–9).',
         ]);
 

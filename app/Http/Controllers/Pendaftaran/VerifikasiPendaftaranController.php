@@ -9,6 +9,7 @@ use App\Models\JenisBerkas;
 use App\Models\JenisClient;
 use App\Models\PendaftaranHunian;
 use App\Models\PeriodePendaftaran;
+use App\Services\HousingScheduleService;
 use App\Services\PaymentClearanceService;
 use App\Services\PembayaranService;
 use App\Services\RegistrationVerificationService;
@@ -124,9 +125,11 @@ class VerifikasiPendaftaranController extends Controller
         if (! in_array($pendaftaran->status_pendaftaran, RegistrationVerificationService::PENDING, true)) {
             return redirect()->route('verifikasi-pendaftaran.show', $pendaftaran)->with('error', 'Pendaftaran sudah diproses.');
         }
-        $input = $request->validate(['id_gedung' => ['nullable', 'integer', 'exists:gedung,id_gedung'], 'tanggal_masuk' => ['nullable', 'date'], 'rencana_keluar' => ['nullable', 'date', 'after_or_equal:tanggal_masuk'], 'tersedia' => ['nullable', 'boolean']]);
-        $start = $pendaftaran->client->canChooseRoom() && $pendaftaran->tanggal_masuk ? $pendaftaran->tanggal_masuk->toDateString() : ($input['tanggal_masuk'] ?? today()->toDateString());
-        $end = $pendaftaran->client->canChooseRoom() && $pendaftaran->rencana_keluar ? $pendaftaran->rencana_keluar->toDateString() : ($input['rencana_keluar'] ?? today()->addMonths(6)->toDateString());
+        $input = $request->validate(['id_gedung' => ['nullable', 'integer', 'exists:gedung,id_gedung'], 'tanggal_masuk' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'], 'rencana_keluar' => ['nullable', 'date_format:Y-m-d', 'after:tanggal_masuk'], 'tersedia' => ['nullable', 'boolean']]);
+        $start = $input['tanggal_masuk'] ?? ($pendaftaran->tanggal_masuk?->isToday() || $pendaftaran->tanggal_masuk?->isFuture() ? $pendaftaran->tanggal_masuk->toDateString() : today()->toDateString());
+        $unit = $pendaftaran->tipeKamar?->satuan_tarif ?? 'tahun';
+        $end = $input['rencana_keluar'] ?? ($start === $pendaftaran->tanggal_masuk?->toDateString() && $pendaftaran->rencana_keluar?->toDateString() > $start
+            ? $pendaftaran->rencana_keluar->toDateString() : app(HousingScheduleService::class)->endDate($start, $unit));
         $buildings = Gedung::whereIn('jenis_penghuni', $service->allowedBuildingTypes($pendaftaran->client))
             ->where(function ($q) use ($pendaftaran) {
                 $q->whereHas('eligibleJenisClients', fn ($jc) => $jc->where('jenis_client.id_jenis_client', $pendaftaran->client->id_jenis_client));
@@ -149,7 +152,7 @@ class VerifikasiPendaftaranController extends Controller
             $rooms = $rooms->filter(fn ($room) => count($room->available_beds) > 0);
         }
 
-        return view('verifikasi-pendaftaran.penempatan', ['registration' => $pendaftaran, 'buildings' => $buildings, 'building' => $building, 'groups' => $rooms->groupBy('id_tipeKamar'), 'start' => $start, 'end' => $end,
+        return view('verifikasi-pendaftaran.penempatan', ['registration' => $pendaftaran, 'buildings' => $buildings, 'building' => $building, 'groups' => $rooms->groupBy('id_tipeKamar'), 'start' => $start, 'end' => $end, 'scheduleUnit' => $unit,
             'hasAvailableBed' => $rooms->contains(fn ($room) => count($room->available_beds) > 0),
         ]);
     }

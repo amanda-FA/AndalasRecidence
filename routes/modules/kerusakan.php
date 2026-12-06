@@ -2,7 +2,6 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Kerusakan\LaporanKerusakanController;
-use App\Http\Controllers\Kerusakan\MonitoringLaporanController;
 use App\Http\Controllers\Kerusakan\KinerjaTeknisiController;
 
 Route::middleware('auth')->group(function () {
@@ -18,10 +17,6 @@ Route::middleware(['auth', 'role:Client'])->group(function () {
 });
 
 Route::middleware(['auth', 'role:Pimpinan'])->prefix('pimpinan')->name('pimpinan.')->group(function () {
-    Route::get('/monitoring-kerusakan', [MonitoringLaporanController::class, 'index'])->name('monitoring-kerusakan.index');
-    Route::get('/monitoring-kerusakan/{laporan}', [MonitoringLaporanController::class, 'show'])->whereNumber('laporan')->name('monitoring-kerusakan.show');
-    Route::get('/monitoring-kerusakan/{laporan}/foto', [MonitoringLaporanController::class, 'photo'])->whereNumber('laporan')->name('monitoring-kerusakan.photo');
-    Route::get('/monitoring-kerusakan/{laporan}/bukti', [MonitoringLaporanController::class, 'buktiPhoto'])->whereNumber('laporan')->name('monitoring-kerusakan.bukti');
     Route::get('/kinerja-teknisi', [KinerjaTeknisiController::class, 'index'])->name('kinerja-teknisi.index');
     Route::get('/kinerja-teknisi/{teknisi}', [KinerjaTeknisiController::class, 'show'])->whereNumber('teknisi')->name('kinerja-teknisi.show');
 });

@@ -133,6 +133,59 @@ class CheckoutLifecycleTest extends TestCase
         $this->get(route('checkout.index'))->assertOk()->assertSee('Surat Check-out')->assertDontSee('Surat Bebas Asrama');
     }
 
+    public function test_completed_placement_detail_shows_its_own_letters_after_a_new_registration(): void
+    {
+        $resident = $this->resident();
+        $checkout = $this->requestCheckout($resident);
+        $this->inspect($resident, $checkout);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
+        $later = PendaftaranHunian::create(['id_client' => $resident['client']->id_client, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_pembayaran']);
+
+        $this->actingAs($resident['user'])->get(route('penempatan.index'))->assertOk()
+            ->assertSee('placement-detail-dialog')->assertSee('aria-label="Lihat detail riwayat penempatan"', false)
+            ->assertSee(route('penempatan.show', $resident['placement']), false);
+        $this->get(route('penempatan.show', $resident['placement']))->assertOk()
+            ->assertSee($resident['room']->nomor_kamar)->assertSee('Sudah Check-out')
+            ->assertSee('Surat Keterangan Telah Membayar')->assertSee('Surat Check-out')
+            ->assertSee(route('payment-letter.show', [$resident['record'], 'preview' => 1]), false)
+            ->assertSee(route('payment-letter.show', [$resident['record'], 'download' => 1]), false)
+            ->assertSee(route('checkout.letter', [$checkout, 'checkout', 'preview' => 1]), false)
+            ->assertSee(route('checkout.letter', [$checkout, 'checkout', 'download' => 1]), false)
+            ->assertDontSee('Surat Keterangan Bebas Asrama')
+            ->assertDontSee(route('payment-letter.show', $later), false);
+    }
+
+    public function test_completed_kipk_placement_shows_checkout_and_bebas_letters_when_available(): void
+    {
+        $resident = $this->resident('kipk');
+        $checkout = $this->requestCheckout($resident);
+        $this->inspect($resident, $checkout);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
+        $url = route('penempatan.show', $resident['placement']);
+        $this->actingAs($resident['user'])->get($url)->assertOk()->assertSee('Surat Check-out')
+            ->assertSee('Surat Keterangan Bebas Asrama')->assertDontSee('Surat Keterangan Telah Membayar')
+            ->assertSee(route('checkout.letter', [$checkout, 'bebas', 'preview' => 1]), false);
+        Pembayaran::create(['id_pendaftaran' => $resident['record']->id_pendaftaran, 'jumlah' => 200000, 'status_pembayaran' => 'lunas', 'tanggal_bayar' => today(), 'metode_bayar' => 'transfer']);
+        $this->get($url)->assertOk()->assertSee('Surat Keterangan Telah Membayar')->assertSee('Surat Check-out')->assertSee('Surat Keterangan Bebas Asrama');
+        Pembayaran::create(['id_pendaftaran' => $resident['record']->id_pendaftaran, 'jumlah' => 100000, 'status_pembayaran' => 'menunggu', 'metode_bayar' => 'transfer']);
+        $this->get($url)->assertOk()->assertSee('Belum ada surat yang tersedia')
+            ->assertDontSee('preview=1')->assertDontSee('download=1');
+    }
+
+    public function test_placement_detail_is_private_and_only_available_after_checkout(): void
+    {
+        $resident = $this->resident();
+        $url = route('penempatan.show', $resident['placement']);
+        $this->get($url)->assertRedirect(route('login'));
+        $this->actingAs($resident['user'])->get($url)->assertNotFound();
+        $checkout = $this->requestCheckout($resident);
+        $this->inspect($resident, $checkout);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
+        $this->get($url)->assertForbidden();
+        $this->actingAs($this->user('Client'))->get($url)->assertNotFound();
+        $this->actingAs($resident['user'])->get($url)->assertOk();
+    }
+
     public function test_every_category_gets_checkout_letter_but_only_kipk_gets_bebas_letter(): void
     {
         foreach (array_keys(JenisClient::CATEGORIES) as $category) {
@@ -145,6 +198,10 @@ class CheckoutLifecycleTest extends TestCase
             $this->assertSame($category === 'kipk', SuratBebasAsrama::where('id_pengajuan', $checkout->id_pengajuan)->exists());
             $this->actingAs($resident['user'])->get(route('checkout.letter', [$checkout, 'checkout']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
             $this->get(route('checkout.letter', [$checkout, 'checkout', 'download' => 1]))->assertOk()->assertHeader('Content-Disposition');
+            $this->get(route('checkout.letter', [$checkout, 'checkout', 'preview' => 1]))->assertOk()->assertViewIs('checkout.surat')->assertSee('letter-sheet')->assertSee('Cetak / Simpan PDF')->assertDontSee('<iframe', false);
+            if ($category === 'kipk') {
+                $this->get(route('checkout.letter', [$checkout, 'bebas', 'preview' => 1]))->assertOk()->assertSee('Surat Keterangan Bebas Asrama')->assertSee('letter-sheet');
+            }
             $this->get(route('checkout.letter', [$checkout, 'bebas']))->assertStatus($category === 'kipk' ? 200 : 404);
             $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $checkout))->assertSessionHasNoErrors();
             $this->assertSame($letter->id_surat, SuratCheckout::where('id_pengajuan', $checkout->id_pengajuan)->sole()->id_surat);

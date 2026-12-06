@@ -74,7 +74,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
         <div>
             <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Monitoring Kinerja Teknisi</h1>
-            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Evaluasi produktivitas, kepatuhan batas waktu respon (SLA), dan beban kerja tim teknisi.</p>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Evaluasi produktivitas, waktu penyelesaian, dan beban kerja tim teknisi.</p>
         </div>
         <div class="flex items-center gap-2">
             <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-surface-container-lowest text-primary shadow-sm hover:bg-surface-container-low transition-all font-label-md text-label-md cursor-pointer border border-outline-variant/10">
@@ -84,8 +84,8 @@
         </div>
     </div>
 
-    {{-- 4 Key Performance Metrics --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-space-md">
+    {{-- Ringkasan Kinerja --}}
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
         <div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
             <span class="font-caption-sm-medium text-caption-sm-medium text-on-surface-variant uppercase tracking-wider">Total Teknisi Aktif</span>
             <div class="mt-2 flex items-baseline gap-2">
@@ -99,14 +99,6 @@
             <div class="mt-2 flex items-baseline gap-2">
                 <span class="font-headline-lg text-headline-lg text-success font-bold">{{ $kpi['total_diselesaikan'] }}</span>
                 <span class="font-caption-sm text-caption-sm text-on-surface-variant">Pekerjaan</span>
-            </div>
-        </div>
-
-        <div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
-            <span class="font-caption-sm-medium text-caption-sm-medium text-on-surface-variant uppercase tracking-wider">Kepatuhan SLA Rata-rata</span>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="font-headline-lg text-headline-lg text-secondary font-bold">{{ $kpi['rata_rata_sla'] }}%</span>
-                <span class="font-caption-sm text-caption-sm text-on-surface-variant">Tepat Waktu</span>
             </div>
         </div>
 
@@ -158,7 +150,6 @@
                         <th class="py-2.5 px-space-md">Bidang Spesialisasi</th>
                         <th class="py-2.5 px-space-md text-center w-24">Total Tiket</th>
                         <th class="py-2.5 px-space-md text-center">Menunggu Pengerjaan</th><th class="py-2.5 px-space-md text-center">Dalam Proses</th><th class="py-2.5 px-space-md text-center">Aktif</th><th class="py-2.5 px-space-md text-center">Selesai</th>
-                        <th class="py-2.5 px-space-md text-center w-28">Kepatuhan SLA</th>
                         <th class="py-2.5 px-space-md text-center w-28">Rata-rata Waktu</th>
                         <th class="py-2.5 px-space-md text-center w-32">Status</th>
                         <th class="py-2.5 px-space-md text-center w-24">Aksi</th>
@@ -179,9 +170,6 @@
                                 {{ $t['total_tiket'] }}
                             </td>
                             <td class="py-3 px-space-md text-center">{{ $t['menunggu_pengerjaan'] ?? 0 }}</td><td class="py-3 px-space-md text-center">{{ $t['sedang_dikerjakan'] ?? 0 }}</td><td class="py-3 px-space-md text-center">{{ $t['pekerjaan_aktif'] ?? $t['dalam_proses'] }}</td><td class="py-3 px-space-md text-center text-success">{{ $t['selesai'] }}</td>
-                            <td class="py-3 px-space-md text-center">
-                                <span class="text-[13px] font-semibold text-secondary">{{ $t['kepatuhan_sla'] }}%</span>
-                            </td>
                             <td class="py-3 px-space-md text-center text-caption-sm text-on-surface">
                                 {{ $t['rata_waktu'] }}
                             </td>
@@ -200,7 +188,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="11" class="py-10 px-space-md text-center text-on-surface-variant text-body-md">
+                            <td colspan="10" class="py-10 px-space-md text-center text-on-surface-variant text-body-md">
                                 Data kinerja teknisi tidak tersedia pada kriteria yang dipilih.
                             </td>
                         </tr>
@@ -226,7 +214,6 @@
                         <th class="py-2.5 px-space-md">Fasilitas &amp; Lokasi</th>
                         <th class="py-2.5 px-space-md w-32">Tgl Selesai</th>
                         <th class="py-2.5 px-space-md w-28 text-center">Durasi</th>
-                        <th class="py-2.5 px-space-md text-right w-32">Kesesuaian SLA</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-surface-container">
@@ -248,15 +235,10 @@
                             <td class="py-3 px-space-md text-center text-caption-sm text-on-surface">
                                 {{ $log['durasi'] }}
                             </td>
-                            <td class="py-3 px-space-md text-right">
-                                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-medium {{ $log['sla_badge'] ?? 'bg-success-container text-success' }}">
-                                    {{ $log['status_sla'] }}
-                                </span>
-                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 px-space-md text-center text-on-surface-variant text-caption-sm">
+                            <td colspan="5" class="py-8 px-space-md text-center text-on-surface-variant text-caption-sm">
                                 Belum ada riwayat pekerjaan berstatus selesai pada periode ini.
                             </td>
                         </tr>
@@ -304,7 +286,6 @@
                 <tr>
                     <th>Total Personil Teknisi</th>
                     <th>Pekerjaan Diselesaikan</th>
-                    <th>Rata-rata Kepatuhan SLA (%)</th>
                     <th>Rata-rata Waktu Penyelesaian</th>
                 </tr>
             </thead>
@@ -312,7 +293,6 @@
                 <tr class="text-center font-medium">
                     <td>{{ $kpi['total_teknisi'] }} Personil</td>
                     <td>{{ $kpi['total_diselesaikan'] }} Pekerjaan</td>
-                    <td><strong>{{ $kpi['rata_rata_sla'] }}%</strong></td>
                     <td>{{ $kpi['rata_rata_waktu'] }}</td>
                 </tr>
             </tbody>
@@ -331,7 +311,6 @@
                     <th class="w-20">Total Tiket</th>
                     <th class="w-20">Selesai</th>
                     <th class="w-20">Proses</th>
-                    <th class="w-24">Kepatuhan SLA</th>
                     <th class="w-24">Rata Waktu</th>
                     <th class="w-28">Status Tugas</th>
                 </tr>
@@ -348,13 +327,12 @@
                         <td class="text-center font-semibold">{{ $t['total_tiket'] }}</td>
                         <td class="text-center font-semibold">{{ $t['selesai'] }}</td>
                         <td class="text-center">{{ $t['dalam_proses'] }}</td>
-                        <td class="text-center font-semibold">{{ $t['kepatuhan_sla'] }}%</td>
                         <td class="text-center">{{ $t['rata_waktu'] }}</td>
                         <td class="text-center text-[9pt]">{{ $t['status_tugas'] }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="text-center py-4">Data personil teknisi tidak tersedia.</td>
+                        <td colspan="8" class="text-center py-4">Data personil teknisi tidak tersedia.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -373,7 +351,6 @@
                     <th>Fasilitas &amp; Lokasi</th>
                     <th class="w-24">Tgl Selesai</th>
                     <th class="w-20">Durasi</th>
-                    <th class="w-24">Kesesuaian SLA</th>
                 </tr>
             </thead>
             <tbody>
@@ -388,11 +365,10 @@
                         </td>
                         <td class="text-center text-[9pt]">{{ $log['tanggal_selesai'] }}</td>
                         <td class="text-center">{{ $log['durasi'] }}</td>
-                        <td class="text-center font-semibold">{{ $log['status_sla'] }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="text-center py-4">Belum ada riwayat pekerjaan selesai.</td>
+                        <td colspan="6" class="text-center py-4">Belum ada riwayat pekerjaan selesai.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -453,7 +429,7 @@
             </div>
 
             {{-- Metrik Ringkas Kinerja --}}
-            <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="grid grid-cols-3 gap-2 text-center">
                 <div class="p-2.5 bg-surface-container-low/30 rounded border border-surface-container/60">
                     <span class="text-[11px] text-on-surface-variant block uppercase">Total</span>
                     <strong id="modal-teknisi-total" class="text-[16px] text-primary block mt-0.5">-</strong>
@@ -461,10 +437,6 @@
                 <div class="p-2.5 bg-surface-container-low/30 rounded border border-surface-container/60">
                     <span class="text-[11px] text-on-surface-variant block uppercase">Selesai</span>
                     <strong id="modal-teknisi-selesai" class="text-[16px] text-success block mt-0.5">-</strong>
-                </div>
-                <div class="p-2.5 bg-surface-container-low/30 rounded border border-surface-container/60">
-                    <span class="text-[11px] text-on-surface-variant block uppercase">Kepatuhan SLA</span>
-                    <strong id="modal-teknisi-sla" class="text-[16px] text-secondary block mt-0.5">-</strong>
                 </div>
                 <div class="p-2.5 bg-surface-container-low/30 rounded border border-surface-container/60">
                     <span class="text-[11px] text-on-surface-variant block uppercase">Rata Durasi</span>
@@ -536,7 +508,6 @@
 
         document.getElementById('modal-teknisi-total').textContent = t.total_tiket;
         document.getElementById('modal-teknisi-selesai').textContent = t.selesai;
-        document.getElementById('modal-teknisi-sla').textContent = t.kepatuhan_sla + '%';
         document.getElementById('modal-teknisi-waktu').textContent = t.rata_waktu;
 
         const tbody = document.getElementById('modal-teknisi-tbody');

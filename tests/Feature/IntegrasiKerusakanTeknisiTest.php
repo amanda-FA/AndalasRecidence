@@ -272,22 +272,11 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 ->get(route('kerusakan.bukti', $reportId))
                 ->assertNotFound();
 
-            // 7. Pimpinan melihat tiket selesai beserta bukti perbaikan & kinerja teknisi
-            $pimpinanMonRes = $this->actingAs($pimpinanUser)
-                ->get(route('pimpinan.monitoring-kerusakan.index', ['gedung_id' => $gedung->id_gedung]))
-                ->assertOk()
-                ->assertSee('AC Kamar E2E')
-                ->assertSee($teknisiUser->nama_lengkap);
-
-            $pimpItem = collect($pimpinanMonRes->viewData('reports'))->firstWhere('id_laporan', $reportId);
-            $this->assertNotNull($pimpItem['foto']);
-            $this->assertNotNull($pimpItem['bukti_perbaikan_url']);
-            $this->assertGreaterThanOrEqual(3, count($pimpItem['linimasa']));
-
-            $this->actingAs($pimpinanUser)
-                ->get(route('pimpinan.monitoring-kerusakan.bukti', $reportId))
-                ->assertOk()
-                ->assertHeader('Content-Type', 'image/png');
+            // Pimpinan memantau tiket yang selesai melalui kinerja teknisi.
+            $pimpinanRes = $this->actingAs($pimpinanUser)
+                ->get(route('pimpinan.kinerja-teknisi.index'))
+                ->assertOk()->assertSee('AC Kamar E2E')->assertSee($teknisiUser->nama_lengkap)
+                ->assertDontSee('SLA')->assertDontSee('Monitoring Kerusakan');
         } finally {
             DB::connection('mysql')->rollBack();
         }

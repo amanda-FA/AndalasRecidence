@@ -109,13 +109,6 @@
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between">
-                    <label class="flex items-center gap-2 cursor-pointer select-none">
-                        <input class="w-4 h-4 rounded text-secondary bg-surface-container-lowest focus:ring-0 cursor-pointer" name="remember" type="checkbox" {{ old('remember') ? 'checked' : '' }}>
-                        <span class="font-caption-sm text-caption-sm text-on-surface-variant">Ingat saya di perangkat ini</span>
-                    </label>
-                </div>
-
                 <button class="w-full flex items-center justify-center gap-space-xs py-3 px-space-md bg-secondary hover:bg-secondary-container hover:text-on-secondary-container text-on-secondary rounded-lg font-label-md text-label-md shadow-sm transition-all duration-150 active:scale-[0.99] cursor-pointer" type="submit">
                     <span>Masuk ke Sistem</span>
                     <span class="material-symbols-outlined text-[18px]">arrow_forward</span>

@@ -53,29 +53,6 @@ class PimpinanMonitoringBackendTest extends TestCase
     }
 
     /**
-     * Test 1: View Monitoring Kerusakan Pimpinan merender empty state sesuai Exception Use Case 3.16 saat data kosong.
-     */
-    public function test_monitoring_laporan_view_renders_empty_state_when_no_data(): void
-    {
-        $view = $this->view('pimpinan.monitoring-laporan', $this->defaultViewData([
-            'reports' => collect(),
-            'gedungs' => collect(),
-            'kpi' => [
-                'total_laporan' => 0,
-                'selesai' => 0,
-                'dalam_pengerjaan' => 0,
-                'tertunda' => 0,
-                'menunggu' => 0,
-                'persen_selesai' => 0,
-            ],
-            'rekapGedung' => collect(),
-        ]));
-
-        $view->assertSee('Data laporan kerusakan tidak tersedia untuk kriteria yang dipilih.');
-        $view->assertSee('logo_unand.png');
-    }
-
-    /**
      * Test 2: View Kinerja Teknisi Pimpinan merender empty state sesuai Exception Use Case 3.17 saat data kosong.
      */
     public function test_kinerja_teknisi_view_renders_empty_state_when_no_data(): void
@@ -86,7 +63,6 @@ class PimpinanMonitoringBackendTest extends TestCase
                 'total_teknisi' => 0,
                 'total_ditangani' => 0,
                 'total_diselesaikan' => 0,
-                'rata_rata_sla' => 0,
                 'rata_rata_waktu' => '—',
             ],
             'riwayatPekerjaan' => collect(),
@@ -181,37 +157,25 @@ class PimpinanMonitoringBackendTest extends TestCase
             ]);
 
             // Teknisi atau Client tidak boleh mengakses halaman Pimpinan
-            $this->actingAs($teknisi)->get(route('pimpinan.monitoring-kerusakan.index'))->assertForbidden();
+            $this->actingAs($teknisi)->get(route('pimpinan.kinerja-teknisi.index'))->assertForbidden();
             $this->actingAs($client)->get(route('pimpinan.kinerja-teknisi.index'))->assertForbidden();
 
-            // Pimpinan memantau laporan kerusakan dengan filter gedung
-            $monitoringRes = $this->actingAs($pimpinan)
-                ->get(route('pimpinan.monitoring-kerusakan.index', ['gedung_id' => $gedung->id_gedung]))
-                ->assertOk()
-                ->assertSee('Wastafel Uji Pimpinan')
-                ->assertSee('Gedung Eksekutif Uji')
-                ->assertSee('Hendri Teknisi Uji');
-
-            $kpiMonitoring = $monitoringRes->viewData('kpi');
-            $this->assertSame(1, $kpiMonitoring['total_laporan']);
-            $this->assertSame(1, $kpiMonitoring['selesai']);
-            $this->assertEquals(100.0, $kpiMonitoring['persen_selesai']);
-
-            // Pimpinan memantau kinerja teknisi dan melihat durasi 6 Jam & SLA 100% milik Hendri Teknisi Uji
+            // Pimpinan memantau produktivitas teknisi dan durasi pekerjaan.
             $kinerjaRes = $this->actingAs($pimpinan)
                 ->get(route('pimpinan.kinerja-teknisi.index', ['search' => 'Hendri Teknisi Uji']))
                 ->assertOk()
                 ->assertSee('Hendri Teknisi Uji')
                 ->assertSee('Sanitasi &amp; Perpipaan', false)
                 ->assertSee('6 Jam')
-                ->assertSee('100%');
+                ->assertDontSee('SLA')->assertDontSee('Monitoring Kerusakan')->assertSee('Dashboard Keuangan');
 
             $techRow = collect($kinerjaRes->viewData('teknisiList'))->firstWhere('id_pengguna', $teknisi->id_pengguna);
             $this->assertNotNull($techRow);
             $expectedAssignments = \App\Models\PenugasanPerbaikan::where('id_pengguna', $teknisi->id_pengguna)->where('aktif', true)->distinct()->count('id_laporan');
             $this->assertSame($expectedAssignments, $techRow['total_tiket']);
             $this->assertSame(1, $techRow['selesai']);
-            $this->assertEquals(100.0, $techRow['kepatuhan_sla']);
+            $this->assertArrayNotHasKey('kepatuhan_sla', $techRow);
+            $this->assertArrayNotHasKey('rata_rata_sla', $kinerjaRes->viewData('kpi'));
             $this->assertSame('6 Jam', $techRow['rata_waktu']);
         } finally {
             DB::connection('mysql')->rollBack();

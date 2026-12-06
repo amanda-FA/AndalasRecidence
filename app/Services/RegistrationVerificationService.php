@@ -196,10 +196,6 @@ class RegistrationVerificationService
                 if ($room->id_gedung != $chosenBuilding || $room->id_tipeKamar != $record->id_tipeKamar) {
                     throw ValidationException::withMessages(['id_kamar' => 'Penempatan harus mengikuti gedung dan tipe kamar yang didaftarkan Client.']);
                 }
-                if (($record->tanggal_masuk && $record->tanggal_masuk->toDateString() !== $assignment['tanggal_masuk'])
-                    || ($record->rencana_keluar && $record->rencana_keluar->toDateString() !== $assignment['rencana_keluar'])) {
-                    throw ValidationException::withMessages(['tanggal_masuk' => 'Periode hunian harus sesuai rencana hunian yang digunakan dalam pembayaran Client.']);
-                }
             }
             if (! preg_match('/\A[0-9]{11,13}\z/', (string) $assignment['kontak_penanggung_jawab'])) {
                 throw ValidationException::withMessages(['kontak_penanggung_jawab' => 'Nomor WhatsApp harus terdiri dari 11-13 digit angka.']);

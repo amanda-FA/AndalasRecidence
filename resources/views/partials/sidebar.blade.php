@@ -57,17 +57,8 @@
                     </a>
                 @endif
 
-                @if (Route::has('pimpinan.monitoring-kerusakan.index'))
+                @if (Route::has('dashboard.keuangan'))
                     <a href="{{ route('dashboard.keuangan') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('dashboard.keuangan') ? $activeClass : $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_balance_wallet</span><span class="font-body-md text-body-md">Dashboard Keuangan</span></a>
-                    <a href="{{ route('pimpinan.monitoring-kerusakan.index') }}"
-                       class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('pimpinan.monitoring-kerusakan.*') ? $activeClass : $inactiveClass }}">
-                        <span class="material-symbols-outlined text-[20px]">
-                            monitoring
-                        </span>
-                        <span class="font-body-md text-body-md">
-                            Monitoring Kerusakan
-                        </span>
-                    </a>
                 @endif
 
                 @if (Route::has('pimpinan.kinerja-teknisi.index'))

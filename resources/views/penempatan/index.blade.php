@@ -83,5 +83,6 @@
     @endif
 
     @include('penempatan._history')
+    @include('penempatan._detail-dialog')
 </div>
 @endsection

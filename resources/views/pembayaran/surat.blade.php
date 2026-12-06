@@ -1,7 +1,13 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>
 @page { margin: 18mm 25mm 18mm 20mm; } body { font-family: "Times-Roman", serif; font-size: 12pt; line-height: 1.4; color: #000; }
 .letterhead { padding-left: 65px; text-align: center; border-bottom: 3px double #000; padding-bottom: 9px; margin-bottom: 25px; } .letterhead p { margin: 0; text-align: center; } .letterhead .ministry { font-size: 10.5pt; } .letterhead .university { font-size: 19pt; font-weight: bold; } .letterhead .residence { font-size: 17pt; font-weight: bold; } .letterhead .address { font-size: 9pt; } .logo { position: absolute; top: 0; left: 0; width: 65px; height: 80px; object-fit: contain; } h1 { font-size: 12pt; text-decoration: underline; text-align: center; margin: 0; } .number { text-align: center; margin: 2px 0 25px; } p { text-align: justify; margin: 12px 0; } table { width: 100%; border-collapse: collapse; margin: 18px 0; } td { vertical-align: top; padding: 3px 0; } .label { width: 25%; } .colon { width: 4%; } .sign { page-break-inside: avoid; margin-left: 52%; margin-top: 25px; } .signature-space { height: 65px; } .footnote { font-size: 8pt; border-top: 1px solid #888; margin-top: 25px; color: #444; } .sandbox { border: 2px solid #a00; color: #a00; padding: 8px; text-align: center; font: bold 10pt sans-serif; margin-bottom: 18px; }
-.sandbox-footer { position: fixed; bottom: -10mm; left: 0; right: 0; color: #a00; font: bold 8pt sans-serif; text-align: center; }</style></head><body>
+.sandbox-footer { position: fixed; bottom: -10mm; left: 0; right: 0; color: #a00; font: bold 8pt sans-serif; text-align: center; }</style>
+@if ($preview ?? false) @include('partials.letter-preview-style') @endif
+</head><body>
+@if ($preview ?? false)
+    @include('partials.letter-preview-toolbar')
+    <div class="letter-preview-scroll"><main class="letter-sheet">
+@endif
 @if (is_file(resource_path('images/logo-unand-print.jpg')))<img class="logo" src="data:image/jpeg;base64,{{ base64_encode(file_get_contents(resource_path('images/logo-unand-print.jpg'))) }}" alt="Logo Universitas Andalas">@endif
 <header class="letterhead"><p class="ministry">KEMENTERIAN PENDIDIKAN TINGGI, SAINS DAN TEKNOLOGI</p><p class="university">UNIVERSITAS ANDALAS</p><p class="residence">ANDALAS RESIDENCE</p><p class="address">Alamat: Gedung Asrama Roesma/M.Syaff, Limau Manis Padang - 25163</p><p class="address">Laman: www.unand.ac.id &nbsp; Email: andalasresidence@unand.ac.id</p></header>
 @if ($letter->sandbox)<div class="sandbox">SIMULASI SANDBOX — BUKAN BUKTI PEMBAYARAN RESMI<br>Tidak ada transfer uang sungguhan.</div>@endif
@@ -13,4 +19,5 @@
 <p>Demikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya.</p>
 <div class="sign">Padang, {{ $letter->tanggal_terbit->copy()->locale('id')->translatedFormat('d F Y') }}<br>Pengelola Asrama Universitas Andalas<div class="signature-space"></div><strong><u>{{ config('housing.payment_letter_signer') }}</u></strong></div>
 <div class="footnote">Dokumen diterbitkan otomatis berdasarkan data pembayaran sistem. Nomor pendaftaran: {{ $letter->id_pendaftaran }}. Dilarang memalsukan dokumen. Hasil administrasi dapat diverifikasi ulang oleh Direktorat Keuangan UNAND berdasarkan riwayat penerbitan surat.</div>
+@if ($preview ?? false) </main></div> @endif
 </body></html>

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Kerusakan;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Teknisi\TeknisiKerusakanController;
 use App\Models\LaporanKerusakan;
 use App\Models\Pengguna;
 use App\Models\PenugasanPerbaikan;
@@ -49,12 +48,7 @@ class KinerjaTeknisiController extends Controller
         $totalTeknisi = $allMetrics->count();
         $totalDitangani = (int) $allMetrics->sum('total_tiket');
         $totalDiselesaikan = (int) $allMetrics->sum('selesai');
-        $totalTepatWaktu = (int) $allMetrics->sum('tepat_waktu_count');
         $allDurations = $allMetrics->pluck('completed_hours')->flatten(1);
-
-        $rataRataSla = $totalDiselesaikan > 0
-            ? round(($totalTepatWaktu / $totalDiselesaikan) * 100, 1)
-            : 0.0;
 
         $rataRataWaktu = $allDurations->isNotEmpty()
             ? $this->formatDurationHours((float) $allDurations->avg())
@@ -64,7 +58,6 @@ class KinerjaTeknisiController extends Controller
             'total_teknisi' => $totalTeknisi,
             'total_ditangani' => $totalDitangani,
             'total_diselesaikan' => $totalDiselesaikan,
-            'rata_rata_sla' => $rataRataSla,
             'rata_rata_waktu' => $rataRataWaktu,
         ];
 
@@ -114,7 +107,7 @@ class KinerjaTeknisiController extends Controller
                 $gedung = $fasilitas?->gedung ?? $kamar?->gedung;
                 $lokasi = ($gedung?->nama_gedung ?? 'Gedung Asrama').($kamar ? ' - Kamar '.$kamar->nomor_kamar : ' - Fasilitas Bersama');
 
-                [$durationHours, $isOnTime] = $this->evaluateReportDurationAndSla($rep, $penugasan);
+                $durationHours = $this->reportDurationHours($rep, $penugasan);
                 $tanggalLapor = $rep->tanggal_lapor ? Carbon::parse($rep->tanggal_lapor) : Carbon::now();
                 $tanggalSelesai = $rep->tanggal_selesai ? Carbon::parse($rep->tanggal_selesai) : $tanggalLapor;
 
@@ -125,8 +118,6 @@ class KinerjaTeknisiController extends Controller
                     'lokasi' => $lokasi,
                     'tanggal_selesai' => $tanggalSelesai->locale('id')->translatedFormat('d M Y'),
                     'durasi' => $durationHours === null ? 'Waktu belum tercatat' : $this->formatDurationHours($durationHours),
-                    'status_sla' => $durationHours === null ? 'Belum dapat dihitung' : ($isOnTime ? 'Tepat Waktu' : 'Melewati SLA'),
-                    'sla_badge' => $isOnTime ? 'bg-success-container text-success' : 'bg-error-container text-error',
                 ];
             });
 
@@ -196,7 +187,6 @@ class KinerjaTeknisiController extends Controller
         $selesaiCount = 0;
         $tertundaCount = 0;
         $dalamProsesCount = 0;
-        $tepatWaktuCount = 0;
         $completedHours = [];
         $riwayatTiket = [];
 
@@ -211,12 +201,9 @@ class KinerjaTeknisiController extends Controller
 
             if ($rawStatus === 'selesai') {
                 $selesaiCount++;
-                [$hours, $isOnTime] = $this->evaluateReportDurationAndSla($rep, $assignment);
+                $hours = $this->reportDurationHours($rep, $assignment);
                 if ($hours !== null) {
                     $completedHours[] = $hours;
-                }
-                if ($isOnTime) {
-                    $tepatWaktuCount++;
                 }
                 $tanggalSelesaiStr = $rep->tanggal_selesai
                     ? Carbon::parse($rep->tanggal_selesai)->locale('id')->translatedFormat('d M Y')
@@ -264,10 +251,6 @@ class KinerjaTeknisiController extends Controller
         $spesialisasi = $firstWithMeta?->spesialisasi ?? 'Belum tercatat';
         $wilayahTugas = $firstWithMeta?->wilayah_tugas ?? 'Belum tercatat';
 
-        $kepatuhanSla = $selesaiCount > 0
-            ? round(($tepatWaktuCount / $selesaiCount) * 100, 1)
-            : 0.0;
-
         $rataWaktu = count($completedHours) > 0
             ? $this->formatDurationHours(array_sum($completedHours) / count($completedHours))
             : '—';
@@ -299,26 +282,20 @@ class KinerjaTeknisiController extends Controller
             'menunggu_pengerjaan' => $uniqueAssignments->filter(fn ($a) => in_array($a->laporanKerusakan->status_perbaikan, ['ditugaskan', 'diajukan', 'menunggu_distribusi']))->count(),
             'sedang_dikerjakan' => $uniqueAssignments->filter(fn ($a) => in_array($a->laporanKerusakan->status_perbaikan, ['dalam_pengerjaan', 'diproses']))->count(),
             'pekerjaan_aktif' => $uniqueAssignments->filter(fn ($a) => ! in_array($a->laporanKerusakan->status_perbaikan, ['selesai', 'dibatalkan']))->count(),
-            'kepatuhan_sla' => $kepatuhanSla,
             'rata_waktu' => $rataWaktu,
             'status_tugas' => $statusTugas,
             'status_beban_key' => $statusBebanKey,
             'status_class' => $statusClass,
             'riwayat_tiket' => $riwayatTiket,
-            'tepat_waktu_count' => $tepatWaktuCount,
             'completed_hours' => $completedHours,
         ];
     }
 
     /**
-     * Menghitung durasi penyelesaian (jam) dan kepatuhan terhadap target SLA tiket.
-     *
-     * @return array{0: float, 1: bool}
+     * Menghitung durasi penyelesaian berdasarkan timestamp pekerjaan.
      */
-    private function evaluateReportDurationAndSla(LaporanKerusakan $rep, ?PenugasanPerbaikan $penugasan): array
+    private function reportDurationHours(LaporanKerusakan $rep, ?PenugasanPerbaikan $penugasan): ?float
     {
-        [, $slaJam] = TeknisiKerusakanController::classifyUrgencyAndSla($rep->deskripsi, $rep->fasilitas?->nama_fasilitas);
-
         $riwayats = $rep->riwayatPerbaikans ?? collect();
         $completedLog = $riwayats->where('status_perbaikan', 'selesai')->last();
         $firstLog = $riwayats->first();
@@ -333,13 +310,10 @@ class KinerjaTeknisiController extends Controller
             : ($penugasan?->waktu_perubahan ? Carbon::parse($penugasan->waktu_perubahan) : null);
 
         if ($startTime && $endTime && $endTime->greaterThanOrEqualTo($startTime)) {
-            $hours = max(0.0, round($startTime->diffInSeconds($endTime) / 3600, 2));
-            $isOnTime = $hours <= $slaJam;
-
-            return [$hours, $isOnTime];
+            return max(0.0, round($startTime->diffInSeconds($endTime) / 3600, 2));
         }
 
-        return [null, false];
+        return null;
     }
 
     private function formatDurationHours(float $hours): string

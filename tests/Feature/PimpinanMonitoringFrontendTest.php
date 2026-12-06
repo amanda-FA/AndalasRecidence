@@ -14,64 +14,12 @@ class PimpinanMonitoringFrontendTest extends TestCase
         ], $extra);
     }
 
-    /**
-     * Test 1: Memastikan view Monitoring Kerusakan untuk Pimpinan terkompilasi dan memuat metrik serta tabel.
-     */
-    public function test_pimpinan_monitoring_kerusakan_view_compiles_and_renders_metrics_and_table(): void
+    public function test_pimpinan_damage_monitoring_page_has_been_removed(): void
     {
-        $dummyReports = collect([
-            [
-                'id_laporan' => 101,
-                'nomor_tiket' => 'TKT-2026-0101',
-                'tanggal_lapor' => '26 Nov 2026',
-                'fasilitas_nama' => 'AC Split 1 PK',
-                'deskripsi' => 'Unit pendingin ruangan kamar 204 meneteskan air.',
-                'gedung_nama' => 'Gedung Menpera (D)',
-                'kamar_nomor' => 'Kamar 204',
-                'pelapor_nama' => 'Muhammad Fadhil',
-                'teknisi_nama' => 'Teknisi Pemeliharaan',
-                'status_perbaikan' => 'dalam_pengerjaan',
-                'status_label' => 'Dalam Pengerjaan',
-                'status_badge' => 'bg-[#fff3df] text-[#99620a]',
-            ],
-        ]);
-
-        $dummyKpi = [
-            'total_laporan' => 1,
-            'selesai' => 0,
-            'dalam_pengerjaan' => 1,
-            'tertunda' => 0,
-            'menunggu' => 0,
-            'persen_selesai' => 0,
-        ];
-
-        $dummyRekap = collect([
-            [
-                'nama_gedung' => 'Gedung Menpera (D)',
-                'total' => 1,
-                'selesai' => 0,
-                'dalam_proses' => 1,
-                'tingkat_selesai' => 0,
-            ],
-        ]);
-
-        $view = $this->view('pimpinan.monitoring-laporan', $this->defaultViewData([
-            'reports' => $dummyReports,
-            'gedungs' => collect([]),
-            'kpi' => $dummyKpi,
-            'rekapGedung' => $dummyRekap,
-        ]));
-
-        $view->assertSee('Monitoring Kerusakan Fasilitas');
-        $view->assertSee('Total Laporan');
-        $view->assertSee('Selesai Diperbaiki');
-        $view->assertSee('Sedang Dikerjakan');
-        $view->assertSee('Distribusi Penanganan per Gedung');
-        $view->assertSee('Daftar Laporan Terkini');
-        $view->assertSee('TKT-2026-0101');
-        $view->assertSee('Gedung Menpera (D)');
-        $view->assertSee('Lihat');
-        $view->assertSee('modal-detail-laporan');
+        $this->get('/pimpinan/monitoring-kerusakan')->assertNotFound();
+        $this->get('/pimpinan/monitoring-kerusakan/1')->assertNotFound();
+        $this->get('/pimpinan/monitoring-kerusakan/1/foto')->assertNotFound();
+        $this->get('/pimpinan/monitoring-kerusakan/1/bukti')->assertNotFound();
     }
 
     /**
@@ -88,7 +36,6 @@ class PimpinanMonitoringFrontendTest extends TestCase
                 'total_tiket' => 28,
                 'selesai' => 25,
                 'dalam_proses' => 3,
-                'kepatuhan_sla' => 96.4,
                 'rata_waktu' => '14 Jam',
                 'status_tugas' => 'Sedang di Lapangan',
                 'status_class' => 'bg-[#fff3df] text-[#99620a]',
@@ -98,7 +45,6 @@ class PimpinanMonitoringFrontendTest extends TestCase
         $dummyKpi = [
             'total_teknisi' => 1,
             'total_diselesaikan' => 25,
-            'rata_rata_sla' => 96.4,
             'rata_rata_waktu' => '14 Jam',
         ];
 
@@ -110,7 +56,6 @@ class PimpinanMonitoringFrontendTest extends TestCase
                 'lokasi' => 'Gedung Menpera (D) - Kamar 212',
                 'tanggal_selesai' => '24 Nov 2026',
                 'durasi' => '22 Jam',
-                'status_sla' => 'Tepat Waktu',
             ],
         ]);
 
@@ -123,11 +68,11 @@ class PimpinanMonitoringFrontendTest extends TestCase
         $view->assertSee('Monitoring Kinerja Teknisi');
         $view->assertSee('Total Teknisi Aktif');
         $view->assertSee('Tiket Diselesaikan');
-        $view->assertSee('Kepatuhan SLA Rata-rata');
+        $view->assertDontSee('SLA')->assertDontSee('kepatuhan');
         $view->assertSee('Tabel Kinerja Tim Teknisi');
         $view->assertSee('Riwayat Pekerjaan Selesai Terkini');
         $view->assertSee('Budi Santoso');
-        $view->assertSee('96.4%');
+        $view->assertSee('14 Jam');
         $view->assertSee('Lihat Detail');
         $view->assertSee('modal-detail-teknisi');
     }

@@ -22,7 +22,7 @@ class UpdateProfileRequest extends FormRequest
             'username' => ['required', 'string', 'max:50', 'regex:/\A[A-Za-z0-9_.-]+\z/', Rule::unique('pengguna', 'username')->ignore($user->id_pengguna, 'id_pengguna')],
             'email' => ['required', 'email', 'max:150', Rule::unique('pengguna', 'email')->ignore($user->id_pengguna, 'id_pengguna')],
             'no_hp' => ['nullable', 'string', 'regex:/\A[0-9]{11,13}\z/'],
-            'nomor_identitas' => [$user->hasRole('Client') ? 'nullable' : 'prohibited', 'string', 'max:50', 'regex:/\A[0-9]+\z/'],
+            'nomor_identitas' => [$user->hasRole('Client') ? 'nullable' : 'prohibited', 'string', 'max:16', 'regex:/\A[0-9]+\z/'],
             'jenis_kelamin' => [$user->hasRole('Client') ? 'nullable' : 'prohibited', Rule::in(['laki-laki', 'perempuan'])],
             'pekerjaan' => [$user->hasRole('Client') ? 'nullable' : 'prohibited', 'string', 'max:100'],
             'alamat_asal' => [$user->hasRole('Client') ? 'nullable' : 'prohibited', 'string', 'max:2000'],
@@ -42,6 +42,7 @@ class UpdateProfileRequest extends FormRequest
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, garis bawah, dan tanda hubung.',
             'no_hp.regex' => 'Nomor WhatsApp harus terdiri dari 11–13 digit angka (0–9).',
             'nomor_identitas.regex' => 'NIM / nomor identitas hanya boleh berisi angka (0–9).',
+            'nomor_identitas.max' => 'NIM / nomor KTP tidak boleh lebih dari 16 digit.',
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
         ];
     }

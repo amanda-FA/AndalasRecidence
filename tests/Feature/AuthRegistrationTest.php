@@ -11,6 +11,20 @@ class AuthRegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_registration_accepts_sixteen_digits_and_rejects_longer_identifiers(): void
+    {
+        $data = [
+            'name' => 'Test Client', 'identity_number' => '00123456789012345',
+            'phone' => '081234567890', 'email' => 'identity@example.com',
+            'password' => 'Password123!', 'password_confirmation' => 'Password123!',
+        ];
+        $this->post('/register', $data)->assertSessionHasErrors('identity_number');
+        $this->assertDatabaseCount('client', 0);
+        $data['identity_number'] = '0012345678901234';
+        $this->post('/register', $data)->assertSessionHasNoErrors()->assertRedirect(route('login'));
+        $this->assertDatabaseHas('client', ['nomor_identitas' => '0012345678901234']);
+    }
+
     public function test_client_gets_role_after_registration(): void
     {
         Role::firstOrCreate(['nama_role' => 'Client']);

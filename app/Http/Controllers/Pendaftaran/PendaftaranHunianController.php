@@ -12,6 +12,7 @@ use App\Models\PendaftaranHunian;
 use App\Models\PeriodePendaftaran;
 use App\Models\TipeKamar;
 use App\Services\FileStorageService;
+use App\Services\HousingScheduleService;
 use App\Services\RegistrationVerificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -292,10 +293,10 @@ class PendaftaranHunianController extends Controller
             'id_bed' => ['prohibited'],
             'nomor_bed' => ['prohibited'],
             'pilihan_bed' => ['prohibited'],
-            'tanggal_masuk' => [Rule::requiredIf($bolehMemilihTipe), 'nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'rencana_keluar' => [Rule::requiredIf($bolehMemilihTipe), 'nullable', 'date_format:Y-m-d', 'after:tanggal_masuk'],
+            'tanggal_masuk' => ['exclude'],
+            'rencana_keluar' => ['exclude'],
             'id_gedung' => [Rule::requiredIf($bolehMemilihTipe), Rule::prohibitedIf(! $bolehMemilihTipe), 'nullable', 'integer', 'exists:gedung,id_gedung'],
-            'nomor_identitas' => ['required', 'string', 'max:50', 'regex:/\A[0-9]+\z/'],
+            'nomor_identitas' => ['required', 'string', 'max:16', 'regex:/\A[0-9]+\z/'],
             'pekerjaan' => ['nullable', 'string', 'max:100'],
             'jenis_kelamin' => [
                 'required',
@@ -315,6 +316,7 @@ class PendaftaranHunianController extends Controller
             'persetujuan' => ['accepted'],
         ], [
             'nomor_identitas.required' => 'Lengkapi NIM / nomor identitas pada Pengaturan Profil sebelum mendaftar.',
+            'nomor_identitas.max' => 'Perbaiki NIM / nomor KTP pada Pengaturan Profil agar tidak lebih dari 16 digit.',
             'nomor_identitas.regex' => 'Perbaiki NIM / nomor identitas pada Pengaturan Profil agar hanya berisi angka (0–9).',
             'id_kamar.required' => 'Pilih kamar yang akan didaftarkan.',
             'id_gedung.required' => 'Pilih gedung hunian.',
@@ -410,6 +412,10 @@ class PendaftaranHunianController extends Controller
                     'alamat_asal' => $data['alamat_asal'],
                 ]);
 
+                $start = today()->toDateString();
+                $unit = $bolehMemilihTipe ? TipeKamar::findOrFail($data['id_tipeKamar'])->satuan_tarif : 'tahun';
+                $end = app(HousingScheduleService::class)->endDate($start, $unit);
+
                 $pendaftaran = PendaftaranHunian::create([
                     'id_client' => $profil->id_client,
                     'id_periode' => $periode?->id_periode,
@@ -418,8 +424,8 @@ class PendaftaranHunianController extends Controller
                         : null,
                     'id_kamar' => null,
                     'id_gedung' => $bolehMemilihTipe ? $data['id_gedung'] : null,
-                    'tanggal_masuk' => $data['tanggal_masuk'] ?? null,
-                    'rencana_keluar' => $data['rencana_keluar'] ?? null,
+                    'tanggal_masuk' => $start,
+                    'rencana_keluar' => $end,
                     'id_admin' => null,
                     'tanggal_daftar' => now(),
                     'status_pendaftaran' => $bolehMemilihTipe ? 'menunggu_pembayaran' : 'menunggu_verifikasi',

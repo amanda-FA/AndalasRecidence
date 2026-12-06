@@ -44,6 +44,10 @@ Persetujuan akhir melalui satu `CheckoutService`: memeriksa pelunasan dan pemeri
 
 Card kedua Pimpinan menuju Dashboard Keuangan yang membaca tagihan dan pembayaran tersimpan. Penerimaan resmi memakai pembayaran lunas bertanggal bayar; transaksi Sandbox disajikan terpisah dari penerimaan resmi. Monitoring teknisi menghitung status pekerjaan terbaru dan tidak menghitung laporan dibatalkan sebagai pekerjaan aktif. Penyimpanan, pengiriman pengajuan, penyelesaian pemeriksaan, dan persetujuan berjalan langsung setelah validasi. Penghapusan serta keluar akun memakai modal konfirmasi bersama dengan tombol Ya merah dan Batal biru. Menu profil memakai komponen navbar bersama untuk seluruh aktor.
 
+Riwayat Penempatan Kamar yang berstatus **Sudah Check-out** menyediakan tombol **Lihat Detail**. Tombol membuka modal berisi data penghuni, kamar/bed, tanggal masuk dan check-out, serta dokumen penempatan tersebut. Surat Keterangan Telah Membayar, Surat Check-out, dan Surat Keterangan Bebas Asrama ditampilkan hanya jika tersedia sesuai kategori dan status pelunasan. Preview tetap membuka lembar A4 pada tab baru; download memakai endpoint surat privat yang sama. Detail hanya dapat dibuka oleh Client pemilik dan tidak mengambil dokumen dari pendaftaran terbaru yang berbeda.
+
+Halaman serta menu **Monitoring Kerusakan** Pimpinan dihapus. **Kinerja Teknisi** tetap menampilkan produktivitas, beban kerja, dan durasi aktual; metrik kepatuhan/kesesuaian SLA dihapus dari kartu, tabel, detail personil, dan rekap cetak.
+
 ## Menjalankan
 
 ```powershell

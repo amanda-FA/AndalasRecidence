@@ -87,58 +87,19 @@ class TeknisiLaporanKerusakanFrontendTest extends TestCase
         ]));
 
         // Cek Judul & Header
-        foreach (['Penanganan Laporan Kerusakan', 'Total Ditugaskan', 'Menunggu Pengerjaan', 'TKT-2026-0101', 'AC Split 1 PK', 'Muhammad Fadhil', 'Gedung Menpera (D)', 'Lihat Detail', 'Cetak Surat Tugas PK'] as $text) {
+        foreach (['Penanganan Laporan Kerusakan', 'Total Ditugaskan', 'Menunggu Pengerjaan', 'TKT-2026-0101', 'AC Split 1 PK', 'Muhammad Fadhil', 'Gedung Menpera (D)', 'Lihat Detail'] as $text) {
             $view->assertSee($text);
         }
         $view->assertSee(route('teknisi.kerusakan.show', 101), false);
         $view->assertDontSee('name="bukti_perbaikan"', false);
         $view->assertDontSee('<select name="status_perbaikan"', false);
+        $view->assertDontSee('Cetak Surat Tugas');
 
     }
 
-    /**
-     * Test 2: Memastikan Blade template Surat Perintah Kerja (PK) terkompilasi dan memuat format resmi.
-     */
-    public function test_print_pk_view_compiles_with_official_format(): void
+    public function test_technician_assignment_letter_is_no_longer_available(): void
     {
-        $dummyReport = [
-            'id_laporan' => 101,
-            'nomor_tiket' => 'TKT-2026-0101',
-            'tanggal_lapor' => '26 Nov 2026',
-            'waktu_lapor' => '08:15 WIB',
-            'pelapor_nama' => 'Muhammad Fadhil',
-            'pelapor_identitas' => 'NIM. 2111522001',
-            'pelapor_telepon' => '0812-7788-9900',
-            'gedung_nama' => 'Gedung Menpera (D)',
-            'lantai' => 2,
-            'kamar_nomor' => 'Kamar 204',
-            'teknisi_nama' => 'Teknisi Pemeliharaan',
-            'fasilitator_nama' => 'Rahadian Triputra (Fasilitator Pengelola)',
-            'urgensi' => 'Darurat',
-            'sla_target' => 'Maks. 4 Jam (Respon Cepat)',
-            'fasilitas_nama' => 'AC Split 1 PK',
-            'kategori_fasilitas' => 'Fasilitas Kamar',
-            'subkomponen' => 'Pipa Talang Pembuangan Air & Filter Debu Indoor',
-            'deskripsi' => 'Unit pendingin ruangan di kamar 204 mengeluarkan tetesan air cukup deras.',
-            'catatan_teknisi' => 'Sudah dilakukan pembersihan drainase.',
-            'suku_cadang' => [
-                ['nama' => 'Pipa Fleksibel Drainase 5/8"', 'qty' => '1.5 Meter', 'status' => 'Tersedia di Gudang'],
-            ],
-        ];
-
-        $view = $this->view('teknisi.kerusakan.print-pk', $this->defaultViewData([
-            'report' => $dummyReport,
-            'teknisi' => (object) ['nama_lengkap' => 'Teknisi Pemeliharaan'],
-            'nomor_spk' => 'SPK/TKN/202611/0101',
-        ]));
-
-        $view->assertSee('Surat Perintah Kerja (SPK) Pemeliharaan Fasilitas');
-        $view->assertSee('SPK/TKN/202611/0101');
-        $view->assertSee('Universitas Andalas');
-        $view->assertSee('TKT-2026-0101');
-        $view->assertSee('Teknisi Pelaksana');
-        $view->assertSee('Fasilitator Asrama');
-        $view->assertSee('Mahasiswa / Pelapor');
+        $this->get('/teknisi/laporan-kerusakan/101/cetak-pk')->assertNotFound();
     }
 
     /**
@@ -179,6 +140,7 @@ class TeknisiLaporanKerusakanFrontendTest extends TestCase
         }
         $view->assertSee('name="bukti_perbaikan"', false);
         $view->assertDontSee('<select name="status_perbaikan"', false);
+        $view->assertDontSee('Cetak Surat Tugas');
 
     }
 }

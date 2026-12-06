@@ -165,7 +165,9 @@ class RepairAndPaymentFlowTest extends TestCase
         $this->assertStringStartsWith('%PDF', Storage::disk('local')->get($letter->file_surat));
         $this->actingAs($this->client)->get(route('payment-letter.show', $this->record))->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->get(route('payment-letter.show', [$this->record, 'download' => 1]))->assertOk()->assertHeader('content-disposition');
+        $this->get(route('payment-letter.show', [$this->record, 'preview' => 1]))->assertOk()->assertViewIs('pembayaran.surat')->assertSee('letter-sheet')->assertSee('Cetak / Simpan PDF')->assertSee('Download PDF')->assertDontSee('<iframe', false);
         $this->actingAs($this->user('Client'))->get(route('payment-letter.show', $this->record))->assertNotFound();
+        $this->get(route('payment-letter.show', [$this->record, 'preview' => 1]))->assertNotFound();
         $this->bill();
         $this->actingAs($this->client)->get(route('payment-letter.show', $this->record))->assertNotFound();
     }

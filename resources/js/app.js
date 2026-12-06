@@ -15,3 +15,4 @@ import './pages/payments';
 import './pages/verification-history';
 import './pages/camera';
 import './pages/inspection';
+import './pages/registration-schedule';

@@ -95,7 +95,7 @@
                         </div>
                         <input class="w-full bg-surface-container-lowest border border-outline-variant/50 text-primary placeholder:text-outline/70 font-body-md text-body-md rounded-lg py-3 px-4 shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary transition-all font-mono"
                                id="reg-identifier"
-                               name="identity_number" data-digits inputmode="numeric" pattern="[0-9]+" maxlength="50" title="NIM / nomor identitas hanya boleh berisi angka (0-9)."
+                               name="identity_number" data-digits inputmode="numeric" pattern="[0-9]{1,16}" maxlength="16" title="NIM / nomor KTP maksimal 16 digit angka (0-9)."
                                value="{{ old('identity_number') }}"
                                placeholder="Contoh: 2411521008 atau 16 digit NIK KTP"
                                required
@@ -187,16 +187,6 @@
                             <span class="flex items-center gap-1" id="req-num"><span class="material-symbols-outlined text-[14px] text-outline">circle</span> Kombinasi angka</span>
                             <span class="flex items-center gap-1" id="req-alpha"><span class="material-symbols-outlined text-[14px] text-outline">circle</span> Huruf besar &amp; kecil</span>
                         </div>
-                    </div>
-
-                    {{-- Agreement --}}
-                    <div class="space-y-space-sm pt-space-xs">
-                        <label class="flex items-start gap-space-sm cursor-pointer select-none">
-                            <input class="mt-1 h-4 w-4 rounded text-secondary focus:ring-secondary bg-surface-container-lowest" id="agree-terms" required type="checkbox">
-                            <span class="font-body-md text-body-md text-on-surface">
-                                Saya menyetujui <a class="text-secondary font-body-md-medium hover:underline" href="#">Ketentuan Layanan</a> serta <a class="text-secondary font-body-md-medium hover:underline" href="#">Kebijakan Privasi Hunian</a> Andalas Residence.
-                            </span>
-                        </label>
                     </div>
 
                     {{-- Submit --}}

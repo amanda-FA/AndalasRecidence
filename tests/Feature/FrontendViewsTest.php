@@ -56,6 +56,7 @@ class FrontendViewsTest extends TestCase
         $view->assertSee('name="password"', false);
         $view->assertSee('type="submit"', false);
         $view->assertSee(route('register'));
+        $view->assertDontSee('Ingat saya di perangkat ini')->assertDontSee('name="remember"', false);
     }
 
     /**
@@ -72,6 +73,7 @@ class FrontendViewsTest extends TestCase
         $view->assertSee('name="password"', false);
         $view->assertSee('name="password_confirmation"', false);
         $view->assertSee(route('login'));
+        $view->assertDontSee('agree-terms')->assertDontSee('Saya menyetujui');
     }
 
     /**
@@ -135,6 +137,7 @@ class FrontendViewsTest extends TestCase
             'finance' => ['received' => 0],
         ]));
 
+        $view->assertDontSee('Kepatuhan SLA');
         $view->assertSee('Gedung Menpera (D)');
         $view->assertSee('Total Unit Bed Resmi');
         $view->assertSee('95%');

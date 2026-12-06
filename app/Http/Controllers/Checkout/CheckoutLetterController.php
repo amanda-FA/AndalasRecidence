@@ -18,6 +18,14 @@ class CheckoutLetterController extends Controller
         abort_unless($user->hasRole('Fasilitator') || ($user->hasRole('Client') && $owner === $user->id_pengguna), 404);
         $letter = app(CheckoutLetterService::class)->issue($pengajuan)[$type] ?? null;
         abort_unless($letter, 404);
+        if ($request->boolean('preview') && ! $request->boolean('download')) {
+            return response()->view('checkout.surat', [
+                'letter' => $letter, 'data' => $letter->snapshot, 'preview' => true,
+                'documentTitle' => $type === 'bebas' ? 'Surat Keterangan Bebas Asrama' : 'Surat Keterangan Check-out',
+                'isBebas' => $type === 'bebas',
+                'downloadUrl' => route('checkout.letter', [$pengajuan, $type, 'download' => 1]),
+            ], 200, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        }
         $headers = ['Cache-Control' => 'private, no-store', 'Content-Type' => 'application/pdf', 'X-Content-Type-Options' => 'nosniff'];
         $filename = str_replace('/', '-', $letter->nomor_surat).'.pdf';
 

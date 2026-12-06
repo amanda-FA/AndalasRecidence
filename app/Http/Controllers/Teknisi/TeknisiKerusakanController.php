@@ -149,22 +149,6 @@ class TeknisiKerusakanController extends Controller
     }
 
     /**
-     * Menampilkan halaman cetak resmi Surat Perintah Kerja (SPK) untuk tiket.
-     */
-    public function cetakPk(Request $request, int $laporan): View
-    {
-        $report = $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
-        $formatted = $this->formatReportData($report, $request->user());
-        $tanggalLapor = $report->tanggal_lapor ? Carbon::parse($report->tanggal_lapor) : Carbon::now();
-
-        return view('teknisi.kerusakan.print-pk', [
-            'report' => $formatted,
-            'teknisi' => $request->user(),
-            'nomor_spk' => 'SPK/TKN/'.$tanggalLapor->format('Ym').'/'.str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT),
-        ]);
-    }
-
-    /**
      * Mengalirkan berkas foto kondisi awal kerusakan bagi Teknisi yang berwenang.
      */
     public function photo(Request $request, int $laporan): StreamedResponse

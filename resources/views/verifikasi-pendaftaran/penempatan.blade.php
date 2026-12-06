@@ -7,15 +7,15 @@
     @if ($errors->any())<div class="rounded-xl bg-error-container text-on-error-container p-4" role="alert">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <section class="bg-white rounded-2xl border border-outline-variant/20 p-6">
         <h2 class="font-title-md text-primary mb-5">1. Atur Periode Hunian</h2>
-        <form method="GET" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
-            <div><label for="tanggal_masuk" class="block text-caption-sm mb-2">Tanggal Masuk (Check-in)</label><input type="date" id="tanggal_masuk" name="tanggal_masuk" value="{{ $start }}" @readonly($registration->client->canChooseRoom() && $registration->tanggal_masuk) required min="{{ today()->toDateString() }}" class="w-full rounded-xl border border-outline-variant/40 p-3"></div>
-            <div><label for="rencana_keluar" class="block text-caption-sm mb-2">Tanggal Keluar (Check-out)</label><input type="date" id="rencana_keluar" name="rencana_keluar" value="{{ $end }}" @readonly($registration->client->canChooseRoom() && $registration->rencana_keluar) required class="w-full rounded-xl border border-outline-variant/40 p-3"></div>
+        <form method="GET" data-registration-schedule data-schedule-unit="{{ $scheduleUnit }}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
+            <div><label for="tanggal_masuk" class="block text-caption-sm mb-2">Tanggal Masuk (Check-in)</label><input type="date" id="tanggal_masuk" name="tanggal_masuk" value="{{ $start }}" required min="{{ today()->toDateString() }}" class="w-full rounded-xl border border-outline-variant/40 p-3"></div>
+            <div><label for="rencana_keluar" class="block text-caption-sm mb-2">Tanggal Keluar (Check-out)</label><input type="date" id="rencana_keluar" name="rencana_keluar" value="{{ $end }}" required class="w-full rounded-xl border border-outline-variant/40 p-3"></div>
             <div><label for="id_gedung" class="block text-caption-sm mb-2">Gedung</label><select id="id_gedung" name="id_gedung" required class="w-full rounded-xl border border-outline-variant/40 p-3">@forelse ($buildings as $item)<option value="{{ $item->id_gedung }}" @selected($building?->id_gedung === $item->id_gedung)>{{ $item->nama_gedung }}</option>@empty<option value="">Belum ada gedung yang sesuai</option>@endforelse</select></div>
             <div class="flex flex-wrap items-center gap-3"><label class="text-caption-sm"><input type="checkbox" name="tersedia" value="1" @checked(request()->boolean('tersedia'))> Hanya tersedia</label><button class="bg-secondary text-white rounded-xl px-4 py-3 font-semibold cursor-pointer">Terapkan</button></div>
         </form>
-        <p class="text-caption-sm text-on-surface-variant mt-4">Ketersediaan bed mengikuti rentang tanggal yang diterapkan. Gedung dan tipe mengikuti pilihan Client untuk kategori mandiri. Seluruh pilihan disaring berdasarkan jenis kelamin dan kategori Client.</p>
+        <p class="text-caption-sm text-on-surface-variant mt-4">Tanggal keluar otomatis dihitung satu {{ $scheduleUnit }} dari tanggal masuk dan tetap dapat diedit. Klik Terapkan setelah mengubah tanggal untuk memperbarui ketersediaan bed. Gedung dan tipe mengikuti pilihan Client untuk kategori mandiri. Seluruh pilihan disaring berdasarkan jenis kelamin dan kategori Client.</p>
     </section>
-    <form method="POST" action="{{ route('verifikasi-pendaftaran.assign',$registration) }}" class="space-y-6">
+    <form method="POST" data-registration-assignment action="{{ route('verifikasi-pendaftaran.assign',$registration) }}" class="space-y-6">
         @csrf
         <input type="hidden" name="id_gedung" value="{{ $building?->id_gedung }}"><input type="hidden" name="tanggal_masuk" value="{{ $start }}"><input type="hidden" name="rencana_keluar" value="{{ $end }}">
         @include('verifikasi-pendaftaran._jadwal-kunci')
@@ -40,7 +40,7 @@
             @empty<div class="text-center p-10 text-on-surface-variant">Tidak ada kamar yang sesuai filter ini. Coba pilih gedung atau rentang tanggal lain.</div>@endforelse
             </div>
         </section>
-        <div class="bg-white rounded-2xl border border-outline-variant/20 p-5 flex flex-wrap justify-between gap-4 items-center"><p class="text-caption-sm text-on-surface-variant">Verifikasi dan penempatan disimpan bersama setelah pengecekan ulang ketersediaan bed.</p><button @disabled(!$building || !$hasAvailableBed) class="px-6 py-3 rounded-xl bg-secondary text-white font-semibold cursor-pointer disabled:opacity-50">Simpan Penempatan &amp; Verifikasi</button></div>
+        <div class="bg-white rounded-2xl border border-outline-variant/20 p-5 flex flex-wrap justify-between gap-4 items-center"><p class="text-caption-sm text-on-surface-variant">Verifikasi dan penempatan disimpan bersama setelah pengecekan ulang ketersediaan bed.</p><button type="submit" @disabled(!$building || !$hasAvailableBed) class="px-6 py-3 rounded-xl bg-secondary text-white font-semibold cursor-pointer disabled:opacity-50">Simpan Penempatan &amp; Verifikasi</button></div>
     </form>
 </div>
 @endsection

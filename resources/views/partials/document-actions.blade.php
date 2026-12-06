@@ -1,2 +1,6 @@
+@if ($letterPreview ?? false)
+<a href="{{ $documentUrl }}{{ str_contains($documentUrl, '?') ? '&' : '?' }}preview=1" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-container-low text-secondary px-3 py-2.5 text-caption-sm font-semibold hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>Preview</a>
+@else
 <button type="button" data-document-preview data-url="{{ $documentUrl }}" data-mime="{{ $documentMime }}" data-title="{{ $documentTitle ?? 'Preview Dokumen' }}" class="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-container-low text-secondary px-3 py-2.5 text-caption-sm font-semibold cursor-pointer hover:bg-surface-container"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">visibility</span>Preview</button>
+@endif
 <a href="{{ $documentUrl }}{{ str_contains($documentUrl, '?') ? '&' : '?' }}download=1" class="inline-flex items-center justify-center gap-2 rounded-xl bg-secondary text-on-secondary px-3 py-2.5 text-caption-sm font-semibold hover:bg-on-secondary-fixed-variant"><span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>Download</a>

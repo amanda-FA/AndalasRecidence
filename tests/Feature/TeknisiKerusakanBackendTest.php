@@ -149,9 +149,9 @@ class TeknisiKerusakanBackendTest extends TestCase
     }
 
     /**
-     * Test 5: View formulir Ubah Status dan Cetak PK terintegrasi penuh dengan atribut backend.
+     * Test 5: View formulir Ubah Status terintegrasi penuh dengan atribut backend.
      */
-    public function test_edit_status_and_print_pk_views_bind_backend_fields(): void
+    public function test_edit_status_view_binds_backend_fields(): void
     {
         $dummyReport = [
             'id_laporan' => 101,
@@ -188,16 +188,6 @@ class TeknisiKerusakanBackendTest extends TestCase
         $editView->assertSee('Mulai Pengerjaan')->assertSee('Foto Bukti Pengerjaan')->assertSee('Simpan &amp; Lanjutkan', false);
         $editView->assertDontSee('<select name="status_perbaikan"', false);
 
-        $pkView = $this->view('teknisi.kerusakan.print-pk', $this->defaultViewData([
-            'report' => $dummyReport,
-            'teknisi' => (object) ['id_pengguna' => 4, 'nama_lengkap' => 'Teknisi Pemeliharaan'],
-            'nomor_spk' => 'SPK/TKN/202611/0101',
-        ]));
-
-        $pkView->assertSee('Surat Perintah Kerja (SPK) Pemeliharaan Fasilitas');
-        $pkView->assertSee('SPK/TKN/202611/0101');
-        $pkView->assertSee('TKN-04');
-        $pkView->assertSee('logo_unand.png');
     }
 
     /**

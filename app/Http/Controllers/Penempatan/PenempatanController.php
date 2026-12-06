@@ -5,11 +5,37 @@ namespace App\Http\Controllers\Penempatan;
 use App\Http\Controllers\Controller;
 use App\Models\PendaftaranHunian;
 use App\Models\PenempatanKamar;
+use App\Services\CheckoutLetterService;
+use App\Services\PaymentClearanceService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PenempatanController extends Controller
 {
+    public function show(Request $request, int $penempatan)
+    {
+        $placement = PenempatanKamar::forUser($request->user()->getAuthIdentifier())
+            ->with(['kamar.gedung', 'kamar.tipeKamar', 'admin', 'pendaftaranHunian.client.pengguna',
+                'pendaftaranHunian.client.jenisClient', 'pendaftaranHunian.periode', 'pengajuanCheckout.fasilitator'])
+            ->where('status_penempatan', 'selesai')->whereNotNull('tanggal_keluar')->findOrFail($penempatan);
+        $registration = $placement->pendaftaranHunian;
+        $checkout = $placement->pengajuanCheckout;
+        $paymentLetter = app(PaymentClearanceService::class)->sync($registration);
+        $checkoutLetters = $checkout ? app(CheckoutLetterService::class)->issue($checkout) : [];
+        $documents = [];
+        if ($paymentLetter) {
+            $documents[] = ['title' => 'Surat Keterangan Telah Membayar', 'letter' => $paymentLetter,
+                'url' => route('payment-letter.show', $registration)];
+        }
+        foreach ($checkoutLetters as $type => $letter) {
+            $documents[] = ['title' => $type === 'bebas' ? 'Surat Keterangan Bebas Asrama' : 'Surat Check-out',
+                'letter' => $letter, 'url' => route('checkout.letter', [$checkout, $type])];
+        }
+
+        return response()->view('penempatan._detail', compact('placement', 'registration', 'checkout', 'documents'))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function index(Request $request): View
     {
         $placements = PenempatanKamar::forUser($request->user()->getAuthIdentifier())
