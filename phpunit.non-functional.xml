@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd" bootstrap="tests/NonFunctional/bootstrap.php" colors="true" cacheDirectory="tests/NonFunctional/.local/phpunit-cache">
+  <testsuites>
+    <testsuite name="KNF02"><directory>tests/NonFunctional/KNF02_RolePermission</directory></testsuite>
+    <testsuite name="KNF04"><directory>tests/NonFunctional/KNF04_MySQLDataIntegrity</directory></testsuite>
+    <testsuite name="KNF08"><directory>tests/NonFunctional/KNF08_PasswordProtection</directory></testsuite>
+  </testsuites>
+  <source><include><directory>app</directory></include></source>
+  <php><env name="APP_ENV" value="testing" force="true"/><env name="KNF_TESTING" value="1" force="true"/></php>
+</phpunit>

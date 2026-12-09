@@ -1,0 +1,2330 @@
+[
+  {
+    "id": "KNF02-001",
+    "requirement": "KNF02",
+    "group": "spatie",
+    "name": "Penggunaan Spatie Laravel-Permission dalam kontrol akses",
+    "purpose": "Penggunaan Spatie Laravel-Permission dalam kontrol akses",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Periksa trait model autentikasi, alias middleware role, dan struktur tabel permission.",
+    "expected": "Model menggunakan HasRoles dan middleware role dari Spatie.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF02-002",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Client mengakses pendaftaran.create",
+    "purpose": "Client mengakses pendaftaran.create",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Client; akses URL route pendaftaran.create langsung; periksa HTTP status.",
+    "expected": "HTTP 200",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "route": "pendaftaran.create",
+      "status": 200
+    }
+  },
+  {
+    "id": "KNF02-003",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Client mengakses accounts.index",
+    "purpose": "Client mengakses accounts.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Client; akses URL route accounts.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "route": "accounts.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-004",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Client mengakses gedung.index",
+    "purpose": "Client mengakses gedung.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Client; akses URL route gedung.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "route": "gedung.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-005",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Client mengakses teknisi.kerusakan.index",
+    "purpose": "Client mengakses teknisi.kerusakan.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Client; akses URL route teknisi.kerusakan.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "route": "teknisi.kerusakan.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-006",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Client mengakses go.dashboard",
+    "purpose": "Client mengakses go.dashboard",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Client; akses URL route go.dashboard langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "route": "go.dashboard",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-007",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Client mengakses dashboard.okupansi",
+    "purpose": "Client mengakses dashboard.okupansi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Client; akses URL route dashboard.okupansi langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "route": "dashboard.okupansi",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-008",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Admin Layanan mengakses pendaftaran.create",
+    "purpose": "Admin Layanan mengakses pendaftaran.create",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Admin Layanan; akses URL route pendaftaran.create langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Admin Layanan",
+      "route": "pendaftaran.create",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-009",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Admin Layanan mengakses accounts.index",
+    "purpose": "Admin Layanan mengakses accounts.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Admin Layanan; akses URL route accounts.index langsung; periksa HTTP status.",
+    "expected": "HTTP 200",
+    "notes": "",
+    "params": {
+      "role": "Admin Layanan",
+      "route": "accounts.index",
+      "status": 200
+    }
+  },
+  {
+    "id": "KNF02-010",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Admin Layanan mengakses gedung.index",
+    "purpose": "Admin Layanan mengakses gedung.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Admin Layanan; akses URL route gedung.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Admin Layanan",
+      "route": "gedung.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-011",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Admin Layanan mengakses teknisi.kerusakan.index",
+    "purpose": "Admin Layanan mengakses teknisi.kerusakan.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Admin Layanan; akses URL route teknisi.kerusakan.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Admin Layanan",
+      "route": "teknisi.kerusakan.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-012",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Admin Layanan mengakses go.dashboard",
+    "purpose": "Admin Layanan mengakses go.dashboard",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Admin Layanan; akses URL route go.dashboard langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Admin Layanan",
+      "route": "go.dashboard",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-013",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Admin Layanan mengakses dashboard.okupansi",
+    "purpose": "Admin Layanan mengakses dashboard.okupansi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Admin Layanan; akses URL route dashboard.okupansi langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Admin Layanan",
+      "route": "dashboard.okupansi",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-014",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Fasilitator mengakses pendaftaran.create",
+    "purpose": "Fasilitator mengakses pendaftaran.create",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Fasilitator; akses URL route pendaftaran.create langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "route": "pendaftaran.create",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-015",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Fasilitator mengakses accounts.index",
+    "purpose": "Fasilitator mengakses accounts.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Fasilitator; akses URL route accounts.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "route": "accounts.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-016",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Fasilitator mengakses gedung.index",
+    "purpose": "Fasilitator mengakses gedung.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Fasilitator; akses URL route gedung.index langsung; periksa HTTP status.",
+    "expected": "HTTP 200",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "route": "gedung.index",
+      "status": 200
+    }
+  },
+  {
+    "id": "KNF02-017",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Fasilitator mengakses teknisi.kerusakan.index",
+    "purpose": "Fasilitator mengakses teknisi.kerusakan.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Fasilitator; akses URL route teknisi.kerusakan.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "route": "teknisi.kerusakan.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-018",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Fasilitator mengakses go.dashboard",
+    "purpose": "Fasilitator mengakses go.dashboard",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Fasilitator; akses URL route go.dashboard langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "route": "go.dashboard",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-019",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Fasilitator mengakses dashboard.okupansi",
+    "purpose": "Fasilitator mengakses dashboard.okupansi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Fasilitator; akses URL route dashboard.okupansi langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "route": "dashboard.okupansi",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-020",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Teknisi mengakses pendaftaran.create",
+    "purpose": "Teknisi mengakses pendaftaran.create",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Teknisi; akses URL route pendaftaran.create langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "route": "pendaftaran.create",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-021",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Teknisi mengakses accounts.index",
+    "purpose": "Teknisi mengakses accounts.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Teknisi; akses URL route accounts.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "route": "accounts.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-022",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Teknisi mengakses gedung.index",
+    "purpose": "Teknisi mengakses gedung.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Teknisi; akses URL route gedung.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "route": "gedung.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-023",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Teknisi mengakses teknisi.kerusakan.index",
+    "purpose": "Teknisi mengakses teknisi.kerusakan.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Teknisi; akses URL route teknisi.kerusakan.index langsung; periksa HTTP status.",
+    "expected": "HTTP 200",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "route": "teknisi.kerusakan.index",
+      "status": 200
+    }
+  },
+  {
+    "id": "KNF02-024",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Teknisi mengakses go.dashboard",
+    "purpose": "Teknisi mengakses go.dashboard",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Teknisi; akses URL route go.dashboard langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "route": "go.dashboard",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-025",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Teknisi mengakses dashboard.okupansi",
+    "purpose": "Teknisi mengakses dashboard.okupansi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Teknisi; akses URL route dashboard.okupansi langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "route": "dashboard.okupansi",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-026",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "GO mengakses pendaftaran.create",
+    "purpose": "GO mengakses pendaftaran.create",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai GO; akses URL route pendaftaran.create langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "route": "pendaftaran.create",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-027",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "GO mengakses accounts.index",
+    "purpose": "GO mengakses accounts.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai GO; akses URL route accounts.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "route": "accounts.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-028",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "GO mengakses gedung.index",
+    "purpose": "GO mengakses gedung.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai GO; akses URL route gedung.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "route": "gedung.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-029",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "GO mengakses teknisi.kerusakan.index",
+    "purpose": "GO mengakses teknisi.kerusakan.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai GO; akses URL route teknisi.kerusakan.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "route": "teknisi.kerusakan.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-030",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "GO mengakses go.dashboard",
+    "purpose": "GO mengakses go.dashboard",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai GO; akses URL route go.dashboard langsung; periksa HTTP status.",
+    "expected": "HTTP 200",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "route": "go.dashboard",
+      "status": 200
+    }
+  },
+  {
+    "id": "KNF02-031",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "GO mengakses dashboard.okupansi",
+    "purpose": "GO mengakses dashboard.okupansi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai GO; akses URL route dashboard.okupansi langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "route": "dashboard.okupansi",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-032",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Pimpinan mengakses pendaftaran.create",
+    "purpose": "Pimpinan mengakses pendaftaran.create",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Pimpinan; akses URL route pendaftaran.create langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "route": "pendaftaran.create",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-033",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Pimpinan mengakses accounts.index",
+    "purpose": "Pimpinan mengakses accounts.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Pimpinan; akses URL route accounts.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "route": "accounts.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-034",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Pimpinan mengakses gedung.index",
+    "purpose": "Pimpinan mengakses gedung.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Pimpinan; akses URL route gedung.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "route": "gedung.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-035",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Pimpinan mengakses teknisi.kerusakan.index",
+    "purpose": "Pimpinan mengakses teknisi.kerusakan.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Pimpinan; akses URL route teknisi.kerusakan.index langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "route": "teknisi.kerusakan.index",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-036",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Pimpinan mengakses go.dashboard",
+    "purpose": "Pimpinan mengakses go.dashboard",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Pimpinan; akses URL route go.dashboard langsung; periksa HTTP status.",
+    "expected": "HTTP 403",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "route": "go.dashboard",
+      "status": 403
+    }
+  },
+  {
+    "id": "KNF02-037",
+    "requirement": "KNF02",
+    "group": "access",
+    "name": "Pimpinan mengakses dashboard.okupansi",
+    "purpose": "Pimpinan mengakses dashboard.okupansi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login sebagai Pimpinan; akses URL route dashboard.okupansi langsung; periksa HTTP status.",
+    "expected": "HTTP 200",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "route": "dashboard.okupansi",
+      "status": 200
+    }
+  },
+  {
+    "id": "KNF02-038",
+    "requirement": "KNF02",
+    "group": "guest",
+    "name": "Guest mengakses pendaftaran.create",
+    "purpose": "Guest mengakses pendaftaran.create",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Tanpa akun dan tanpa sesi login.",
+    "steps": "Akses URL pendaftaran.create tanpa login; verifikasi redirect login.",
+    "expected": "HTTP 302 menuju login.",
+    "notes": "",
+    "params": {
+      "route": "pendaftaran.create"
+    }
+  },
+  {
+    "id": "KNF02-039",
+    "requirement": "KNF02",
+    "group": "guest",
+    "name": "Guest mengakses accounts.index",
+    "purpose": "Guest mengakses accounts.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Tanpa akun dan tanpa sesi login.",
+    "steps": "Akses URL accounts.index tanpa login; verifikasi redirect login.",
+    "expected": "HTTP 302 menuju login.",
+    "notes": "",
+    "params": {
+      "route": "accounts.index"
+    }
+  },
+  {
+    "id": "KNF02-040",
+    "requirement": "KNF02",
+    "group": "guest",
+    "name": "Guest mengakses gedung.index",
+    "purpose": "Guest mengakses gedung.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Tanpa akun dan tanpa sesi login.",
+    "steps": "Akses URL gedung.index tanpa login; verifikasi redirect login.",
+    "expected": "HTTP 302 menuju login.",
+    "notes": "",
+    "params": {
+      "route": "gedung.index"
+    }
+  },
+  {
+    "id": "KNF02-041",
+    "requirement": "KNF02",
+    "group": "guest",
+    "name": "Guest mengakses teknisi.kerusakan.index",
+    "purpose": "Guest mengakses teknisi.kerusakan.index",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Tanpa akun dan tanpa sesi login.",
+    "steps": "Akses URL teknisi.kerusakan.index tanpa login; verifikasi redirect login.",
+    "expected": "HTTP 302 menuju login.",
+    "notes": "",
+    "params": {
+      "route": "teknisi.kerusakan.index"
+    }
+  },
+  {
+    "id": "KNF02-042",
+    "requirement": "KNF02",
+    "group": "guest",
+    "name": "Guest mengakses go.dashboard",
+    "purpose": "Guest mengakses go.dashboard",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Tanpa akun dan tanpa sesi login.",
+    "steps": "Akses URL go.dashboard tanpa login; verifikasi redirect login.",
+    "expected": "HTTP 302 menuju login.",
+    "notes": "",
+    "params": {
+      "route": "go.dashboard"
+    }
+  },
+  {
+    "id": "KNF02-043",
+    "requirement": "KNF02",
+    "group": "guest",
+    "name": "Guest mengakses dashboard.okupansi",
+    "purpose": "Guest mengakses dashboard.okupansi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Tanpa akun dan tanpa sesi login.",
+    "steps": "Akses URL dashboard.okupansi tanpa login; verifikasi redirect login.",
+    "expected": "HTTP 302 menuju login.",
+    "notes": "",
+    "params": {
+      "route": "dashboard.okupansi"
+    }
+  },
+  {
+    "id": "KNF02-044",
+    "requirement": "KNF02",
+    "group": "menu",
+    "name": "Pembatasan menu Client",
+    "purpose": "Pembatasan menu Client",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Client; render halaman pendaftaran.create; periksa isi sidebar.",
+    "expected": "Menu role sendiri tersedia; menu halaman khusus role lain tidak tersedia.",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "route": "pendaftaran.create",
+      "homes": [
+        "pendaftaran.create",
+        "accounts.index",
+        "gedung.index",
+        "teknisi.kerusakan.index",
+        "go.dashboard",
+        "dashboard.okupansi"
+      ]
+    }
+  },
+  {
+    "id": "KNF02-045",
+    "requirement": "KNF02",
+    "group": "menu",
+    "name": "Pembatasan menu Admin Layanan",
+    "purpose": "Pembatasan menu Admin Layanan",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Admin Layanan; render halaman accounts.index; periksa isi sidebar.",
+    "expected": "Menu role sendiri tersedia; menu halaman khusus role lain tidak tersedia.",
+    "notes": "",
+    "params": {
+      "role": "Admin Layanan",
+      "route": "accounts.index",
+      "homes": [
+        "pendaftaran.create",
+        "accounts.index",
+        "gedung.index",
+        "teknisi.kerusakan.index",
+        "go.dashboard",
+        "dashboard.okupansi"
+      ]
+    }
+  },
+  {
+    "id": "KNF02-046",
+    "requirement": "KNF02",
+    "group": "menu",
+    "name": "Pembatasan menu Fasilitator",
+    "purpose": "Pembatasan menu Fasilitator",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Fasilitator; render halaman gedung.index; periksa isi sidebar.",
+    "expected": "Menu role sendiri tersedia; menu halaman khusus role lain tidak tersedia.",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "route": "gedung.index",
+      "homes": [
+        "pendaftaran.create",
+        "accounts.index",
+        "gedung.index",
+        "teknisi.kerusakan.index",
+        "go.dashboard",
+        "dashboard.okupansi"
+      ]
+    }
+  },
+  {
+    "id": "KNF02-047",
+    "requirement": "KNF02",
+    "group": "menu",
+    "name": "Pembatasan menu Teknisi",
+    "purpose": "Pembatasan menu Teknisi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Teknisi; render halaman teknisi.kerusakan.index; periksa isi sidebar.",
+    "expected": "Menu role sendiri tersedia; menu halaman khusus role lain tidak tersedia.",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "route": "teknisi.kerusakan.index",
+      "homes": [
+        "pendaftaran.create",
+        "accounts.index",
+        "gedung.index",
+        "teknisi.kerusakan.index",
+        "go.dashboard",
+        "dashboard.okupansi"
+      ]
+    }
+  },
+  {
+    "id": "KNF02-048",
+    "requirement": "KNF02",
+    "group": "menu",
+    "name": "Pembatasan menu GO",
+    "purpose": "Pembatasan menu GO",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login GO; render halaman go.dashboard; periksa isi sidebar.",
+    "expected": "Menu role sendiri tersedia; menu halaman khusus role lain tidak tersedia.",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "route": "go.dashboard",
+      "homes": [
+        "pendaftaran.create",
+        "accounts.index",
+        "gedung.index",
+        "teknisi.kerusakan.index",
+        "go.dashboard",
+        "dashboard.okupansi"
+      ]
+    }
+  },
+  {
+    "id": "KNF02-049",
+    "requirement": "KNF02",
+    "group": "menu",
+    "name": "Pembatasan menu Pimpinan",
+    "purpose": "Pembatasan menu Pimpinan",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Pimpinan; render halaman dashboard.okupansi; periksa isi sidebar.",
+    "expected": "Menu role sendiri tersedia; menu halaman khusus role lain tidak tersedia.",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "route": "dashboard.okupansi",
+      "homes": [
+        "pendaftaran.create",
+        "accounts.index",
+        "gedung.index",
+        "teknisi.kerusakan.index",
+        "go.dashboard",
+        "dashboard.okupansi"
+      ]
+    }
+  },
+  {
+    "id": "KNF02-050",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Client mengirim POST manajemen akun",
+    "purpose": "Client mengirim POST manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Client; kirim request POST langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "method": "POST"
+    }
+  },
+  {
+    "id": "KNF02-051",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Client mengirim PUT manajemen akun",
+    "purpose": "Client mengirim PUT manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Client; kirim request PUT langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "method": "PUT"
+    }
+  },
+  {
+    "id": "KNF02-052",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Client mengirim DELETE manajemen akun",
+    "purpose": "Client mengirim DELETE manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Client; kirim request DELETE langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Client",
+      "method": "DELETE"
+    }
+  },
+  {
+    "id": "KNF02-053",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Fasilitator mengirim POST manajemen akun",
+    "purpose": "Fasilitator mengirim POST manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Fasilitator; kirim request POST langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "method": "POST"
+    }
+  },
+  {
+    "id": "KNF02-054",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Fasilitator mengirim PUT manajemen akun",
+    "purpose": "Fasilitator mengirim PUT manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Fasilitator; kirim request PUT langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "method": "PUT"
+    }
+  },
+  {
+    "id": "KNF02-055",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Fasilitator mengirim DELETE manajemen akun",
+    "purpose": "Fasilitator mengirim DELETE manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Fasilitator; kirim request DELETE langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Fasilitator",
+      "method": "DELETE"
+    }
+  },
+  {
+    "id": "KNF02-056",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Teknisi mengirim POST manajemen akun",
+    "purpose": "Teknisi mengirim POST manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Teknisi; kirim request POST langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "method": "POST"
+    }
+  },
+  {
+    "id": "KNF02-057",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Teknisi mengirim PUT manajemen akun",
+    "purpose": "Teknisi mengirim PUT manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Teknisi; kirim request PUT langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "method": "PUT"
+    }
+  },
+  {
+    "id": "KNF02-058",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Teknisi mengirim DELETE manajemen akun",
+    "purpose": "Teknisi mengirim DELETE manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Teknisi; kirim request DELETE langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Teknisi",
+      "method": "DELETE"
+    }
+  },
+  {
+    "id": "KNF02-059",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "GO mengirim POST manajemen akun",
+    "purpose": "GO mengirim POST manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login GO; kirim request POST langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "method": "POST"
+    }
+  },
+  {
+    "id": "KNF02-060",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "GO mengirim PUT manajemen akun",
+    "purpose": "GO mengirim PUT manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login GO; kirim request PUT langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "method": "PUT"
+    }
+  },
+  {
+    "id": "KNF02-061",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "GO mengirim DELETE manajemen akun",
+    "purpose": "GO mengirim DELETE manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login GO; kirim request DELETE langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "GO",
+      "method": "DELETE"
+    }
+  },
+  {
+    "id": "KNF02-062",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Pimpinan mengirim POST manajemen akun",
+    "purpose": "Pimpinan mengirim POST manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Pimpinan; kirim request POST langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "method": "POST"
+    }
+  },
+  {
+    "id": "KNF02-063",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Pimpinan mengirim PUT manajemen akun",
+    "purpose": "Pimpinan mengirim PUT manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Pimpinan; kirim request PUT langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "method": "PUT"
+    }
+  },
+  {
+    "id": "KNF02-064",
+    "requirement": "KNF02",
+    "group": "mutation",
+    "name": "Pimpinan mengirim DELETE manajemen akun",
+    "purpose": "Pimpinan mengirim DELETE manajemen akun",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Login Pimpinan; kirim request DELETE langsung ke endpoint akun; bandingkan data sebelum/sesudah.",
+    "expected": "HTTP 403 dan data akun tidak berubah.",
+    "notes": "",
+    "params": {
+      "role": "Pimpinan",
+      "method": "DELETE"
+    }
+  },
+  {
+    "id": "KNF02-065",
+    "requirement": "KNF02",
+    "group": "ownership",
+    "name": "Client mengakses berkas pendaftaran pengguna lain",
+    "purpose": "Client mengakses berkas pendaftaran pengguna lain",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Buat dua client; login client kedua; akses berkas pendaftaran milik client pertama.",
+    "expected": "HTTP 404 tanpa kebocoran data.",
+    "notes": "",
+    "params": {
+      "kind": "document"
+    }
+  },
+  {
+    "id": "KNF02-066",
+    "requirement": "KNF02",
+    "group": "ownership",
+    "name": "Client mengakses surat pembayaran pengguna lain",
+    "purpose": "Client mengakses surat pembayaran pengguna lain",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Buat dua client; login client kedua; akses surat pembayaran milik client pertama.",
+    "expected": "HTTP 404 tanpa kebocoran data.",
+    "notes": "",
+    "params": {
+      "kind": "letter"
+    }
+  },
+  {
+    "id": "KNF02-067",
+    "requirement": "KNF02",
+    "group": "ownership",
+    "name": "Client mengakses foto kerusakan pengguna lain",
+    "purpose": "Client mengakses foto kerusakan pengguna lain",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Buat dua client; login client kedua; akses foto kerusakan milik client pertama.",
+    "expected": "HTTP 404 tanpa kebocoran data.",
+    "notes": "",
+    "params": {
+      "kind": "photo"
+    }
+  },
+  {
+    "id": "KNF02-068",
+    "requirement": "KNF02",
+    "group": "inactive",
+    "name": "Akun nonaktif ditolak saat login",
+    "purpose": "Akun nonaktif ditolak saat login",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Siapkan fixture transaksi testing; jalankan skenario dan verifikasi assertion serta query database.",
+    "expected": "Login ditolak dan sesi tetap guest.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF02-069",
+    "requirement": "KNF02",
+    "group": "go_alias",
+    "name": "Alias General Officer mengakses halaman GO",
+    "purpose": "Alias General Officer mengakses halaman GO",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun dan data sintetis KNF; password dan kredensial disamarkan.",
+    "steps": "Siapkan fixture transaksi testing; jalankan skenario dan verifikasi assertion serta query database.",
+    "expected": "HTTP 200 pada dashboard GO.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-001",
+    "requirement": "KNF04",
+    "group": "engine",
+    "name": "Koneksi aktual Oracle MySQL",
+    "purpose": "Koneksi aktual Oracle MySQL",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Bootstrap aplikasi testing. 2. Jalankan SELECT DATABASE(), @@port, VERSION(), @@version_comment. 3. Bandingkan dengan database dan port KNF serta tolak MariaDB.",
+    "expected": "DATABASE() dan @@port sesuai target; VERSION() merupakan Oracle MySQL.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-002",
+    "requirement": "KNF04",
+    "group": "user_create",
+    "name": "Penyimpanan pengguna baru",
+    "purpose": "Penyimpanan pengguna baru",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat role GO dan pengguna sintetis melalui model Pengguna. 2. Baca kembali baris dari MySQL. 3. Periksa primary key dan foreign key role.",
+    "expected": "Baris pengguna tersimpan dengan foreign key role yang sesuai.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-003",
+    "requirement": "KNF04",
+    "group": "user_update",
+    "name": "Perubahan data pengguna",
+    "purpose": "Perubahan data pengguna",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat akun GO sintetis. 2. Ubah nama_lengkap menjadi Nama Baru KNF. 3. Baca fresh model dan assertDatabaseHas nilai terbaru.",
+    "expected": "Nilai pengguna pada MySQL berubah sesuai input valid.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-004",
+    "requirement": "KNF04",
+    "group": "employee_delete",
+    "name": "Penghapusan akun petugas",
+    "purpose": "Penghapusan akun petugas",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat akun GO dan Admin Layanan. 2. Login Admin. 3. Kirim DELETE /manajemen-akun/{id}. 4. Periksa HTTP 200, baris tetap ada, status_aktif=false.",
+    "expected": "Akun dinonaktifkan; baris dan referensi riwayat tetap tersedia.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-005",
+    "requirement": "KNF04",
+    "group": "building_create",
+    "name": "Penyimpanan gedung",
+    "purpose": "Penyimpanan gedung",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat Fasilitator dan gedung putri dua lantai melalui model. 2. Akses GET /gedung. 3. Periksa MySQL dan keberadaan nama gedung pada HTML.",
+    "expected": "Data gedung tersimpan dan tampil pada antarmuka Fasilitator.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-006",
+    "requirement": "KNF04",
+    "group": "building_update",
+    "name": "Perubahan gedung",
+    "purpose": "Perubahan gedung",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat gedung uji. 2. Ubah nama menjadi Gedung KNF Diperbarui melalui model. 3. Login Fasilitator dan buka /gedung. 4. Cocokkan nama pada UI dan MySQL.",
+    "expected": "Nama gedung terbaru konsisten pada MySQL dan UI.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-007",
+    "requirement": "KNF04",
+    "group": "building_delete",
+    "name": "Penghapusan gedung tanpa dependensi",
+    "purpose": "Penghapusan gedung tanpa dependensi",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat gedung tanpa kamar/dependensi. 2. Login Fasilitator. 3. Kirim DELETE /gedung/{id}. 4. Periksa redirect dan ketiadaan baris gedung.",
+    "expected": "Gedung kosong terhapus dari MySQL.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-008",
+    "requirement": "KNF04",
+    "group": "fk_restrict",
+    "name": "Penolakan hapus gedung yang memiliki kamar",
+    "purpose": "Penolakan hapus gedung yang memiliki kamar",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat client, gedung, tipe, kamar, bed, dan penempatan terkait. 2. Kirim SQL DELETE parent gedung. 3. Tangkap SQLSTATE 23000. 4. Periksa parent masih ada.",
+    "expected": "Foreign key menolak penghapusan parent yang masih direferensikan.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-009",
+    "requirement": "KNF04",
+    "group": "fk_invalid",
+    "name": "Penolakan foreign key tidak valid",
+    "purpose": "Penolakan foreign key tidak valid",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat pengguna valid. 2. Dalam transaksi, ubah id_role menjadi 2147483647 yang tidak tersedia. 3. Periksa MySQL menolak dengan SQLSTATE 23000.",
+    "expected": "MySQL menolak referensi role yang tidak tersedia.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-010",
+    "requirement": "KNF04",
+    "group": "room_beds",
+    "name": "Relasi kamar dan bed",
+    "purpose": "Relasi kamar dan bed",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat tipe Standar kapasitas dua dan kamar terkait. 2. Baca relasi beds. 3. Bandingkan jumlah dua bed dengan kapasitas tipe kamar.",
+    "expected": "Kamar berkapasitas dua memiliki dua bed terkait.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-011",
+    "requirement": "KNF04",
+    "group": "registration",
+    "name": "Pendaftaran dan unggah berkas",
+    "purpose": "Pendaftaran dan unggah berkas",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat client pemilik kamar dan client pendaftar baru. 2. Buka periode reguler. 3. POST formulir dengan gedung/tipe valid dan tiga PNG. 4. Periksa redirect pembayaran, satu pendaftaran, tiga relasi berkas, dan file pada storage testing.",
+    "expected": "Pendaftaran, jenis berkas, serta lokasi file tersimpan konsisten.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-012",
+    "requirement": "KNF04",
+    "group": "payment",
+    "name": "Relasi dan nominal pembayaran",
+    "purpose": "Relasi dan nominal pembayaran",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat pendaftaran terkait client/kamar. 2. Simpan pembayaran menunggu sebesar 1000000. 3. Baca relasi pendaftaran dan PaymentClearanceService.summary(). 4. Periksa total=due=1000000 dan paid=0.",
+    "expected": "Pembayaran terkait pendaftaran dan ringkasan tagihan sesuai jumlah tersimpan.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-013",
+    "requirement": "KNF04",
+    "group": "placement",
+    "name": "Relasi penempatan hunian",
+    "purpose": "Relasi penempatan hunian",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat rangkaian client, pendaftaran, gedung, kamar dan dua bed. 2. Simpan penempatan bed pertama. 3. Baca fresh model. 4. Cocokkan ID pendaftaran, client, kamar, dan bed.",
+    "expected": "Penempatan terkait pendaftaran, client, kamar, dan bed yang tepat.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-014",
+    "requirement": "KNF04",
+    "group": "damage",
+    "name": "Penyimpanan laporan kerusakan",
+    "purpose": "Penyimpanan laporan kerusakan",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat client dengan hunian dan fasilitas Lampu. 2. Simpan laporan kerusakan sintetis melalui model. 3. Baca relasi pengguna dan fasilitas. 4. Periksa relasi sesuai fixture.",
+    "expected": "Laporan mengacu pada pelapor dan fasilitas kamar yang sesuai.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-015",
+    "requirement": "KNF04",
+    "group": "invalid",
+    "name": "Penolakan input tidak valid",
+    "purpose": "Penolakan input tidak valid",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. POST /register dengan email unik dan identity_number 17 digit. 2. Periksa validation error identity_number. 3. Query MySQL untuk memastikan akun tidak tersimpan.",
+    "expected": "Registrasi dengan identitas lebih dari 16 digit ditolak; tidak ada akun baru.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-016",
+    "requirement": "KNF04",
+    "group": "unique",
+    "name": "Penolakan username duplikat",
+    "purpose": "Penolakan username duplikat",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat pengguna dengan username unik. 2. Dalam transaksi, INSERT akun lain dengan username sama dan email berbeda. 3. Tangkap SQLSTATE 23000 dari unique index.",
+    "expected": "Unique index MySQL menolak username yang sama.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-017",
+    "requirement": "KNF04",
+    "group": "rollback",
+    "name": "Rollback transaksi gagal",
+    "purpose": "Rollback transaksi gagal",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Mulai transaksi MySQL. 2. Buat pengguna knf_rollback. 3. Picu referensi id_role tidak valid. 4. Tangkap error. 5. Periksa pengguna knf_rollback tidak tersimpan setelah rollback.",
+    "expected": "Semua perubahan dalam transaksi gagal dibatalkan.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-018",
+    "requirement": "KNF04",
+    "group": "ui",
+    "name": "Konsistensi penempatan pada database dan UI",
+    "purpose": "Konsistensi penempatan pada database dan UI",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat penempatan aktif untuk Client. 2. Login Client dan GET /penempatan-kamar. 3. Bandingkan nomor kamar dan nama gedung pada HTML dengan data MySQL.",
+    "expected": "Nomor kamar/gedung pada UI sama dengan hasil query MySQL.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-019",
+    "requirement": "KNF04",
+    "group": "required",
+    "name": "Penolakan kolom wajib NULL",
+    "purpose": "Penolakan kolom wajib NULL",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Buat pengguna valid. 2. Dalam transaksi, UPDATE email menjadi NULL. 3. Periksa MySQL menolak kolom wajib dengan SQLSTATE 23000.",
+    "expected": "Constraint MySQL menolak email NULL.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF04-020",
+    "requirement": "KNF04",
+    "group": "persistence",
+    "name": "Persistensi setelah commit dan koneksi baru",
+    "purpose": "Persistensi setelah commit dan koneksi baru",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Fixture sintetis KNF: role GO/Fasilitator/Client/Admin sesuai skenario, gedung putri, kamar Standar kapasitas 2, tarif 1000000/tahun, tiga PNG; ID relasi berasal dari MySQL testing.",
+    "steps": "1. Guard koneksi khusus testing. 2. Commit akun GO sintetis. 3. Buka PDO baru memakai konfigurasi testing. 4. SELECT username berdasarkan primary key. 5. Periksa transaksi selesai dan data cocok. 6. Guard ulang, hapus hanya akun sintetis tersebut.",
+    "expected": "Data yang sudah commit tetap terbaca dari koneksi PDO baru; data sintetis kemudian dibersihkan.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-001",
+    "requirement": "KNF08",
+    "group": "register",
+    "name": "Hash password registrasi Client",
+    "purpose": "Hash password registrasi Client",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. POST /register dengan profil Client reguler dan password sintetis valid. 2. Query akun baru. 3. Bandingkan password tersimpan dengan plaintext hanya di memori. 4. Jalankan Hash::check dan periksa redirect login.",
+    "expected": "Password tersimpan bukan plaintext dan Hash::check berhasil.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-002",
+    "requirement": "KNF08",
+    "group": "employee",
+    "name": "Hash password pembuatan petugas",
+    "purpose": "Hash password pembuatan petugas",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Login Admin Layanan. 2. POST JSON akun GO dengan password sintetis valid. 3. Periksa HTTP 201. 4. Baca akun dan periksa bukan plaintext serta Hash::check=true.",
+    "expected": "Password petugas dari HTTP tersimpan dalam hash yang valid.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-003",
+    "requirement": "KNF08",
+    "group": "algorithm",
+    "name": "Algoritma hashing dan cost",
+    "purpose": "Algoritma hashing dan cost",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Buat akun testing. 2. Jalankan password_get_info pada hash di memori. 3. Bandingkan algoName dengan bcrypt dan cost dengan konfigurasi 12. 4. Simpan hanya algoritma/cost pada bukti.",
+    "expected": "Hash memakai bcrypt dengan cost sesuai konfigurasi aktual (12).",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-004",
+    "requirement": "KNF08",
+    "group": "salt",
+    "name": "Salt dua akun dengan password sama",
+    "purpose": "Salt dua akun dengan password sama",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Buat dua Client dengan password sintetis sama. 2. Bandingkan hash di memori. 3. Periksa hash berbeda. 4. Jalankan Hash::check pada masing-masing akun tanpa menulis hash ke bukti.",
+    "expected": "Dua hash berbeda dan masing-masing lolos Hash::check.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-005",
+    "requirement": "KNF08",
+    "group": "change",
+    "name": "Perubahan password",
+    "purpose": "Perubahan password",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Login Client sintetis. 2. PUT /pengaturan-profil dengan current_password serta password baru dan konfirmasi. 3. Periksa tidak ada validation error. 4. Hash::check password baru harus true dan password lama false.",
+    "expected": "Password baru tersimpan dalam hash dan cocok dengan Hash::check.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-006",
+    "requirement": "KNF08",
+    "group": "login_correct",
+    "name": "Login dengan password benar",
+    "purpose": "Login dengan password benar",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Buat Client aktif. 2. POST /login dengan email dan password benar. 3. Periksa redirect ke pendaftaran dan sesi terautentikasi.",
+    "expected": "Login berhasil dan sesi terautentikasi.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-007",
+    "requirement": "KNF08",
+    "group": "login_wrong",
+    "name": "Login dengan password salah",
+    "purpose": "Login dengan password salah",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Buat Client aktif. 2. POST /login dengan password berbeda. 3. Periksa error autentikasi pada email dan sesi tetap guest.",
+    "expected": "Login ditolak dan sesi tetap guest.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-008",
+    "requirement": "KNF08",
+    "group": "login_old",
+    "name": "Login password lama setelah perubahan",
+    "purpose": "Login password lama setelah perubahan",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Ubah password Client melalui endpoint profil. 2. Logout dan buat guard sesi baru. 3. Login memakai password lama, periksa ditolak. 4. Login memakai password baru, periksa diterima.",
+    "expected": "Password lama ditolak; password baru diterima.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-009",
+    "requirement": "KNF08",
+    "group": "hash_wrong",
+    "name": "Hash::check menolak password berbeda",
+    "purpose": "Hash::check menolak password berbeda",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. Buat akun testing dengan password sintetis. 2. Panggil Hash::check dengan nilai berbeda. 3. Periksa hasil false tanpa mencetak password atau hash.",
+    "expected": "Hash::check bernilai false untuk password yang salah.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF08-010",
+    "requirement": "KNF08",
+    "group": "validation",
+    "name": "Penolakan password pendek",
+    "purpose": "Penolakan password pendek",
+    "precondition": "Aplikasi testing localhost, Oracle MySQL KNF terverifikasi, migration dan seeder testing tersedia.",
+    "test_data": "Akun testing dengan email @example.test; password benar/baru/salah [DISAMARKAN]. Identitas valid 16 digit, nomor telepon 12 digit, kategori reguler; petugas memakai role GO.",
+    "steps": "1. POST /register dengan password kurang dari delapan karakter dan konfirmasi sama. 2. Periksa error password. 3. Query akun berdasarkan email dan pastikan tidak ada akun baru.",
+    "expected": "Registrasi password kurang dari delapan karakter ditolak.",
+    "notes": "",
+    "params": {}
+  },
+  {
+    "id": "KNF07-CHROME-001",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Landing page pada CHROME",
+    "purpose": "Landing page",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Buka /. 2. Periksa HTTP 200, judul Andalas dan link login terlihat. 3. Simpan screenshot landing. 4. Klik Daftar dan periksa form registrasi.",
+    "expected": "Landing page dan navigasi login/registrasi tampil.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 1
+    }
+  },
+  {
+    "id": "KNF07-CHROME-002",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Registrasi Client pada CHROME",
+    "purpose": "Registrasi Client",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Buka /register. 2. Pilih reguler dan isi nama, identitas 16 digit, email unik, nomor telepon, password sintetis dan konfirmasi. 3. Kirim. 4. Periksa redirect login dan pesan berhasil.",
+    "expected": "Registrasi valid tersimpan dan diarahkan ke login.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 2
+    }
+  },
+  {
+    "id": "KNF07-CHROME-003",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Login benar dan salah pada CHROME",
+    "purpose": "Login benar dan salah",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Buka login manual. 2. Isi email fixture dan password salah. 3. Periksa tetap di login dan simpan bukti penolakan. 4. Login dengan password benar. 5. Periksa redirect pendaftaran.",
+    "expected": "Password salah ditolak dan password benar membuka portal.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 3
+    }
+  },
+  {
+    "id": "KNF07-CHROME-004",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dashboard Pimpinan pada CHROME",
+    "purpose": "Dashboard Pimpinan",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login sebagai Pimpinan. 2. Buka dashboard okupansi. 3. Periksa konten hunian/okupansi dan menu khusus Pimpinan.",
+    "expected": "Dashboard okupansi menampilkan metrik dan menu sesuai role.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 4
+    }
+  },
+  {
+    "id": "KNF07-CHROME-005",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Form tambah akun pada CHROME",
+    "purpose": "Form tambah akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Admin dan buka Manajemen Akun. 2. Buka modal tambah. 3. Isi akun unik, nomor telepon, role GO dan password sintetis. 4. Simpan bukti formulir. 5. Klik Simpan Akun dan periksa modal tertutup serta pesan berhasil.",
+    "expected": "Modal form akun menerima input dan menyimpan petugas baru.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 5
+    }
+  },
+  {
+    "id": "KNF07-CHROME-006",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dropdown role pada CHROME",
+    "purpose": "Dropdown role",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Pilih GO pada dropdown filter role. 3. Kirim filter dan tunggu respons AJAX. 4. Periksa seluruh sel kolom role pada hasil adalah GO.",
+    "expected": "Pilihan role menyaring akun GO sesuai filter.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 6
+    }
+  },
+  {
+    "id": "KNF07-CHROME-007",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Pencarian akun pada CHROME",
+    "purpose": "Pencarian akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Isi pencarian dengan username GO fixture browser. 3. Kirim pencarian. 4. Periksa hanya satu baris dengan username tersebut.",
+    "expected": "Pencarian menampilkan akun yang sesuai kata kunci.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 7
+    }
+  },
+  {
+    "id": "KNF07-CHROME-008",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Modal detail kamar pada CHROME",
+    "purpose": "Modal detail kamar",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Fasilitator. 2. Buka /kamar?gedung_id=fixture. 3. Klik ikon detail kamar fixture. 4. Periksa modal dan nomor kamar. 5. Simpan screenshot modal. 6. Tutup modal.",
+    "expected": "Ikon detail membuka modal berisi data kamar.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 8
+    }
+  },
+  {
+    "id": "KNF07-CHROME-009",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Filter riwayat hunian pada CHROME",
+    "purpose": "Filter riwayat hunian",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Client dengan penempatan aktif dan riwayat selesai. 2. Buka Penempatan Kamar. 3. Periksa dua baris awal. 4. Pilih filter selesai. 5. Periksa hanya satu baris berstatus selesai terlihat.",
+    "expected": "Filter selesai menampilkan hanya baris Sudah Check-out.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 9
+    }
+  },
+  {
+    "id": "KNF07-CHROME-010",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unggah berkas pendaftaran pada CHROME",
+    "purpose": "Unggah berkas pendaftaran",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Client pendaftar fixture. 2. Isi jenis kelamin, alamat, periode, gedung dan tipe. 3. Unggah tiga PNG. 4. Centang pernyataan dan simpan screenshot. 5. Kirim formulir. 6. Periksa halaman pembayaran.",
+    "expected": "Tiga berkas valid terunggah dan pendaftaran tersimpan.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 10
+    }
+  },
+  {
+    "id": "KNF07-CHROME-011",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unduh laporan CSV pada CHROME",
+    "purpose": "Unduh laporan CSV",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Pimpinan. 2. Buka dropdown Ekspor Laporan Eksekutif. 3. Klik Dataset Spreadsheet (.CSV). 4. Tangkap unduhan. 5. Periksa nama .csv, ukuran dan header/konten hunian. 6. Simpan file sebagai bukti.",
+    "expected": "Unduhan laporan okupansi tersedia dan memiliki isi CSV.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 11
+    }
+  },
+  {
+    "id": "KNF07-CHROME-012",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Logout pada CHROME",
+    "purpose": "Logout",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser CHROME tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus CHROME; berkas PNG testing.",
+    "steps": "1. Login Client dan tunggu halaman selesai dimuat. 2. Buka menu profil lalu Keluar. 3. Konfirmasi Ya, Keluar. 4. Periksa login tampil. 5. Akses URL penempatan langsung dan periksa kembali diarahkan ke login.",
+    "expected": "Konfirmasi logout menutup sesi dan menampilkan halaman login.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "CHROME",
+      "scenario": 12
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-001",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Landing page pada FIREFOX",
+    "purpose": "Landing page",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Buka /. 2. Periksa HTTP 200, judul Andalas dan link login terlihat. 3. Simpan screenshot landing. 4. Klik Daftar dan periksa form registrasi.",
+    "expected": "Landing page dan navigasi login/registrasi tampil.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 1
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-002",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Registrasi Client pada FIREFOX",
+    "purpose": "Registrasi Client",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Buka /register. 2. Pilih reguler dan isi nama, identitas 16 digit, email unik, nomor telepon, password sintetis dan konfirmasi. 3. Kirim. 4. Periksa redirect login dan pesan berhasil.",
+    "expected": "Registrasi valid tersimpan dan diarahkan ke login.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 2
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-003",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Login benar dan salah pada FIREFOX",
+    "purpose": "Login benar dan salah",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Buka login manual. 2. Isi email fixture dan password salah. 3. Periksa tetap di login dan simpan bukti penolakan. 4. Login dengan password benar. 5. Periksa redirect pendaftaran.",
+    "expected": "Password salah ditolak dan password benar membuka portal.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 3
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-004",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dashboard Pimpinan pada FIREFOX",
+    "purpose": "Dashboard Pimpinan",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login sebagai Pimpinan. 2. Buka dashboard okupansi. 3. Periksa konten hunian/okupansi dan menu khusus Pimpinan.",
+    "expected": "Dashboard okupansi menampilkan metrik dan menu sesuai role.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 4
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-005",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Form tambah akun pada FIREFOX",
+    "purpose": "Form tambah akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Admin dan buka Manajemen Akun. 2. Buka modal tambah. 3. Isi akun unik, nomor telepon, role GO dan password sintetis. 4. Simpan bukti formulir. 5. Klik Simpan Akun dan periksa modal tertutup serta pesan berhasil.",
+    "expected": "Modal form akun menerima input dan menyimpan petugas baru.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 5
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-006",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dropdown role pada FIREFOX",
+    "purpose": "Dropdown role",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Pilih GO pada dropdown filter role. 3. Kirim filter dan tunggu respons AJAX. 4. Periksa seluruh sel kolom role pada hasil adalah GO.",
+    "expected": "Pilihan role menyaring akun GO sesuai filter.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 6
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-007",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Pencarian akun pada FIREFOX",
+    "purpose": "Pencarian akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Isi pencarian dengan username GO fixture browser. 3. Kirim pencarian. 4. Periksa hanya satu baris dengan username tersebut.",
+    "expected": "Pencarian menampilkan akun yang sesuai kata kunci.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 7
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-008",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Modal detail kamar pada FIREFOX",
+    "purpose": "Modal detail kamar",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Fasilitator. 2. Buka /kamar?gedung_id=fixture. 3. Klik ikon detail kamar fixture. 4. Periksa modal dan nomor kamar. 5. Simpan screenshot modal. 6. Tutup modal.",
+    "expected": "Ikon detail membuka modal berisi data kamar.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 8
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-009",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Filter riwayat hunian pada FIREFOX",
+    "purpose": "Filter riwayat hunian",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Client dengan penempatan aktif dan riwayat selesai. 2. Buka Penempatan Kamar. 3. Periksa dua baris awal. 4. Pilih filter selesai. 5. Periksa hanya satu baris berstatus selesai terlihat.",
+    "expected": "Filter selesai menampilkan hanya baris Sudah Check-out.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 9
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-010",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unggah berkas pendaftaran pada FIREFOX",
+    "purpose": "Unggah berkas pendaftaran",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Client pendaftar fixture. 2. Isi jenis kelamin, alamat, periode, gedung dan tipe. 3. Unggah tiga PNG. 4. Centang pernyataan dan simpan screenshot. 5. Kirim formulir. 6. Periksa halaman pembayaran.",
+    "expected": "Tiga berkas valid terunggah dan pendaftaran tersimpan.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 10
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-011",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unduh laporan CSV pada FIREFOX",
+    "purpose": "Unduh laporan CSV",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Pimpinan. 2. Buka dropdown Ekspor Laporan Eksekutif. 3. Klik Dataset Spreadsheet (.CSV). 4. Tangkap unduhan. 5. Periksa nama .csv, ukuran dan header/konten hunian. 6. Simpan file sebagai bukti.",
+    "expected": "Unduhan laporan okupansi tersedia dan memiliki isi CSV.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 11
+    }
+  },
+  {
+    "id": "KNF07-FIREFOX-012",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Logout pada FIREFOX",
+    "purpose": "Logout",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser FIREFOX tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus FIREFOX; berkas PNG testing.",
+    "steps": "1. Login Client dan tunggu halaman selesai dimuat. 2. Buka menu profil lalu Keluar. 3. Konfirmasi Ya, Keluar. 4. Periksa login tampil. 5. Akses URL penempatan langsung dan periksa kembali diarahkan ke login.",
+    "expected": "Konfirmasi logout menutup sesi dan menampilkan halaman login.",
+    "notes": "Firefox bawaan Playwright; bukan instalasi Firefox asli.",
+    "params": {
+      "browser": "FIREFOX",
+      "scenario": 12
+    }
+  },
+  {
+    "id": "KNF07-EDGE-001",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Landing page pada EDGE",
+    "purpose": "Landing page",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Buka /. 2. Periksa HTTP 200, judul Andalas dan link login terlihat. 3. Simpan screenshot landing. 4. Klik Daftar dan periksa form registrasi.",
+    "expected": "Landing page dan navigasi login/registrasi tampil.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 1
+    }
+  },
+  {
+    "id": "KNF07-EDGE-002",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Registrasi Client pada EDGE",
+    "purpose": "Registrasi Client",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Buka /register. 2. Pilih reguler dan isi nama, identitas 16 digit, email unik, nomor telepon, password sintetis dan konfirmasi. 3. Kirim. 4. Periksa redirect login dan pesan berhasil.",
+    "expected": "Registrasi valid tersimpan dan diarahkan ke login.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 2
+    }
+  },
+  {
+    "id": "KNF07-EDGE-003",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Login benar dan salah pada EDGE",
+    "purpose": "Login benar dan salah",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Buka login manual. 2. Isi email fixture dan password salah. 3. Periksa tetap di login dan simpan bukti penolakan. 4. Login dengan password benar. 5. Periksa redirect pendaftaran.",
+    "expected": "Password salah ditolak dan password benar membuka portal.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 3
+    }
+  },
+  {
+    "id": "KNF07-EDGE-004",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dashboard Pimpinan pada EDGE",
+    "purpose": "Dashboard Pimpinan",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login sebagai Pimpinan. 2. Buka dashboard okupansi. 3. Periksa konten hunian/okupansi dan menu khusus Pimpinan.",
+    "expected": "Dashboard okupansi menampilkan metrik dan menu sesuai role.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 4
+    }
+  },
+  {
+    "id": "KNF07-EDGE-005",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Form tambah akun pada EDGE",
+    "purpose": "Form tambah akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Admin dan buka Manajemen Akun. 2. Buka modal tambah. 3. Isi akun unik, nomor telepon, role GO dan password sintetis. 4. Simpan bukti formulir. 5. Klik Simpan Akun dan periksa modal tertutup serta pesan berhasil.",
+    "expected": "Modal form akun menerima input dan menyimpan petugas baru.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 5
+    }
+  },
+  {
+    "id": "KNF07-EDGE-006",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dropdown role pada EDGE",
+    "purpose": "Dropdown role",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Pilih GO pada dropdown filter role. 3. Kirim filter dan tunggu respons AJAX. 4. Periksa seluruh sel kolom role pada hasil adalah GO.",
+    "expected": "Pilihan role menyaring akun GO sesuai filter.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 6
+    }
+  },
+  {
+    "id": "KNF07-EDGE-007",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Pencarian akun pada EDGE",
+    "purpose": "Pencarian akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Isi pencarian dengan username GO fixture browser. 3. Kirim pencarian. 4. Periksa hanya satu baris dengan username tersebut.",
+    "expected": "Pencarian menampilkan akun yang sesuai kata kunci.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 7
+    }
+  },
+  {
+    "id": "KNF07-EDGE-008",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Modal detail kamar pada EDGE",
+    "purpose": "Modal detail kamar",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Fasilitator. 2. Buka /kamar?gedung_id=fixture. 3. Klik ikon detail kamar fixture. 4. Periksa modal dan nomor kamar. 5. Simpan screenshot modal. 6. Tutup modal.",
+    "expected": "Ikon detail membuka modal berisi data kamar.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 8
+    }
+  },
+  {
+    "id": "KNF07-EDGE-009",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Filter riwayat hunian pada EDGE",
+    "purpose": "Filter riwayat hunian",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Client dengan penempatan aktif dan riwayat selesai. 2. Buka Penempatan Kamar. 3. Periksa dua baris awal. 4. Pilih filter selesai. 5. Periksa hanya satu baris berstatus selesai terlihat.",
+    "expected": "Filter selesai menampilkan hanya baris Sudah Check-out.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 9
+    }
+  },
+  {
+    "id": "KNF07-EDGE-010",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unggah berkas pendaftaran pada EDGE",
+    "purpose": "Unggah berkas pendaftaran",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Client pendaftar fixture. 2. Isi jenis kelamin, alamat, periode, gedung dan tipe. 3. Unggah tiga PNG. 4. Centang pernyataan dan simpan screenshot. 5. Kirim formulir. 6. Periksa halaman pembayaran.",
+    "expected": "Tiga berkas valid terunggah dan pendaftaran tersimpan.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 10
+    }
+  },
+  {
+    "id": "KNF07-EDGE-011",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unduh laporan CSV pada EDGE",
+    "purpose": "Unduh laporan CSV",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Pimpinan. 2. Buka dropdown Ekspor Laporan Eksekutif. 3. Klik Dataset Spreadsheet (.CSV). 4. Tangkap unduhan. 5. Periksa nama .csv, ukuran dan header/konten hunian. 6. Simpan file sebagai bukti.",
+    "expected": "Unduhan laporan okupansi tersedia dan memiliki isi CSV.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 11
+    }
+  },
+  {
+    "id": "KNF07-EDGE-012",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Logout pada EDGE",
+    "purpose": "Logout",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser EDGE tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus EDGE; berkas PNG testing.",
+    "steps": "1. Login Client dan tunggu halaman selesai dimuat. 2. Buka menu profil lalu Keluar. 3. Konfirmasi Ya, Keluar. 4. Periksa login tampil. 5. Akses URL penempatan langsung dan periksa kembali diarahkan ke login.",
+    "expected": "Konfirmasi logout menutup sesi dan menampilkan halaman login.",
+    "notes": "Browser channel asli.",
+    "params": {
+      "browser": "EDGE",
+      "scenario": 12
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-001",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Landing page pada WEBKIT",
+    "purpose": "Landing page",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Buka /. 2. Periksa HTTP 200, judul Andalas dan link login terlihat. 3. Simpan screenshot landing. 4. Klik Daftar dan periksa form registrasi.",
+    "expected": "Landing page dan navigasi login/registrasi tampil.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 1
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-002",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Registrasi Client pada WEBKIT",
+    "purpose": "Registrasi Client",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Buka /register. 2. Pilih reguler dan isi nama, identitas 16 digit, email unik, nomor telepon, password sintetis dan konfirmasi. 3. Kirim. 4. Periksa redirect login dan pesan berhasil.",
+    "expected": "Registrasi valid tersimpan dan diarahkan ke login.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 2
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-003",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Login benar dan salah pada WEBKIT",
+    "purpose": "Login benar dan salah",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Buka login manual. 2. Isi email fixture dan password salah. 3. Periksa tetap di login dan simpan bukti penolakan. 4. Login dengan password benar. 5. Periksa redirect pendaftaran.",
+    "expected": "Password salah ditolak dan password benar membuka portal.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 3
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-004",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dashboard Pimpinan pada WEBKIT",
+    "purpose": "Dashboard Pimpinan",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login sebagai Pimpinan. 2. Buka dashboard okupansi. 3. Periksa konten hunian/okupansi dan menu khusus Pimpinan.",
+    "expected": "Dashboard okupansi menampilkan metrik dan menu sesuai role.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 4
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-005",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Form tambah akun pada WEBKIT",
+    "purpose": "Form tambah akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Admin dan buka Manajemen Akun. 2. Buka modal tambah. 3. Isi akun unik, nomor telepon, role GO dan password sintetis. 4. Simpan bukti formulir. 5. Klik Simpan Akun dan periksa modal tertutup serta pesan berhasil.",
+    "expected": "Modal form akun menerima input dan menyimpan petugas baru.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 5
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-006",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Dropdown role pada WEBKIT",
+    "purpose": "Dropdown role",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Pilih GO pada dropdown filter role. 3. Kirim filter dan tunggu respons AJAX. 4. Periksa seluruh sel kolom role pada hasil adalah GO.",
+    "expected": "Pilihan role menyaring akun GO sesuai filter.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 6
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-007",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Pencarian akun pada WEBKIT",
+    "purpose": "Pencarian akun",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Admin. 2. Isi pencarian dengan username GO fixture browser. 3. Kirim pencarian. 4. Periksa hanya satu baris dengan username tersebut.",
+    "expected": "Pencarian menampilkan akun yang sesuai kata kunci.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 7
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-008",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Modal detail kamar pada WEBKIT",
+    "purpose": "Modal detail kamar",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Fasilitator. 2. Buka /kamar?gedung_id=fixture. 3. Klik ikon detail kamar fixture. 4. Periksa modal dan nomor kamar. 5. Simpan screenshot modal. 6. Tutup modal.",
+    "expected": "Ikon detail membuka modal berisi data kamar.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 8
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-009",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Filter riwayat hunian pada WEBKIT",
+    "purpose": "Filter riwayat hunian",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Client dengan penempatan aktif dan riwayat selesai. 2. Buka Penempatan Kamar. 3. Periksa dua baris awal. 4. Pilih filter selesai. 5. Periksa hanya satu baris berstatus selesai terlihat.",
+    "expected": "Filter selesai menampilkan hanya baris Sudah Check-out.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 9
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-010",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unggah berkas pendaftaran pada WEBKIT",
+    "purpose": "Unggah berkas pendaftaran",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Client pendaftar fixture. 2. Isi jenis kelamin, alamat, periode, gedung dan tipe. 3. Unggah tiga PNG. 4. Centang pernyataan dan simpan screenshot. 5. Kirim formulir. 6. Periksa halaman pembayaran.",
+    "expected": "Tiga berkas valid terunggah dan pendaftaran tersimpan.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 10
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-011",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Unduh laporan CSV pada WEBKIT",
+    "purpose": "Unduh laporan CSV",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Pimpinan. 2. Buka dropdown Ekspor Laporan Eksekutif. 3. Klik Dataset Spreadsheet (.CSV). 4. Tangkap unduhan. 5. Periksa nama .csv, ukuran dan header/konten hunian. 6. Simpan file sebagai bukti.",
+    "expected": "Unduhan laporan okupansi tersedia dan memiliki isi CSV.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 11
+    }
+  },
+  {
+    "id": "KNF07-WEBKIT-012",
+    "requirement": "KNF07",
+    "group": "browser",
+    "name": "Logout pada WEBKIT",
+    "purpose": "Logout",
+    "precondition": "Server testing MySQL aktif pada localhost:8766; browser WEBKIT tersedia; fixture browser terpisah.",
+    "test_data": "Akun sintetis khusus WEBKIT; berkas PNG testing.",
+    "steps": "1. Login Client dan tunggu halaman selesai dimuat. 2. Buka menu profil lalu Keluar. 3. Konfirmasi Ya, Keluar. 4. Periksa login tampil. 5. Akses URL penempatan langsung dan periksa kembali diarahkan ke login.",
+    "expected": "Konfirmasi logout menutup sesi dan menampilkan halaman login.",
+    "notes": "WebKit hanya pengujian awal Safari; bukan Safari asli.",
+    "params": {
+      "browser": "WEBKIT",
+      "scenario": 12
+    }
+  }
+]

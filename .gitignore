@@ -23,3 +23,6 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /andalas_residence
+/.env.testing
+/tests/NonFunctional/.local/
+/tests/NonFunctional/KNF07_BrowserCompatibility/node_modules/
