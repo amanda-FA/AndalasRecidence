@@ -30,7 +30,7 @@ class PaymentClearanceService
 
     private function isSandboxPaid(Pembayaran $bill): bool
     {
-        return app()->environment('local') && config('midtrans.is_production') === false
+        return config('midtrans.is_production') === false
             && $bill->midtrans_status === 'settlement' && $bill->paid_at && filled($bill->midtrans_order_id)
             && filled($bill->midtrans_transaction_id) && (filled($bill->va_number) || ($bill->bank === 'bsi' && $bill->metode_bayar === 'snap'));
     }

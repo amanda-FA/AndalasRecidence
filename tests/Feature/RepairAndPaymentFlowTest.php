@@ -23,6 +23,7 @@ use App\Services\PaymentClearanceService;
 use App\Services\RepairAssignmentService;
 use App\Services\RepairTimelineService;
 use Database\Seeders\JenisClientSeeder;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -135,7 +136,9 @@ class RepairAndPaymentFlowTest extends TestCase
         $this->put($route, ['status_perbaikan' => 'selesai', 'bukti_perbaikan' => $this->photo(), 'catatan' => 'Lampu kembali berfungsi.'])->assertSessionHasNoErrors();
         $finished = $report->riwayatPerbaikans()->where('status_perbaikan', 'selesai')->sole();
         $this->assertNotSame($working->bukti_perbaikan, $finished->bukti_perbaikan);
-        Storage::disk('local')->assertExists([$working->bukti_perbaikan, $finished->bukti_perbaikan]);
+        /** @var FilesystemAdapter $localDisk */
+        $localDisk = Storage::disk('local');
+        $localDisk->assertExists([$working->bukti_perbaikan, $finished->bukti_perbaikan]);
         $stages = app(RepairTimelineService::class)->steps($report->fresh());
         $this->assertCount(5, $stages);
         $this->assertStringContainsString('/'.$working->id_riwayat.'/foto', $stages[3]['photos'][0]['src']);
@@ -193,7 +196,7 @@ class RepairAndPaymentFlowTest extends TestCase
 
     public function test_signed_bsi_webhook_verifies_the_gateway_before_simulated_letter_and_queue_update(): void
     {
-        $this->app->instance('env', 'local');
+        $this->app->instance('env', 'production');
         config(['midtrans.is_production' => false, 'midtrans.signature_secret_key' => 'test-signature']);
         $bill = $this->bill();
         $bill->update(['bank' => 'bsi', 'metode_bayar' => 'snap', 'midtrans_order_id' => 'ORDER-BSI-1', 'midtrans_snap_token' => 'test-token', 'midtrans_status' => 'pending']);
@@ -207,6 +210,11 @@ class RepairAndPaymentFlowTest extends TestCase
         $this->assertNull($bill->fresh()->tanggal_bayar);
         $this->assertSame('menunggu_verifikasi', $this->record->fresh()->status_pendaftaran);
         $this->assertTrue(SuratPembayaran::sole()->sandbox);
+
+        $this->actingAs($this->client)->withSession(['_token' => 'sandbox-status-test'])->postJson(route('pembayaran.status'), [
+            '_token' => 'sandbox-status-test',
+            'id_pembayaran' => $bill->id_pembayaran,
+        ])->assertOk()->assertJson(['is_paid' => true, 'midtrans_status' => 'settlement']);
     }
 
     public function test_checkout_approval_requires_all_bills_and_shows_automatic_letter_without_amounts(): void

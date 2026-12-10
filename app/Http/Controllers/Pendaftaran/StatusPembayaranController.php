@@ -19,8 +19,7 @@ class StatusPembayaranController extends Controller
         PembayaranService $service
     ) {
         abort_unless(
-            app()->environment('local')
-            && config('midtrans.is_production') === false,
+            config('midtrans.is_production') === false,
             403
         );
 

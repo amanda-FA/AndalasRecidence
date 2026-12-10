@@ -63,7 +63,7 @@ class PembayaranController extends Controller
         $dapatSimulasi = false;
         $dapatBuatVA = false;
 
-        $isLocal = app()->environment('local');
+        $isSandbox = config('midtrans.is_production') === false;
 
         /*
         |--------------------------------------------------------------------------
@@ -92,7 +92,7 @@ class PembayaranController extends Controller
 
                         $tarif = '0.00';
 
-                        $dapatTerbitkanTagihan = $isLocal;
+                        $dapatTerbitkanTagihan = $isSandbox;
 
                     } else {
 
@@ -158,7 +158,7 @@ class PembayaranController extends Controller
                                 );
                             }
 
-                            $dapatTerbitkanTagihan = $isLocal;
+                            $dapatTerbitkanTagihan = $isSandbox;
 
                         } catch (\DomainException $e) {
 
@@ -190,7 +190,7 @@ class PembayaranController extends Controller
         */
 
         if (
-            $isLocal
+            $isSandbox
             && $pendaftaran
             && $service->canInitiate($pendaftaran)
             && $service->dapatMembayarMandiri($kategori)
@@ -220,7 +220,7 @@ class PembayaranController extends Controller
             'dapatTerbitkanTagihan',
             'dapatSimulasi',
             'dapatBuatVA',
-            'isLocal'
+            'isSandbox'
         ));
     }
 
@@ -233,11 +233,11 @@ class PembayaranController extends Controller
     ) {
         /*
          * Penerbitan tagihan pengujian hanya
-         * tersedia di lingkungan lokal.
+         * tersedia pada mode Midtrans Sandbox.
          */
 
         abort_unless(
-            app()->environment('local'),
+            config('midtrans.is_production') === false,
             403
         );
 

@@ -16,8 +16,7 @@ class MidtransSyncService
 
     public function sync(Pembayaran $bayar, ?string $notificationTransactionId = null): string
     {
-        if (! app()->environment('local')
-            || config('midtrans.is_production') !== false) {
+        if (config('midtrans.is_production') !== false) {
             throw new RuntimeException(
                 'Sinkronisasi hanya tersedia untuk Sandbox.'
             );

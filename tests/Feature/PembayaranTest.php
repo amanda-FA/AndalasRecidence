@@ -356,9 +356,8 @@ class PembayaranTest extends TestCase
 
     public function test_client_tidak_dapat_menerbitkan_tagihan_milik_client_lain(): void
     {
-        // Endpoint penerbitan tagihan saat ini
-        // dibatasi untuk environment local.
-        $this->app->instance('env', 'local');
+        $this->app->instance('env', 'production');
+        config(['midtrans.is_production' => false]);
 
         $milikSendiri = $this->buatPendaftaran();
 
@@ -418,7 +417,8 @@ class PembayaranTest extends TestCase
 
     public function test_nominal_tagihan_tidak_dapat_dimanipulasi_client(): void
     {
-        $this->app->instance('env', 'local');
+        $this->app->instance('env', 'production');
+        config(['midtrans.is_production' => false]);
 
         $record = $this->buatPendaftaran();
 
@@ -445,5 +445,11 @@ class PembayaranTest extends TestCase
             'id_pendaftaran' => $record->id_pendaftaran,
             'jumlah' => 1500000,
         ]);
+
+        $this->get(route('pembayaran.index'))
+            ->assertOk()
+            ->assertViewHas('isSandbox', true)
+            ->assertViewHas('dapatBuatVA', true)
+            ->assertSee('Buat Virtual Account');
     }
 }

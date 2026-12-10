@@ -27,7 +27,7 @@
         </div>
         <aside class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm space-y-5"><h2 class="font-headline-sm text-headline-sm text-primary">Pembayaran Tagihan</h2>
             @if ($clearance['funded'] && $clearance['ready'])<p class="rounded-xl bg-surface-container-low p-4">{{ $skema['keterangan'] }}</p><p class="text-caption-sm text-on-surface-variant">Client tidak perlu melakukan pembayaran mandiri. Pendaftaran mengikuti ketentuan pembiayaan kategori.</p>
-            @elseif (!app()->environment('local'))<p>Pembayaran Sandbox tersedia pada lingkungan lokal.</p>
+            @elseif (!$isSandbox)<p>Pembayaran pengujian tersedia pada mode Sandbox.</p>
             @elseif ($clearance['settled'])<div class="rounded-xl bg-success-container text-success p-5"><p class="font-semibold">Pembayaran Selesai</p><p class="mt-2">Pendaftaran dapat dilanjutkan ke verifikasi Admin Layanan.</p></div>
             @elseif ($dapatTerbitkanTagihan)<p class="text-on-surface-variant">{{ $pesan }}</p>@if(is_numeric($tarif))<p class="font-semibold">Tarif hunian: Rp {{ number_format($tarif, 0, ',', '.') }}</p>@endif<form method="POST" action="{{ route('pembayaran.terbitkan') }}">@csrf<input type="hidden" name="id_pendaftaran" value="{{ $pendaftaran->id_pendaftaran }}"><button type="submit" class="w-full px-5 py-3 rounded-xl bg-secondary text-on-secondary">Terbitkan Tagihan</button></form>
             @elseif ($pembayaran?->bank === 'bsi' && $pembayaran?->midtrans_redirect_url && !$sandboxSuccess)

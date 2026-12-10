@@ -46,9 +46,6 @@ class MidtransWebhookTest extends TestCase
     {
         parent::setUp();
 
-        // Controller dan service hanya mengizinkan Sandbox lokal.
-        $this->app->instance('env', 'local');
-
         config([
             'midtrans.is_production' => false,
             'midtrans.signature_secret_key' => self::SECRET,
@@ -148,6 +145,9 @@ class MidtransWebhookTest extends TestCase
         // Secara default, request ke API Midtrans tidak diizinkan.
         // Setiap pengujian menentukan respons mock yang diperlukan.
         $this->mock(MidtransService::class);
+
+        // Sandbox harus tetap berfungsi pada lingkungan hosting produksi.
+        $this->app->instance('env', 'production');
     }
 
     // =========================================================
