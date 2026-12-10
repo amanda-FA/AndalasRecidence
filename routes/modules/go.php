@@ -37,9 +37,6 @@ Route::middleware(['auth', 'role:GO|General Officer'])
         Route::get('/laporan-kerusakan', [LaporanKerusakanGOController::class, 'index'])
             ->name('laporan-kerusakan.index');
 
-        Route::get('/laporan-kerusakan/create', [LaporanKerusakanGOController::class, 'create'])
-            ->name('laporan-kerusakan.create');
-
         Route::post('/laporan-kerusakan', [LaporanKerusakanGOController::class, 'store'])
             ->name('laporan-kerusakan.store');
 

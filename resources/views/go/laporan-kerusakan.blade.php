@@ -20,12 +20,6 @@
             <h1 class="font-headline-md text-headline-md lg:text-[28px] text-primary font-bold">Laporan Kerusakan Fasilitas</h1>
             <p class="font-body-md text-body-md text-on-surface-variant mt-1">Kelola seluruh tiket kerusakan fasilitas asrama yang dilaporkan melalui inspeksi lapangan.</p>
         </div>
-
-        <a href="{{ route('go.laporan-kerusakan.create') }}"
-           class="inline-flex items-center justify-center gap-2 px-space-lg py-2.5 rounded-full bg-secondary hover:bg-secondary/90 text-on-secondary font-label-md text-label-md font-semibold shadow-brand-action cursor-pointer transition-all shrink-0">
-            <span class="material-symbols-outlined text-[20px]">add</span>
-            <span>Buat Laporan Kerusakan Baru</span>
-        </a>
     </div>
 
     {{-- Stat Cards --}}

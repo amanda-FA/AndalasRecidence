@@ -5,10 +5,8 @@ namespace App\Http\Controllers\GO;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GO\SimpanLaporanKerusakanRequest;
 use App\Models\Fasilitas;
-use App\Models\Gedung;
 use App\Models\Kamar;
 use App\Models\LaporanKerusakan;
-use App\Models\PengajuanCheckout;
 use App\Services\RepairAssignmentService;
 use App\Services\RepairTimelineService;
 use Carbon\Carbon;
@@ -79,86 +77,7 @@ class LaporanKerusakanGOController extends Controller
             ];
         });
 
-        $fasilitasList = Fasilitas::with(['kamar', 'gedung'])->where('aktif', 1)->get();
-
-        return view('go.laporan-kerusakan', compact('stats', 'tikets', 'statusFilter', 'fasilitasList'));
-    }
-
-    /**
-     * Menampilkan form input laporan kerusakan baru yang terhubung ke pengajuan check-out.
-     */
-    public function create(Request $request)
-    {
-        $idPengajuan = $request->query('pengajuan_id');
-        $komponen = $request->query('komponen', 'ac');
-
-        $checkout = null;
-        if ($idPengajuan) {
-            $checkout = PengajuanCheckout::with([
-                'penempatanKamar.kamar.gedung',
-                'penempatanKamar.pendaftaranHunian.client.pengguna',
-                'pengecekan',
-            ])->find($idPengajuan);
-        }
-
-        $penempatan = $checkout?->penempatanKamar;
-        $kamar = $penempatan?->kamar;
-        $gedung = $kamar?->gedung;
-        $client = $penempatan?->pendaftaranHunian?->client;
-        $pengguna = $client?->pengguna;
-        $nomorAudit = $checkout
-            ? '#CHK-'.now()->format('Y').'-'.str_pad($checkout->id_pengajuan, 4, '0', STR_PAD_LEFT)
-            : null;
-
-        $gedungs = Gedung::with([
-            'kamars' => fn ($q) => $q->orderBy('nomor_kamar'),
-            'kamars.penempatanKamars' => fn ($q) => $q->where('status_penempatan', 'aktif')
-                ->whereNull('tanggal_keluar')
-                ->with('pendaftaranHunian.client.pengguna'),
-        ])->orderBy('nama_gedung')->get();
-
-        $gedungJson = $gedungs->mapWithKeys(function ($g) {
-            return [
-                $g->id_gedung => [
-                    'id' => $g->id_gedung,
-                    'nama' => $g->nama_gedung,
-                    'keterangan' => $g->keterangan ?? 'Asrama Universitas Andalas',
-                    'kamars' => $g->kamars->map(function ($k) {
-                        $occupants = $k->penempatanKamars->map(function ($pk) {
-                            $cl = $pk->pendaftaranHunian?->client;
-                            $pg = $cl?->pengguna;
-                            if (! $pg) {
-                                return null;
-                            }
-
-                            return $pg->nama_lengkap.($cl?->nomor_identitas ? ' (NIM: '.$cl->nomor_identitas.')' : '');
-                        })->filter()->values();
-
-                        return [
-                            'id' => $k->id_kamar,
-                            'nomor' => $k->nomor_kamar,
-                            'lantai' => $k->lantai,
-                            'penghuni' => $occupants->isNotEmpty()
-                                ? $occupants->implode(', ')
-                                : 'Belum ada penghuni aktif di kamar ini',
-                        ];
-                    })->values(),
-                ],
-            ];
-        });
-
-        return view('go.form-laporan-kerusakan', compact(
-            'checkout',
-            'penempatan',
-            'kamar',
-            'gedung',
-            'client',
-            'pengguna',
-            'nomorAudit',
-            'komponen',
-            'gedungs',
-            'gedungJson'
-        ));
+        return view('go.laporan-kerusakan', compact('stats', 'tikets', 'statusFilter'));
     }
 
     /**
