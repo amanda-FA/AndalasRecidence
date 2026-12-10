@@ -3,7 +3,7 @@
 use App\Http\Controllers\VerifikasiCheckout\VerifikasiCheckoutController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:Fasilitator'])
+Route::middleware(['auth', 'role:Fasilitator|Pimpinan'])
     ->prefix('fasilitator')
     ->name('fasilitator.')
     ->group(function () {

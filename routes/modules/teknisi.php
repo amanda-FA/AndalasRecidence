@@ -3,7 +3,7 @@
 use App\Http\Controllers\Teknisi\TeknisiKerusakanController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:Teknisi'])->prefix('teknisi')->name('teknisi.')->group(function () {
+Route::middleware(['auth', 'role:Teknisi|Pimpinan'])->prefix('teknisi')->name('teknisi.')->group(function () {
     Route::get('/laporan-kerusakan', [TeknisiKerusakanController::class, 'index'])->name('kerusakan.index');
     Route::get('/laporan-kerusakan/{laporan}', [TeknisiKerusakanController::class, 'show'])->whereNumber('laporan')->name('kerusakan.show');
     Route::get('/laporan-kerusakan/{laporan}/ubah-status', [TeknisiKerusakanController::class, 'editStatus'])->whereNumber('laporan')->name('kerusakan.edit-status');

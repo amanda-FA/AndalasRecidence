@@ -13,9 +13,9 @@ class PaymentLetterController extends Controller
     public function show(Request $request, PendaftaranHunian $pendaftaran, PaymentClearanceService $service)
     {
         $user = $request->user();
-        abort_unless($user->hasRole('Admin Layanan')
+        abort_unless($user->hasRole(['Admin Layanan', 'Pimpinan'])
             || ($user->hasRole('Client') && $pendaftaran->client->id_pengguna === $user->id_pengguna)
-            || ($user->hasRole('Fasilitator') && $pendaftaran->penempatanKamars()->whereHas('pengajuanCheckout')->exists()), 404);
+            || ($user->hasRole(['Fasilitator', 'Pimpinan']) && $pendaftaran->penempatanKamars()->whereHas('pengajuanCheckout')->exists()), 404);
         $letter = $service->sync($pendaftaran);
         abort_unless($letter, 404, 'Surat tersedia setelah seluruh tagihan lunas.');
         $disk = Storage::disk('local');

@@ -75,7 +75,7 @@
             @endrole
 
             {{-- Menu Fasilitator --}}
-            @role('Fasilitator')
+            @hasanyrole('Fasilitator|Pimpinan')
 
                 @if (Route::has('gedung.index'))
                     <a href="{{ route('gedung.index') }}"
@@ -102,10 +102,10 @@
                     </a>
                 @endif
 
-            @endrole
+            @endhasanyrole
 
             {{-- Menu Teknisi --}}
-            @role('Teknisi')
+            @hasanyrole('Teknisi|Pimpinan')
                 @if (Route::has('teknisi.kerusakan.index'))
                     <a href="{{ route('teknisi.kerusakan.index') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('teknisi.kerusakan.*') ? $activeClass : $inactiveClass }}">
@@ -117,10 +117,10 @@
                         </span>
                     </a>
                 @endif
-            @endrole
+            @endhasanyrole
 
             {{-- Menu General Officer (GO) --}}
-            @hasanyrole('GO|General Officer')
+            @hasanyrole('GO|General Officer|Pimpinan')
                 @if (Route::has('go.dashboard'))
                     <a href="{{ route('go.dashboard') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.dashboard') ? $activeClass : $inactiveClass }}">
@@ -173,7 +173,7 @@
             @endhasanyrole
 
             {{-- Menu Admin Layanan --}}
-            @role('Admin Layanan')
+            @hasanyrole('Admin Layanan|Pimpinan')
                 <a href="{{ route('accounts.index') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('accounts.*') ? $activeClass : $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">manage_accounts</span><span class="font-body-md text-body-md">Manajemen Akun</span></a>
                 @if (Route::has('periode.index'))
                     <a href="{{ route('periode.index') }}"
@@ -198,7 +198,7 @@
                         </span>
                     </a>
                 @endif
-            @endrole
+            @endhasanyrole
 
             {{-- Menu Client --}}
             @role('Client')

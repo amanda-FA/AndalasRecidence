@@ -3,7 +3,7 @@
 use App\Http\Controllers\Periode\PeriodePendaftaranController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:Admin Layanan'])->group(function () {
+Route::middleware(['auth', 'role:Admin Layanan|Pimpinan'])->group(function () {
     Route::get('/periode-pendaftaran', [
         PeriodePendaftaranController::class, 'index',
     ])->name('periode.index');

@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Pendaftaran\VerifikasiPendaftaranController;
 
-Route::middleware(['auth', 'role:Admin Layanan'])->group(function () {
+Route::middleware(['auth', 'role:Admin Layanan|Pimpinan'])->group(function () {
     Route::get('/verifikasi-pendaftaran', [VerifikasiPendaftaranController::class, 'index'])->name('verifikasi-pendaftaran.index');
     Route::get('/verifikasi-pendaftaran/{pendaftaran}', [VerifikasiPendaftaranController::class, 'show'])->name('verifikasi-pendaftaran.show');
     Route::get('/verifikasi-pendaftaran/{pendaftaran}/berkas/{berkas}', [VerifikasiPendaftaranController::class, 'document'])->name('verifikasi-pendaftaran.berkas');
