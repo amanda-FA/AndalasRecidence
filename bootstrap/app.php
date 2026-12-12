@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\EnsurePimpinanAccess;
 use App\Http\Middleware\PreventStaleFormPages;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,8 +17,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \App\Http\Middleware\EnsureAccountIsActive::class,
+            EnsurePimpinanAccess::class,
             PreventStaleFormPages::class
         ]);
+
+        // Deny operational access before route model binding can return a 404.
+        $middleware->prependToPriorityList(
+            \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            EnsurePimpinanAccess::class
+        );
 
         $middleware->redirectUsersTo(
             fn () => route('portal')

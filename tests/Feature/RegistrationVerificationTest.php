@@ -86,8 +86,8 @@ class RegistrationVerificationTest extends TestCase
 
     public function test_all_self_selection_categories_save_building_and_type_then_admin_assigns_a_bed(): void
     {
-        foreach (self::SELF_SELECTION as $category) {
-            $room = $this->room->replicate(); $room->nomor_kamar = 'ROOM-'.$category; $room->save(); $this->room = $room;
+        foreach (self::SELF_SELECTION as $index => $category) {
+            $room = $this->room->replicate(); $room->nomor_kamar = sprintf('R%03d', $index + 1); $room->save(); $this->room = $room;
             $user = $this->applicant($category);
             $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertDontSee('name="id_kamar"', false)->assertSee('name="id_gedung"', false);
             $this->post(route('pendaftaran.store'), $this->application())->assertSessionHasNoErrors()->assertRedirect(route('pembayaran.index'));
@@ -298,8 +298,8 @@ class RegistrationVerificationTest extends TestCase
 
     public function test_all_self_selection_categories_receive_numbered_beds_and_key_schedules_from_admin(): void
     {
-        foreach (self::SELF_SELECTION as $category) {
-            $room = $this->room->replicate(); $room->nomor_kamar = 'CHECK-'.$category; $room->save(); $this->room = $room;
+        foreach (self::SELF_SELECTION as $index => $category) {
+            $room = $this->room->replicate(); $room->nomor_kamar = sprintf('C%03d', $index + 1); $room->save(); $this->room = $room;
             $record = $this->registration($category);
             $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.penempatan', $record))->assertOk()->assertSee('name="pilihan_bed"', false);
             $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasNoErrors();

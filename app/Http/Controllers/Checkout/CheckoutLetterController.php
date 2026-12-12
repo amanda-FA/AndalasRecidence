@@ -15,7 +15,7 @@ class CheckoutLetterController extends Controller
         abort_unless(in_array($type, ['checkout', 'bebas'], true), 404);
         $user = $request->user();
         $owner = $pengajuan->penempatanKamar->pendaftaranHunian->client->id_pengguna;
-        abort_unless($user->hasRole(['Fasilitator', 'Pimpinan']) || ($user->hasRole('Client') && $owner === $user->id_pengguna), 404);
+        abort_unless($user->hasRole(['Fasilitator']) || ($user->hasRole('Client') && $owner === $user->id_pengguna), 404);
         $letter = app(CheckoutLetterService::class)->issue($pengajuan)[$type] ?? null;
         abort_unless($letter, 404);
         if ($request->boolean('preview') && ! $request->boolean('download')) {

@@ -12,7 +12,7 @@ class RepairEvidenceController extends Controller
     public function show(Request $request, LaporanKerusakan $laporan, ?int $riwayat = null)
     {
         $user = $request->user();
-        abort_unless($user->hasRole(['Pimpinan', 'GO'])
+        abort_unless($user->hasRole(['GO'])
             || ($user->hasRole(['Client', 'GO']) && $laporan->id_pengguna === $user->id_pengguna)
             || ($user->hasRole('Teknisi') && $laporan->penugasanPerbaikans()->where('aktif', true)->where('id_pengguna', $user->id_pengguna)->exists()), 404);
         $path = $riwayat ? $laporan->riwayatPerbaikans()->whereKey($riwayat)->firstOrFail()->bukti_perbaikan : $laporan->foto;

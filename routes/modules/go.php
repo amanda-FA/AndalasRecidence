@@ -7,7 +7,7 @@ use App\Http\Controllers\GO\RiwayatPengecekanController;
 use App\Http\Controllers\GO\ProfilGOController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'role:GO|General Officer|Pimpinan'])
+Route::middleware(['auth', 'role:GO|General Officer'])
     ->prefix('go')
     ->name('go.')
     ->group(function () {
