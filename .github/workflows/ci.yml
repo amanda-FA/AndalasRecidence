@@ -1,0 +1,177 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  laravel-tests-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      APP_URL: http://127.0.0.1
+      APP_MAINTENANCE_DRIVER: file
+      BCRYPT_ROUNDS: '4'
+      BROADCAST_CONNECTION: 'null'
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '33060'
+      DB_DATABASE: andalas_residence_ci_testing
+      DB_USERNAME: andalas_ci
+      # Disposable credentials for this runner's service only; no repository secrets.
+      DB_PASSWORD: ci-only-disposable-password
+      DB_URL: ''
+      DB_SOCKET: ''
+      MIDTRANS_IS_PRODUCTION: 'false'
+      MIDTRANS_SERVER_KEY: ''
+      MIDTRANS_SIGNATURE_SECRET_KEY: ''
+      PULSE_ENABLED: 'false'
+      TELESCOPE_ENABLED: 'false'
+      NIGHTWATCH_ENABLED: 'false'
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: andalas_residence_ci_testing
+          MYSQL_USER: andalas_ci
+          MYSQL_PASSWORD: ci-only-disposable-password
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+        ports:
+          - 33060:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP 8.3 and Composer 2
+        uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # 2.35.5
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, xml, dom, curl, fileinfo, gd, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Prepare runner-only testing environment
+        run: |
+          test ! -e .env
+          test ! -e .env.testing
+          test ! -e bootstrap/cache/config.php
+          test ! -e public/hot
+          mkdir -p storage/framework/{cache/data,sessions,views} storage/logs bootstrap/cache
+          php <<'PHP'
+          <?php
+          $key = 'base64:'.base64_encode(random_bytes(32));
+          echo "::add-mask::{$key}\n";
+          file_put_contents(getenv('GITHUB_ENV'), "APP_KEY={$key}\n", FILE_APPEND);
+          file_put_contents('.env.testing', "APP_ENV=testing\nAPP_KEY={$key}\n");
+          // Preserve all suites and assertions, but force safe CI environment values.
+          $xml = new DOMDocument;
+          $xml->load('phpunit.xml');
+          $xpath = new DOMXPath($xml);
+          foreach (['APP_ENV', 'DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE',
+              'DB_USERNAME', 'DB_PASSWORD', 'DB_URL', 'DB_SOCKET'] as $name) {
+              $node = $xpath->query('/phpunit/php/env[@name="'.$name.'"]')->item(0);
+              if (! $node) {
+                  $node = $xml->createElement('env');
+                  $node->setAttribute('name', $name);
+                  $xpath->query('/phpunit/php')->item(0)->appendChild($node);
+              }
+              $node->setAttribute('value', getenv($name));
+              $node->setAttribute('force', 'true');
+          }
+          $xml->save('phpunit.ci.xml');
+          PHP
+
+      - name: Install Composer dependencies from lockfile
+        run: |
+          php --version
+          composer --version
+          composer install --no-interaction --prefer-dist --no-progress --optimize-autoloader --no-scripts
+          composer check-platform-reqs
+
+      - name: Verify application database isolation
+        run: |
+          php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $expected = [
+              'driver' => 'mysql', 'host' => '127.0.0.1', 'port' => '33060',
+              'database' => 'andalas_residence_ci_testing', 'username' => 'andalas_ci',
+          ];
+          if (! $app->environment('testing') || config('database.default') !== 'mysql'
+              || config('database.connections.mysql.url')
+              || config('database.connections.mysql.unix_socket')) {
+              throw new RuntimeException('Unsafe testing database configuration.');
+          }
+          foreach ($expected as $key => $value) {
+              if ((string) config('database.connections.mysql.'.$key) !== $value) {
+                  throw new RuntimeException('Unexpected database setting: '.$key);
+              }
+          }
+          $db = Illuminate\Support\Facades\DB::connection('mysql');
+          $identity = $db->selectOne('SELECT DATABASE() AS db, CURRENT_USER() AS account, @@port AS port');
+          if ($db->getDriverName() !== 'mysql'
+              || $identity->db !== $expected['database']
+              || ! str_starts_with($identity->account, 'andalas_ci@')
+              || (int) $identity->port !== 3306) {
+              throw new RuntimeException('Unexpected database server identity.');
+          }
+          echo 'Verified isolated database: '.$identity->db.PHP_EOL;
+          PHP
+
+      - name: Discover Laravel packages and migrate testing database
+        run: |
+          composer run-script post-autoload-dump
+          php artisan migrate --env=testing --force --no-interaction
+
+      - name: Install NPM dependencies and build Vite assets
+        run: |
+          node --version
+          npm --version
+          npm ci
+          npm run build
+          test -s public/build/manifest.json
+
+      - name: Run all Unit and Feature tests
+        run: php artisan test --configuration=phpunit.ci.xml --fail-on-skipped --fail-on-incomplete
+
+      - name: Store verified frontend build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: vite-build-${{ github.sha }}
+          path: public/build/
+          if-no-files-found: error
+          retention-days: 7

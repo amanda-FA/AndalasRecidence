@@ -15,7 +15,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
-use Throwable;
+use RuntimeException;
 
 class PimpinanMonitoringBackendTest extends TestCase
 {
@@ -26,29 +26,41 @@ class PimpinanMonitoringBackendTest extends TestCase
         ], $extra);
     }
 
-    private function useMysqlIfAvailable(): bool
+    private function useIsolatedMysql(): void
     {
         $dbName = env('DB_DATABASE');
-        if (! $dbName || $dbName === ':memory:') {
-            $dbName = 'andalas_residence';
+        $host = env('DB_HOST');
+        $port = env('DB_PORT');
+        $username = env('DB_USERNAME');
+        $isGithubActions = getenv('GITHUB_ACTIONS') === 'true';
+
+        if (! app()->environment('testing') || env('APP_ENV') !== 'testing'
+            || env('DB_CONNECTION') !== 'mysql'
+            || ! is_string($dbName) || ! preg_match('/\A[a-zA-Z0-9_]+_testing\z/', $dbName)
+            || $host !== '127.0.0.1' || ! ctype_digit((string) $port)
+            || (int) $port < 1 || (int) $port > 65535
+            || ! is_string($username) || $username === ''
+            || env('DB_URL') || env('DB_SOCKET')
+            || ($isGithubActions && ($dbName !== 'andalas_residence_ci_testing'
+                || (string) $port !== '33060' || $username !== 'andalas_ci'))) {
+            throw new RuntimeException('MySQL integration tests require an explicit isolated testing database.');
         }
 
         config([
             'database.default' => 'mysql',
-            'database.connections.mysql.host' => env('DB_HOST', '127.0.0.1'),
-            'database.connections.mysql.port' => env('DB_PORT', '3306'),
+            'database.connections.mysql.host' => $host,
+            'database.connections.mysql.port' => $port,
             'database.connections.mysql.database' => $dbName,
-            'database.connections.mysql.username' => env('DB_USERNAME', 'root'),
+            'database.connections.mysql.username' => $username,
             'database.connections.mysql.password' => env('DB_PASSWORD', ''),
         ]);
 
-        try {
-            DB::purge('mysql');
-            DB::connection('mysql')->getPdo();
-
-            return true;
-        } catch (Throwable) {
-            return false;
+        // Connection failures must fail the test, never turn it into a passing no-op.
+        DB::purge('mysql');
+        $connection = DB::connection('mysql');
+        $identity = $connection->selectOne('SELECT DATABASE() AS db');
+        if ($connection->getDriverName() !== 'mysql' || $identity->db !== $dbName) {
+            throw new RuntimeException('Connected database does not match the isolated testing database.');
         }
     }
 
@@ -78,11 +90,7 @@ class PimpinanMonitoringBackendTest extends TestCase
      */
     public function test_end_to_end_pimpinan_monitoring_and_kinerja_reflect_real_database_records(): void
     {
-        if (! $this->useMysqlIfAvailable()) {
-            $this->assertTrue(true);
-
-            return;
-        }
+        $this->useIsolatedMysql();
 
         DB::connection('mysql')->beginTransaction();
 
