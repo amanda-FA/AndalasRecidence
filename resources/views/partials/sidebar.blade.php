@@ -75,7 +75,7 @@
             @endrole
 
             {{-- Menu Fasilitator --}}
-            @hasanyrole('Fasilitator|Pimpinan')
+            @hasanyrole('Fasilitator')
 
                 @if (Route::has('gedung.index'))
                     <a href="{{ route('gedung.index') }}"
@@ -105,7 +105,7 @@
             @endhasanyrole
 
             {{-- Menu Teknisi --}}
-            @hasanyrole('Teknisi|Pimpinan')
+            @hasanyrole('Teknisi')
                 @if (Route::has('teknisi.kerusakan.index'))
                     <a href="{{ route('teknisi.kerusakan.index') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('teknisi.kerusakan.*') ? $activeClass : $inactiveClass }}">
@@ -120,7 +120,7 @@
             @endhasanyrole
 
             {{-- Menu General Officer (GO) --}}
-            @hasanyrole('GO|General Officer|Pimpinan')
+            @hasanyrole('GO|General Officer')
                 @if (Route::has('go.dashboard'))
                     <a href="{{ route('go.dashboard') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('go.dashboard') ? $activeClass : $inactiveClass }}">
@@ -173,7 +173,7 @@
             @endhasanyrole
 
             {{-- Menu Admin Layanan --}}
-            @hasanyrole('Admin Layanan|Pimpinan')
+            @hasanyrole('Admin Layanan')
                 <a href="{{ route('accounts.index') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('accounts.*') ? $activeClass : $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">manage_accounts</span><span class="font-body-md text-body-md">Manajemen Akun</span></a>
                 @if (Route::has('periode.index'))
                     <a href="{{ route('periode.index') }}"
@@ -258,7 +258,9 @@
 
 
 
-            @yield('sidebar-items')
+            @unless (auth()->user()?->hasRole('Pimpinan'))
+                @yield('sidebar-items')
+            @endunless
         </nav>
     </div>
 

@@ -13,7 +13,7 @@ class InspectionEvidenceController extends Controller
     {
         $user = $request->user();
         $owner = $pengecekan->pengajuanCheckout->penempatanKamar->pendaftaranHunian->client->id_pengguna;
-        abort_unless($user->hasRole(['GO', 'General Officer', 'Fasilitator', 'Pimpinan']) || ($user->hasRole('Client') && $owner === $user->id_pengguna), 404);
+        abort_unless($user->hasRole(['GO', 'General Officer', 'Fasilitator']) || ($user->hasRole('Client') && $owner === $user->id_pengguna), 404);
         $photo = $pengecekan->detailPengecekans()->findOrFail($detail)->file_foto;
         abort_unless($photo && Storage::disk('local')->exists($photo), 404);
 
