@@ -166,7 +166,7 @@ jobs:
           test -s public/build/manifest.json
 
       - name: Run all Unit and Feature tests
-        run: php artisan test --configuration=phpunit.ci.xml --fail-on-skipped --fail-on-incomplete
+        run: php vendor/bin/phpunit --configuration=phpunit.ci.xml --fail-on-skipped --fail-on-incomplete
 
       - name: Store verified frontend build
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
