@@ -2,6 +2,8 @@
 
 Implementasi ini hanya mendukung manual `workflow_dispatch` dari `main`. Default `dry_run=true`. CI yang ada tidak diubah. Revisi lokal 13 Desember 2026 belum dideploy: koneksi SSH read-only mengalami timeout saat banner exchange. GET stateless `/up` dan manifest build production menghasilkan HTTP 200, tetapi tidak membuktikan deployment baru atau konsistensi seluruh aplikasi. Tidak ada deployment, akses langsung database production, commit, push, atau merge dalam investigasi ini.
 
+Pembaruan mode Diagnostics dan Recovery manual masih lokal sampai mendapat persetujuan commit/push. Dry Run #9 pada commit d3c2462 berhasil menurut laporan pengguna. Mode baru belum dijalankan pada hosting. SSH laptop tidak diperlukan untuk operasi melalui runner GitHub yang memiliki akses SSH terverifikasi.
+
 ## Keputusan final review
 
 | Temuan | Risiko | Penanganan dan batasnya |
@@ -32,10 +34,14 @@ Implementasi ini hanya mendukung manual `workflow_dispatch` dari `main`. Default
 | `scripts/deployment/backup.sh` | Backup terverifikasi sebelum perubahan aplikasi |
 | `scripts/deployment/deploy.sh` | Worker, aktivasi, lock, status, failure trap, pemulihan manual |
 | `scripts/deployment/status.php` | Validasi identitas journal, observasi PID/start time, hasil tidak pasti tanpa false interrupted |
+| `scripts/deployment/diagnostics.sh` | Snapshot proses melalui Bash /proc, observasi HTTP stateless dan guard di bawah lock |
+| `scripts/deployment/diagnostics.php` | Journal mentah, backup/checksum/current/build dan laporan tersanitasi GO/NO-GO/UNKNOWN |
+| `scripts/deployment/operations.sh` | Jalur runner Diagnostics dan Recovery eksplisit memakai SSH/cleanup yang sama |
 | `scripts/deployment/rollback.sh` | Restore source/vendor/build/aset/state, cache dan health versi lama |
 | `scripts/deployment/health-check.sh` | /up, manifest/JS/CSS; homepage/login opt-in |
 | `scripts/deployment/tests/test_delivery.py` | Pengujian offline gate/artifact/filesystem, kegagalan, worker dan recovery |
 | `scripts/deployment/tests/test_runtime.py` | Lock Linux sebenarnya, startup/preflight/backup failure, status, timeout dan reconnect |
+| `scripts/deployment/tests/test_diagnostics.py` | Diagnostik tanpa perubahan file, unsafe history, locked recheck, routing mode dan recovery aktual pada fixture sintetis |
 | `scripts/deployment/tests/Dockerfile` | Linux PHP 8.3 terisolasi; image digest dan checksum actionlint dipin |
 | `scripts/deployment/tests/validate.sh` | Bash/PHP syntax, ShellCheck, actionlint, seluruh regression CD dan whitespace |
 
@@ -60,12 +66,17 @@ Empat `DEPLOY_ACCOUNT_*`/`DEPLOY_WEB_PHP_VERSION` repository variables sebelumny
 
 | Input | Cara isi |
 |---|---|
+| `mode` | Default delivery; diagnostics untuk inspeksi baca; recovery hanya untuk pemulihan yang diotorisasi |
+| `recovery_target` | Hanya recovery: basename staging tepat `<SHA>-<CD_RUN_ID>-<ATTEMPT>` dari laporan diagnostik |
+| `recovery_confirmation` | Hanya recovery: teks persis `RECOVER <recovery_target>` |
 | `dry_run` | Pertahankan true untuk pemeriksaan awal |
 | `account_free_bytes` | Sisa kuota seluruh akun dalam BYTE, integer positif tanpa separator |
 | `account_free_inodes` | Sisa inode seluruh akun, integer positif tanpa separator |
 | `quota_confirmed` | Centang hanya sesudah memeriksa kuota terbaru akun melalui hPanel/provider |
 | `web_php_version` | Pilih 8.2 atau 8.3 sesudah memverifikasi versi PHP WEBSITE; default unconfirmed akan ditolak |
 | `check_session_pages` | Default false; true menambahkan GET homepage/login yang dapat menulis session framework |
+
+Byte/inode boleh kosong pada UI hanya untuk Diagnostics. Gate/runner tetap mewajibkan angka positif, quota_confirmed dan snapshot segar untuk delivery/recovery. Diagnostics wajib dry_run=true dan check_session_pages=false. Recovery wajib dry_run=false, target dan konfirmasi khusus; pilihan mode lain tidak memanggil --recover.
 
 Snapshot pengguna: Cloud Startup 100 GB total, 0,91 GB terpakai, 99,09 GB tersedia; 2.000.000 inode total, 17.769 terpakai dan 1.982.231 tersedia; tiga website berbagi akun. Aplikasi sekitar 239 MB dan public_html 8 MB saat audit. Angka ini **bukan default atau kuota permanen**. Bila hPanel membulatkan unit GB/GiB, pastikan unit konversi dan gunakan nilai konservatif; jangan melebihkan ruang tersedia.
 
@@ -106,16 +117,43 @@ Setelah owner menyelesaikan kontrol GitHub dan workflow kelak tersedia di main:
 
 1. Tunggu CI push main sukses untuk SHA main yang sama; artifact masih tersedia.
 2. Periksa kuota akun dan PHP website. Buka Actions > Continuous Delivery > Run workflow, branch main.
-3. Isi byte/inode aktual, konfirmasi kuota, pilih PHP web, pertahankan dry_run=true dan check_session_pages=false.
+3. Pilih mode=delivery. Isi byte/inode aktual, konfirmasi kuota, pilih PHP web, pertahankan dry_run=true dan check_session_pages=false.
 4. Tinjau preflight/platform/migration/kebutuhan kapasitas serta preview rsync. Jika blocked, perbaiki penyebab; jangan melewati guard.
 
 Dry run membuat dependency/payload pada runner dan men-stream script baca melalui SSH stdin. Tidak membuat staging/state/backup server, maintenance atau cache, tidak menjalankan Artisan/migration, rsync hanya --dry-run tanpa --delete. SSH dapat tercatat di log sistem hosting. Dry run sukses belum menguji aktivasi, cache rebuild, PHP website atau rollback produksi.
+
+## Diagnostics melalui GitHub Actions
+
+Setelah revisi disetujui dan tersedia di main, buka Actions > Continuous Delivery > Run workflow:
+
+1. Branch main; mode=diagnostics.
+2. dry_run=true, web_php_version=8.3, check_session_pages=false.
+3. Biarkan recovery_target/recovery_confirmation kosong. Byte/inode boleh kosong dan quota_confirmed=false.
+4. Jalankan workflow. Baca log langkah SSH dan Job Summary. Jangan pilih dry_run=false hanya untuk mengetahui lock.
+
+Gate tetap memvalidasi manual main dispatch dan production environment. Diagnostics tidak memerlukan CI artifact, Composer install, payload atau upload control. Source diagnostik dari checkout tepercaya di-stream melalui SSH stdin; helper lama pada staging tidak dijalankan. Tidak memuat .env/config Laravel, tidak bootstrap aplikasi/Artisan, tidak membuka koneksi DB langsung, tidak mengubah cache/maintenance, tidak membuat file server dan tidak menjalankan backup/rollback. HTTP hanya GET /up tanpa cookie/login. Log sistem hosting dan metadata akses baca OS dapat tetap tercatat normal.
+
+Snapshot /proc dibaca oleh Bash agar tidak memerlukan perubahan PHP open_basedir. Untuk proses akun yang dapat diobservasi, laporan memuat PID, PPID, start ticks, waktu mulai UTC, state dan peran. Command line lengkap, environment proses, data pengguna, raw worker.log, isi config/.env dan hash file privat tidak dipublikasikan. Journal dicocokkan dengan PID/start ticks, proses deployment aktif, supervisor, keturunan dan descriptor lock. Journal yang belum terselesaikan tetap UNKNOWN meskipun PID tidak ditemukan. PID tidak terbaca atau scope observasi tidak lengkap tidak dianggap bukti proses berhenti.
+
+Lock existing dibuka rb (read-only). Probe shared/nonblocking native flock dilakukan sesaat lalu dilepas; tidak membuat, men-truncate, mengganti inode atau menghapus deploy.lock. Ini menguji mekanisme kernel yang sama dengan flock eksklusif Bash. Lock sibuk menghasilkan NO-GO sekalipun pemegang tidak dapat diidentifikasi; keterbatasan itu dilaporkan. File lock hilang padahal ada riwayat deployment menghasilkan UNKNOWN. Descriptor lock dengan inode terhapus menghasilkan NO-GO. Lock bebas hanyalah snapshot, bukan izin untuk aktivasi nanti.
+
+Inspeksi mencakup fase allowlist dari ekor 256 KiB log privat (hanya nama fase ditampilkan), indikasi displaced/aktivasi parsial, marker maintenance, current.json, checksum source/build rilis aktif bila current tersedia, manifest/aset Vite, kelengkapan file aplikasi, /up, utilitas recovery, serta marker dan checksum backup. Basename rilis dan field keluaran divalidasi; raw journal tidak dicetak. Batas 200 staging, 50.000 entry checksum, 8.192 proses dan 180 detik observasi. Batas/izin yang menghalangi pembuktian menghasilkan UNKNOWN, bukan GO.
+
+| Hasil | Makna dan tindakan |
+|---|---|
+| GO | Tidak ada deployment lama aktif/ambigu yang teramati; lock, aplikasi/build dan /up siap. Minta persetujuan actual; pemeriksaan diulang di bawah lock |
+| NO-GO | Kondisi tidak aman teramati: worker/lock aktif, maintenance, aktivasi parsial atau integritas tidak sesuai. Jangan deploy atau menghapus lock |
+| UNKNOWN | Bukti tidak cukup: journal belum selesai, proses/log tak terbaca, metadata tidak valid atau operasi lock tidak terverifikasi. Minta inspeksi operator/provider; tidak ada bypass |
+
+Exit code Diagnostics/guard: 0=GO, 2=NO-GO, 3=UNKNOWN. Dua hasil terakhir menggagalkan langkah dengan laporan yang jelas. Tidak ada auto-recovery, penghentian proses atau pembersihan journal. Journal running sebelum aktivasi tanpa backup tidak dapat diselesaikan dengan rollback; operator perlu membuktikan kondisi sebenarnya dan menentukan tindak lanjut terpisah.
 
 ## Aktivasi dan worker
 
 Aktivasi memerlukan persetujuan operasional terpisah, kuota baru dan dispatch dry_run=false. Preflight dijalankan sebelum staging dibuat. Payload/control diunggah ke `.delivery/staging/<SHA>-<run>-<attempt>`. Main/CI diperiksa lagi. Worker detached memakai `nohup timeout --signal=TERM --kill-after=600s 1800s`: batas utama 30 menit, grace hingga 10 menit untuk rollback setelah TERM; grace ini bukan waktu tak terbatas.
 
 Worker mengambil flock, mengulangi preflight, memeriksa checksum/platform staging dan menulis status.json atomik. Backup diverifikasi sebelum maintenance dan aktivasi. Rendered maintenance melindungi pergantian unit fixed-path yang **bukan atomic switch seluruh website**. Source/vendor/build dipindah, aset statis dipasang, hanya filename terkelola dari inventory lama yang boleh dihapus. Cache berbasis file dibangun; tidak menjalankan cache:clear/optimize:clear karena default cache store bisa database.
+
+Actual delivery menjalankan Diagnostics sebelum membuat staging/upload. Setelah worker memperoleh lock eksklusif, fase previous_release_check mengulangi pemeriksaan dengan mengabaikan hanya worker/staging miliknya sendiri. Guard wajib GO sebelum preflight worker, backup, maintenance atau aktivasi. UNKNOWN/NO-GO menolak aktivasi; lock tetap dipegang sampai worker keluar. Perubahan status antara observasi awal dan peluncuran worker diperiksa kembali di bawah lock. Penulis yang mengikuti protokol lock diserialisasi; perubahan manual di luar protokol tetap memerlukan koordinasi operator.
 
 Journal membedakan `acquiring_lock`, `lock_acquired`, `worker_preflight`, `preflight_verified`, `backing_up`, `backup_verified`, `maintenance`, `activating`, `rebuilding_cache`, `health_check`, dan `complete`. Setiap fase mencatat timestamp pada worker.log privat. Pada versi lama, `acquiring_lock` juga mencakup preflight kedua; log lama pada fase itu tidak membuktikan lock macet. Preflight kedua tetap memeriksa umur kuota maksimum 15 menit dan tidak dilewati.
 
@@ -194,22 +232,28 @@ Log tetap privat: jangan upload raw worker.log atau backup konfigurasi ke GitHub
 
 Jika `backup` pada journal kosong, `--recover` ditolak: tidak ada backup rilis ini untuk dipulihkan. Journal fase lama acquiring_lock harus dibaca bersama worker.log untuk membedakan lock dan preflight kedua. Jangan membuka layanan dengan `artisan up` sebelum konsistensi rilis dibuktikan.
 
-Perintah berikut adalah **contoh prosedur**, tidak dijalankan selama review. Ganti SHA, RELEASE dengan rilis gagal dari private journal, dan PHP_MINOR sesuai web yang telah dikonfirmasi. Gunakan path absolut; jangan mengubah .env/database/entrypoint/symlink.
+### Recovery manual melalui workflow yang sama
 
-```bash
-BASE=/home/u977213750/domains/andalasresidence.hannahguesthouse.id
-SHA=<40-karakter-sha-rilis-gagal>
-RELEASE=<run-id>-<attempt>
-PHP_MINOR=8.3  # atau 8.2 sesuai runtime website
-STAGE="$BASE/.delivery/staging/$SHA-$RELEASE"
-# Periksa status.json, worker.log dan backup COMPLETE/checksum secara privat dahulu.
-# --recover menolak lock aktif dan backup di luar root privat.
-nohup timeout --signal=TERM --kill-after=600s 1800s \
-  bash "$STAGE/control/deploy.sh" --recover "$BASE" "$SHA" "$RELEASE" "$PHP_MINOR" \
-  > "$STAGE/manual-recovery.log" 2>&1 < /dev/null &
-```
+Recovery tidak dipilih atau dijalankan otomatis oleh Diagnostics, Dry Run, monitor UNKNOWN, atau kegagalan deployment. Menyiapkan mode ini bukan persetujuan menjalankannya pada production.
 
-`--recover` membaca path backup dari journal, memvalidasi batas path, mengunci server dan menjalankan restore terverifikasi. Recovery memakai direktori baru sehingga bisa diulang sesudah restore parsial. Ia tidak memerlukan konfirmasi kuota lama/CI untuk memulihkan versi sebelumnya, tetapi operator **wajib** memeriksa kapasitas sekarang; retry mempertahankan salinan gagal tambahan. Jika backup korup, jangan hapus checksum agar lolos: hentikan dan eskalasi pemulihan dari salinan tepercaya. Jika pemulihan gagal, pertahankan maintenance; jangan sekadar artisan up. File rusak yang mencegah pemasangan maintenance juga memerlukan tindakan operator/provider.
+Setelah operator membaca laporan dan pemulihan mendapat persetujuan eksplisit:
+
+1. Pilih branch main, mode=recovery, dry_run=false, web_php_version=8.3 dan check_session_pages=false.
+2. Isi recovery_target dengan basename rilis gagal persis dari Diagnostics, bukan SHA terbaru atau run CI. Isi recovery_confirmation dengan `RECOVER <recovery_target>` persis.
+3. Isi sisa byte/inode akun yang baru diperiksa dan quota_confirmed=true. Umur konfirmasi maksimum 15 menit tetap berlaku.
+4. Jalankan workflow hanya untuk target tersebut. Gate memverifikasi manual main dispatch/environment yang sama. Pemulihan backup tidak bergantung pada artifact build baru atau kelulusan CI rilis yang sedang rusak.
+
+Runner terlebih dahulu men-stream diagnostik tepercaya dengan target recovery. Field **verdict** tetap menyatakan kesiapan Actual Deployment; field **recovery_readiness** menyatakan kesiapan memulihkan target. Aplikasi maintenance dapat menghasilkan verdict=NO-GO sekaligus recovery_readiness=GO, bila backup, proses dan lock terverifikasi. Bukan izin menjalankan deployment baru. Hanya recovery_readiness=GO DAN status remote sukses yang mengizinkan persiapan recovery. Target sukses/sudah rolled_back, backup tidak lengkap/korup, target sebelum aktivasi, worker/lock aktif atau bukti lain UNKNOWN ditolak.
+
+Control scripts dari checkout saat ini diunggah ke `.delivery/recovery-control/<SHA-checkout>-<run-CD>-<attempt>`, bukan menimpa helper lama. `--recover` yang sudah ada dipanggil dari control tepercaya ini dan tetap menargetkan staging/backup rilis gagal yang eksplisit. Supervisor PID dan recovery.log disimpan privat di direktori control baru; raw log tidak dicetak atau diunggah sebagai artifact. No secret/key baru.
+
+Di server, --recover mengambil lock eksklusif lalu mengulang diagnostik target, verifikasi backup dan kapasitas SEBELUM menulis journal tahap recovery atau mengubah aplikasi. Journal asli rilis gagal tidak ditimpa bila guard awal menolak. Perhitungan kapasitas mencakup dua ukuran backup, margin 25%/64 MiB serta inode dan dibandingkan dengan konfirmasi akun segar dan df. Pemeriksaan di bawah lock mencegah race antara readiness awal dan pemulihan.
+
+Supervisor memakai nohup dan GNU timeout 30 menit + grace 10 menit. SSH menunggu hasilnya dengan heartbeat 15 detik dan batas luar 2450 detik; tidak bergantung pada polling journal lama. Hanya exit sukses script rollback yang mencetak pemulihan terverifikasi. Jika SSH terputus, nohup melindungi worker; job gagal/UNKNOWN tidak berarti recovery berhenti. Jalankan Diagnostics sebelum tindakan berikutnya, bukan retry otomatis. --recover mempertahankan maintenance bila restore/cache/health gagal, menyimpan salinan gagal, dan tidak mengubah DB atau persistent storage.
+
+Implementasi recovery dan locked guard diuji pada Linux sintetis: backup lengkap memulihkan versi lama dan mempertahankan .env/upload; backup korup, proses aktif dan visibilitas tidak lengkap ditolak tanpa mengubah versi parsial, marker maintenance atau journal awal. Tidak ada recovery production yang dijalankan. Jika backup tidak tepercaya atau file yang diperlukan untuk memasang maintenance rusak, gunakan operator/provider dengan salinan yang telah diverifikasi; jangan menghapus checksum/lock atau sekadar artisan up.
+
+Operator alternatif yang memakai terminal provider harus menggunakan control script revisi terbaru yang telah direview, bukan otomatis helper di staging lama. Pemanggilan --recover juga memerlukan environment RECOVERY_ACCOUNT_FREE_BYTES, RECOVERY_ACCOUNT_FREE_INODES dan RECOVERY_QUOTA_CHECKED_AT yang segar; guard di bawah lock tetap berlaku. Tidak perlu mengubah php.ini, membuat key baru atau mengatur cron untuk jalur Actions ini.
 
 ## Validasi lokal
 
@@ -238,7 +282,9 @@ Hanya kode CD, workflow dan metadata Git dipasang read-only; tidak memasang .env
 
 Test sebelumnya dipertahankan dan diperluas. Regression mencakup input kuota/umur/identitas dispatch, environment policy, stateless health/opt-in, TERM rollback, pemulihan manual berulang, HUP launcher, startup tanpa journal, kegagalan preflight worker/backup, validasi journal, PID reuse/tidak dapat diverifikasi, timeout SSH, reconnect/backoff dan deadline. Linux menguji flock sebenarnya: contention, pelepasan lock, pemakaian ulang inode file lama, kegagalan utility/open file, serta worker end-to-end. Chroot tanpa /dev/fd maupun /proc menjalankan inventory, lock dan journal sebenarnya. Test menggunakan TEMP synthetic files, mock GitHub/SSH/HTTP/DB, tanpa bootstrap Laravel atau koneksi hosting/DB. Aktivasi file, backup, checksum dan restore memakai implementasi sebenarnya. Hasil lokal tidak membuktikan kebijakan resource/provider atau kondisi Hostinger aktual.
 
-Eksekusi final lokal: **49 test, seluruhnya OK, tanpa skip**, 6,853 detik, Linux PHP 8.3.37/Python 3.11.2. Bash/PHP syntax, ShellCheck 0.9.0, actionlint 1.7.12, Python AST dan whitespace CD lolos. Output aktual tersimpan lokal pada `docs/deployment/cd-validation-20261213-final.log`; file log diabaikan Git oleh aturan `*.log` yang sudah ada. Validasi host `git diff --check` juga lolos. Regression deadline yang sebelumnya tidak deterministik pada Windows telah diperbaiki untuk memeriksa batas maksimum pengamatan (SECONDS juga bertambah menurut wall time); pengujian Windows tersebut dijalankan ulang dan lolos.
+Validasi revisi sebelum penambahan Diagnostics/Recovery: **49 test, seluruhnya OK, tanpa skip**, 6,853 detik, Linux PHP 8.3.37/Python 3.11.2. Bash/PHP syntax, ShellCheck 0.9.0, actionlint 1.7.12, Python AST dan whitespace CD lolos. Output historis tetap lokal pada `docs/deployment/cd-validation-20261213-final.log`; log diabaikan Git oleh aturan `*.log` yang sudah ada. Regression deadline Windows yang sebelumnya tidak deterministik telah diperbaiki dan dijalankan ulang dengan hasil lolos.
+
+Validasi final penambahan Diagnostics/Recovery: **77 test OK, tanpa skip, 26,208 detik** pada Linux PHP 8.3.37/Python 3.11.2; Bash/PHP syntax, ShellCheck 0.9.0, actionlint 1.7.12, Python AST dan whitespace lolos. Output aktual disimpan pada `docs/deployment/cd-diagnostics-validation-20261213.log` (lokal/ignored). Seluruh 49 test sebelumnya tetap dijalankan; 28 regression baru mencakup observasi read-only, metadata privat yang disanitasi, lock/proses/journal tidak pasti, aktivasi parsial, guard yang benar-benar memegang flock, routing mode, serta pemulihan file sintetis dan penolakan backup korup/worker aktif/bukti tidak lengkap. Tidak ada PHPUnit aplikasi, SSH hosting, Diagnostics hosting, recovery production, atau Actual Deployment dijalankan pada pekerjaan penambahan mode ini.
 
 ## Batas hasil investigasi 13 Desember 2026
 

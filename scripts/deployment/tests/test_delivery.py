@@ -358,6 +358,11 @@ cache_release() {
  printf '%s' "$(cat "$APP/app/version")" > "$APP/bootstrap/cache/rebuilt"
 }
 read_only_probe() { return 0; }
+# Legacy filesystem fixtures mock infrastructure observations only. Real
+# diagnostic decisions and the locked guard have separate regression coverage.
+diagnose_server() { return 0; }
+previous_release_guard() { return 0; }
+recovery_capacity() { return 0; }
 health_check() {
  local version
  version=$(cat "$APP/app/version")

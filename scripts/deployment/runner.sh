@@ -7,22 +7,33 @@ umask 077
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 
 fail() { printf 'Delivery blocked: %s\n' "$*" >&2; exit 1; }
+OPERATION=${OPERATION:-delivery}
+[[ $OPERATION == delivery || $OPERATION == diagnostics || $OPERATION == recovery ]] || fail 'Invalid operation.'
 [[ ${GITHUB_REF:-} == refs/heads/main && ${GITHUB_EVENT_NAME:-} == workflow_dispatch ]] || fail 'Only manual dispatch from main is accepted.'
-[[ ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ && ${CI_RUN_ID:-} =~ ^[0-9]+$ ]] || fail 'Missing verified commit/CI identity.'
+[[ ${GITHUB_SHA:-} =~ ^[0-9a-f]{40}$ ]] || fail 'Missing verified commit identity.'
+if [[ $OPERATION == delivery ]]; then [[ ${CI_RUN_ID:-} =~ ^[0-9]+$ ]] || fail 'Missing verified CI identity.'; fi
 [[ ${GITHUB_RUN_ID:-} =~ ^[0-9]+$ && ${GITHUB_RUN_ATTEMPT:-} =~ ^[0-9]+$ ]] || fail 'Missing workflow run identity.'
 [[ ${DRY_RUN:-} == true || ${DRY_RUN:-} == false ]] || fail 'dry_run must be explicitly true or false.'
 CHECK_SESSION_PAGES=${CHECK_SESSION_PAGES:-false}
 [[ $CHECK_SESSION_PAGES == true || $CHECK_SESSION_PAGES == false ]] || fail 'Invalid optional HTTP session-check flag.'
+if [[ $OPERATION == diagnostics ]]; then
+    [[ $DRY_RUN == true && $CHECK_SESSION_PAGES == false ]] || fail 'Diagnostics requires dry_run=true and stateless checks.'
+elif [[ $OPERATION == recovery ]]; then
+    [[ $DRY_RUN == false && $CHECK_SESSION_PAGES == false ]] || fail 'Recovery requires explicit dry_run=false and stateless checks.'
+    [[ ${RECOVERY_TARGET:-} =~ ^[a-f0-9]{40}-[0-9]+-[0-9]+$ && ${RECOVERY_CONFIRMATION:-} == "RECOVER ${RECOVERY_TARGET:-}" ]] || fail 'Recovery requires an exact target release and matching RECOVER confirmation.'
+fi
 for name in SSH_HOST SSH_PORT SSH_USERNAME SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH; do
     [[ -n ${!name:-} ]] || fail "Required secret is not configured: $name"
 done
 [[ $SSH_HOST =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && $SSH_USERNAME =~ ^[A-Za-z_][A-Za-z0-9_-]*$ ]] || fail 'Invalid SSH host/username format.'
 [[ $SSH_PORT =~ ^[0-9]{1,5}$ && $SSH_PORT -ge 1 && $SSH_PORT -le 65535 ]] || fail 'Invalid SSH port.'
 [[ $DEPLOY_PATH == /home/u977213750/domains/andalasresidence.hannahguesthouse.id ]] || fail 'Unexpected deployment path.'
+if [[ $OPERATION != diagnostics ]]; then
 [[ ${ACCOUNT_FREE_BYTES:-} =~ ^[1-9][0-9]{0,14}$ && ${ACCOUNT_QUOTA_CHECKED_AT:-} =~ ^[1-9][0-9]{9}$ ]] || fail 'Confirm account quota using the manual workflow inputs before SSH.'
 [[ ${ACCOUNT_FREE_INODES:-} =~ ^[1-9][0-9]{0,14}$ ]] || fail 'Confirm free account inodes before SSH.'
 quota_age=$(($(date -u +%s) - ACCOUNT_QUOTA_CHECKED_AT))
 [[ $quota_age -ge 0 && $quota_age -le 900 ]] || fail 'Confirm a fresh hosting-account quota before SSH (maximum age: 15 minutes).'
+fi
 [[ ${WEB_PHP_VERSION:-} == 8.2 || ${WEB_PHP_VERSION:-} == 8.3 ]] || fail 'Confirm the website PHP version before SSH.'
 [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]] || fail 'Checkout SHA mismatch.'
 
@@ -57,6 +68,15 @@ SSH=(ssh -i "$KEY_DIR/key" -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes
 DEST=$SSH_USERNAME@$SSH_HOST
 # printf %q is used only for local rsync's remote-shell parsing, never for data/secrets.
 printf -v RSYNC_RSH '%q ' "${SSH[@]}"
+# shellcheck source=operations.sh
+source "$SCRIPT_DIR/operations.sh"
+if [[ $OPERATION == diagnostics ]]; then
+    run_diagnostic_operation observe ''
+    exit 0
+elif [[ $OPERATION == recovery ]]; then
+    run_recovery_operation
+    exit 0
+fi
 PAYLOAD=$RUNNER_TEMP/delivery-payload
 METADATA_B64=$(base64 -w0 -- "$PAYLOAD/metadata.json")
 RELEASE_ID=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
@@ -97,6 +117,7 @@ if [[ $DRY_RUN == true ]]; then
     exit 0
 fi
 
+run_diagnostic_operation observe ''
 printf '%s\n' 'Preparing private staging; production application files are not being activated.'
 timeout --signal=TERM --kill-after=5s 60s "${SSH[@]}" "$DEST" "umask 077; mkdir -p -- '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; chmod 700 -- '$DEPLOY_PATH/.delivery' '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; mkdir -- '$REMOTE_STAGE'"
 printf '%s\n' 'Uploading the verified payload (maximum 15 minutes; idle transfer timeout 60 seconds).'
