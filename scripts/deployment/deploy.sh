@@ -59,6 +59,8 @@ acquire_lock() {
 }
 
 activate_release() {
+    local public_list
+    public_list=$(public_names) || { die 'Could not read the public asset inventory.'; return 1; }
     mkdir -p -- "$STAGE/displaced/laravel"
     for unit in "${UNITS[@]}"; do
         mkdir -p -- "$STAGE/displaced/laravel/$(dirname -- "$unit")"
@@ -68,12 +70,17 @@ activate_release() {
     mv -- "$WEB/build" "$STAGE/displaced/build"
     mv -- "$STAGE/public-build" "$WEB/build"
     while IFS= read -r name; do
+        [[ -n $name ]] || continue
         validate_public_name "$name"
         (umask 022; mkdir -p -- "$WEB/$(dirname -- "$name")")
         chmod 644 -- "$STAGE/public-static/$name"
         mv -f -- "$STAGE/public-static/$name" "$WEB/$name"
-    done < <(public_names)
-    public_names > "$STAGE/new-public-files.lst"
+    done <<< "$public_list"
+    if [[ -n $public_list ]]; then
+        printf '%s\n' "$public_list" > "$STAGE/new-public-files.lst"
+    else
+        : > "$STAGE/new-public-files.lst"
+    fi
     while IFS= read -r name; do
         validate_public_name "$name"
         if ! grep -Fxq -- "$name" "$STAGE/new-public-files.lst"; then rm -f -- "$WEB/$name"; fi
