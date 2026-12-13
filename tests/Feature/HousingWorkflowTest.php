@@ -110,10 +110,35 @@ class HousingWorkflowTest extends TestCase
         return $payment;
     }
 
+    public function test_daily_registration_uses_requested_start_and_duration_without_allocating_a_bed(): void
+    {
+        $user = $this->user();
+        $this->type->update(['satuan_tarif' => 'hari']);
+        $start = today()->addDays(2);
+        $payload = $this->application() + ['tanggal_masuk' => $start->toDateString(), 'durasi_hari' => 3];
+        $this->actingAs($user)->post(route('pendaftaran.store'), $payload)->assertSessionHasNoErrors();
+        $record = PendaftaranHunian::sole();
+        $this->assertSame($start->toDateString(), $record->tanggal_masuk->toDateString());
+        $this->assertSame($start->copy()->addDays(3)->toDateString(), $record->rencana_keluar->toDateString());
+        $this->assertNull($record->id_kamar);
+        $this->assertDatabaseCount('penempatan_kamar', 0);
+    }
+
+    public function test_registration_rejects_past_start_and_invalid_daily_duration(): void
+    {
+        $user = $this->user();
+        $this->type->update(['satuan_tarif' => 'hari']);
+        $this->actingAs($user);
+        foreach ([['tanggal_masuk' => today()->subDay()->toDateString()], ['durasi_hari' => 0], ['durasi_hari' => 366], ['durasi_hari' => 'abc']] as $invalid) {
+            $this->post(route('pendaftaran.store'), array_replace($this->application(), $invalid))->assertSessionHasErrors(array_keys($invalid));
+        }
+        $this->assertDatabaseCount('pendaftaran_hunian', 0);
+    }
+
     public function test_client_can_only_choose_building_and_type_matching_gender_and_category(): void
     {
         $user = $this->user();
-        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('name="id_tipeKamar"', false)->assertDontSee('name="id_kamar"', false)->assertDontSee('name="nomor_bed"', false)->assertDontSee('name="tanggal_masuk"', false)->assertDontSee('name="rencana_keluar"', false)->assertDontSee($this->male->nama_gedung);
+        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('name="id_tipeKamar"', false)->assertDontSee('name="id_kamar"', false)->assertDontSee('name="nomor_bed"', false)->assertSee('name="tanggal_masuk"', false)->assertDontSee('name="rencana_keluar"', false)->assertDontSee($this->male->nama_gedung);
         $this->post(route('pendaftaran.store'), $this->application() + ['id_kamar' => Kamar::first()->id_kamar, 'nomor_bed' => 1, 'id_bed' => $this->female->kamars()->first()->beds()->first()->id_bed])->assertSessionHasErrors(['id_kamar', 'nomor_bed', 'id_bed']);
         $bad = $this->application();
         $bad['id_gedung'] = $this->male->id_gedung;

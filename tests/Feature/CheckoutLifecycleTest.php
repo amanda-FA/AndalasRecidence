@@ -110,27 +110,67 @@ class CheckoutLifecycleTest extends TestCase
         $this->actingAs($this->go)->post(route('go.pengecekan-kamar.draft', $checkout), ['fasilitas' => [$resident['facilities'][0]->id_fasilitas => ['kondisi' => 'baik']]])->assertStatus(422);
     }
 
-    public function test_rejected_checkout_creates_a_fresh_go_review_and_preserves_previous_inspection(): void
+    public function test_rejected_checkout_finishes_placement_blocks_resubmission_and_preserves_inspection(): void
     {
         $resident = $this->resident();
         $first = $this->requestCheckout($resident);
         $inspection = $this->inspect($resident, $first);
         $photo = $inspection->detailPengecekans->first()->file_foto;
-        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.tolak', $first), ['alasan_penolakan' => 'Perlu pemeriksaan ulang setelah perbaikan.'])->assertSessionHasNoErrors();
-        $second = $this->requestCheckout($resident);
-        $this->assertNotSame($first->id_pengajuan, $second->id_pengajuan);
-        $this->assertSame('selesai', $inspection->fresh()->status_verifikasi);
-        $this->assertNull($second->pengecekan);
-        Storage::disk('local')->assertExists($photo);
-        $this->actingAs($this->go)->get(route('go.pengecekan-kamar.index'))->assertOk()->assertViewHas('antrean', fn ($rows) => $rows->contains('id_pengajuan', $second->id_pengajuan) && ! $rows->contains('id_pengajuan', $first->id_pengajuan));
-        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $second))->assertSessionHasErrors('checkout');
-        $this->assertSame('aktif', $resident['placement']->fresh()->status_penempatan);
-        $this->inspect($resident, $second);
-        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $second))->assertSessionHasNoErrors();
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.tolak', $first), ['alasan_penolakan' => 'Selesaikan administrasi dengan Fasilitator.'])->assertSessionHasNoErrors();
         $this->assertSame('ditolak', $first->fresh()->status_pengajuan);
+        $this->assertSame('selesai', $inspection->fresh()->status_verifikasi);
+        $this->assertSame($this->go->id_pengguna, $inspection->fresh()->id_pengguna);
+        Storage::disk('local')->assertExists($photo);
         $this->assertSame('selesai', $resident['placement']->fresh()->status_penempatan);
+        $this->assertSame(today('Asia/Jakarta')->toDateString(), $resident['placement']->fresh()->tanggal_keluar->toDateString());
+        $this->assertSame('tersedia', $resident['room']->fresh()->status_kamar);
+        $this->actingAs($resident['user'])->post(route('checkout.store'), ['tanggal_rencanaKeluar' => today('Asia/Jakarta')->addDays(3)->format('Y-m-d'), 'alasan' => 'Pengajuan ulang'])->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('pengajuan_checkout', 1);
+        $this->assertDatabaseCount('surat_checkout', 0);
+        $this->actingAs($this->go)->get(route('go.pengecekan-kamar.index'))->assertOk()->assertViewHas('antrean', fn ($rows) => ! $rows->contains('id_pengajuan', $first->id_pengajuan));
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.setujui', $first))->assertSessionHasErrors('checkout');
+        $this->post(route('fasilitator.verifikasi-checkout.terbitkan-surat', $first))->assertSessionHasNoErrors();
+        $this->assertSame('disetujui', $first->fresh()->status_pengajuan);
+        $this->assertDatabaseCount('surat_checkout', 1);
+        $this->post(route('fasilitator.verifikasi-checkout.terbitkan-surat', $first))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('surat_checkout', 1);
+        $this->assertSame('selesai', $inspection->fresh()->status_verifikasi);
+        Storage::disk('local')->assertExists($photo);
         $this->actingAs($resident['user'])->get(route('penempatan.index'))->assertOk()->assertSee('Sudah Check-out');
         $this->get(route('checkout.index'))->assertOk()->assertSee('Surat Check-out')->assertDontSee('Surat Bebas Asrama');
+    }
+
+    public function test_legacy_rejected_checkout_cannot_bypass_resubmission_rule_via_post(): void
+    {
+        $resident = $this->resident();
+        $first = $this->requestCheckout($resident);
+        $first->update(['status_pengajuan' => 'ditolak']);
+        $this->actingAs($resident['user'])->post(route('checkout.store'), ['tanggal_rencanaKeluar' => today('Asia/Jakarta')->addDays(3)->format('Y-m-d'), 'alasan' => 'Pengajuan ulang'])->assertSessionHasErrors('checkout');
+        $this->assertDatabaseCount('pengajuan_checkout', 1);
+        $this->assertSame('aktif', $resident['placement']->fresh()->status_penempatan);
+    }
+
+    public function test_rejected_checkout_keeps_damaged_room_unavailable(): void
+    {
+        $resident = $this->resident();
+        $checkout = $this->requestCheckout($resident);
+        $inspection = $this->inspect($resident, $checkout);
+        $inspection->update(['kondisi_kamar' => 'rusak_ringan']);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.tolak', $checkout), ['alasan_penolakan' => 'Administrasi kerusakan belum selesai.'])->assertSessionHasNoErrors();
+        $this->assertSame('dalam_perbaikan', $resident['room']->fresh()->status_kamar);
+        $this->assertSame('selesai', $resident['placement']->fresh()->status_penempatan);
+    }
+
+    public function test_rejected_checkout_letter_requires_paid_bills(): void
+    {
+        $resident = $this->resident();
+        $checkout = $this->requestCheckout($resident);
+        $this->inspect($resident, $checkout);
+        $this->actingAs($this->facilitator)->post(route('fasilitator.verifikasi-checkout.tolak', $checkout), ['alasan_penolakan' => 'Selesaikan administrasi.'])->assertSessionHasNoErrors();
+        Pembayaran::create(['id_pendaftaran' => $resident['record']->id_pendaftaran, 'jumlah' => 100000, 'status_pembayaran' => 'menunggu', 'metode_bayar' => 'transfer']);
+        $this->post(route('fasilitator.verifikasi-checkout.terbitkan-surat', $checkout))->assertSessionHasErrors('pembayaran');
+        $this->assertSame('ditolak', $checkout->fresh()->status_pengajuan);
+        $this->assertDatabaseCount('surat_checkout', 0);
     }
 
     public function test_completed_placement_detail_shows_its_own_letters_after_a_new_registration(): void

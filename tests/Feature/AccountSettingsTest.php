@@ -25,7 +25,7 @@ class AccountSettingsTest extends TestCase
 
     public function test_registration_validates_digits_and_phone_length_and_preserves_leading_zeroes(): void
     {
-        $data = ['name' => 'Pendaftar', 'email' => 'register@example.test', 'identity_number' => '00123456789', 'phone' => '081234567890', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'];
+        $data = ['applicant_category' => 'guest', 'name' => 'Pendaftar', 'email' => 'register@example.test', 'identity_number' => '00123456789', 'phone' => '081234567890', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'];
         foreach (['0812abc78901', '+628123456789', '0812-34567890', '0812345678', '08123456789012', '０８１２３４５６７８９'] as $phone) {
             $this->postJson('/register', array_replace($data, ['phone' => $phone]))->assertUnprocessable()->assertJsonValidationErrors('phone');
         }

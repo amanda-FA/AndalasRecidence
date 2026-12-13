@@ -99,6 +99,11 @@ class PeriodePendaftaranController extends Controller
         ));
     }
 
+    public function sampleKipk()
+    {
+        return response()->download(resource_path('samples/daftar_nim_kipk_dummy.csv'), 'daftar_nim_kipk_dummy.csv', ['Content-Type' => 'text/csv']);
+    }
+
     public function store(RegistrationPeriodRequest $request)
     {
         DB::transaction(function () use ($request) {

@@ -67,14 +67,14 @@ class CheckoutService
                 throw ValidationException::withMessages(['checkout' => 'Penempatan sudah tidak aktif.']);
             }
             $previous = PengajuanCheckout::where('id_penempatan', $locked->id_penempatan)->latest('id_pengajuan')->lockForUpdate()->first();
-            if ($previous && ! $previous->isRejected()) {
+            if ($previous) {
                 throw ValidationException::withMessages(['checkout' => 'Pengajuan check-out sudah ada dan sedang diproses.']);
             }
             if (! $this->cekStatusFinansial($client, $locked)['bebas_tunggakan']) {
                 throw ValidationException::withMessages(['pembayaran' => 'Masih terdapat tagihan yang belum lunas.']);
             }
 
-            // Setiap pengajuan ulang memiliki pemeriksaan baru. Arsip penolakan dan foto lama tetap disimpan.
+            // Satu pengajuan per penempatan; arsip pemeriksaan dan penolakan tetap disimpan.
             return PengajuanCheckout::create(['id_penempatan' => $locked->id_penempatan, 'tanggal_pengajuan' => today('Asia/Jakarta'),
                 'tanggal_rencanaKeluar' => $data['tanggal_rencanaKeluar'], 'alasan' => $data['alasan'], 'catatan' => $data['catatan'] ?? null,
                 'nominal_deposit' => 0, 'status_deposit' => 'tidak_ada', 'denda_kerusakan' => 0, 'status_pengajuan' => PengajuanCheckout::STATUS_DIAJUKAN]);
@@ -131,7 +131,9 @@ class CheckoutService
                 $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today('Asia/Jakarta')]);
             }
             $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->count();
-            $room->update(['status_kamar' => $count >= $room->kapasitas_bed ? 'penuh' : 'tersedia']);
+            $damaged = str_starts_with((string) $checkout->pengecekan->kondisi_kamar, 'rusak')
+                || LaporanKerusakan::whereHas('fasilitas', fn ($q) => $q->where('id_kamar', $room->id_kamar))->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])->exists();
+            $room->update(['status_kamar' => $damaged ? 'dalam_perbaikan' : ($count >= $room->kapasitas_bed ? 'penuh' : 'tersedia')]);
         }, 3);
     }
 
