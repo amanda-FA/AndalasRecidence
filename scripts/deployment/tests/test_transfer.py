@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -20,6 +21,7 @@ class TransferPolicyTests(unittest.TestCase):
 source "$1/transfer.sh"
 ROOT=$(cd "$2" && pwd -P)
 PAYLOAD=$ROOT/payload; REMOTE_STAGE=$ROOT/private-stage
+DEPLOY_PATH=$ROOT/production
 DEST=fixture@example.invalid; RSYNC_RSH=ssh
 ACCOUNT_QUOTA_CHECKED_AT=$3
 date() { if [[ $* == *+%s* ]]; then printf 2000000000; else printf fixture-time; fi; }
@@ -49,10 +51,10 @@ upload_verified_payload
         result, calls, timers = self.transfer([0])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(calls), 1)
-        for option in ["--compress", "--compress-level=3", "--info=progress2,stats2", "--outbuf=L", "--timeout=60", "--safe-links", "--protect-args"]:
+        for option in ["--checksum", "--copy-dest=", "--compress", "--compress-level=3", "--info=progress2,stats2", "--outbuf=L", "--timeout=60", "--safe-links", "--protect-args"]:
             self.assertIn(option, calls[0])
         self.assertIn("/private-stage/.transfer-partials", calls[0])
-        for option in ["--delete", "--inplace", "--append", "--whole-file"]:
+        for option in ["--delete", "--inplace", "--append", "--whole-file", "--link-dest"]:
             self.assertNotIn(option, calls[0])
         self.assertEqual(len(timers), 1)
 
@@ -88,6 +90,52 @@ upload_verified_payload
 
 @unittest.skipIf(os.name == "nt", "Actual rsync remote-shell protocol is exercised in Linux")
 class RealRsyncTests(unittest.TestCase):
+    def test_copy_basis_reuses_identical_bytes_but_never_trusts_size_or_mtime(self):
+        with tempfile.TemporaryDirectory(prefix="andalas-copy-basis-") as temp:
+            root = Path(temp)
+            source, live, stage = root / "payload", root / "production", root / "private-stage"
+            stage.mkdir()
+            blob = os.urandom(262144)
+            for parent in (source, live):
+                path = parent / "laravel/resources/image.bin"
+                path.parent.mkdir(parents=True)
+                path.write_bytes(blob)
+            os.utime(source / "laravel/resources/image.bin", (1700000000, 1700000000))
+            os.utime(live / "laravel/resources/image.bin", (1600000000, 1600000000))
+            # Same size and timestamp, different content: checksum must reject it.
+            for parent, value in ((source, "Y"), (live, "X")):
+                path = parent / "laravel/app/version"
+                write(path, value * 128)
+                os.utime(path, (1700000000, 1700000000))
+            write(live / ".env", "SYNTHETIC_PROTECTED_SENTINEL=keep\n")
+            before = {str(p): (p.read_bytes(), p.stat().st_mtime_ns, p.stat().st_mode)
+                      for p in live.rglob("*") if p.is_file()}
+            relay = root / "local-rsh"
+            write(relay, '#!/usr/bin/env bash\nset -Eeuo pipefail\nshift\nexec "$@"\n')
+            relay.chmod(0o755)
+            harness = r'''set -Eeuo pipefail
+source "$1/transfer.sh"
+ROOT=$(cd "$2" && pwd -P)
+PAYLOAD=$ROOT/payload; REMOTE_STAGE=$ROOT/private-stage; DEPLOY_PATH=$ROOT/production
+RSYNC_RSH=$ROOT/local-rsh; DEST=fixture
+ACCOUNT_QUOTA_CHECKED_AT=$(date -u +%s)
+upload_verified_payload
+'''
+            result = subprocess.run([BASH, "-s", "--", str(SCRIPTS), temp], input=harness,
+                                    text=True, capture_output=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            literal = re.search(r"Literal data:\s*([\d,]+)", result.stdout)
+            self.assertIsNotNone(literal, result.stdout)
+            self.assertLess(int(literal.group(1).replace(',', '')), 1024)
+            for path in source.rglob("*"):
+                if path.is_file():
+                    target = stage / path.relative_to(source)
+                    self.assertEqual(path.read_bytes(), target.read_bytes())
+                    self.assertNotEqual(target.stat().st_ino, (live / path.relative_to(source)).stat().st_ino)
+            self.assertFalse((stage / ".env").exists())
+            self.assertEqual(before, {str(p): (p.read_bytes(), p.stat().st_mtime_ns, p.stat().st_mode)
+                                      for p in live.rglob("*") if p.is_file()})
+
     def test_interrupted_compressed_transfer_resumes_and_preserves_production_files(self):
         with tempfile.TemporaryDirectory(prefix="andalas-real-rsync-") as temp:
             root = Path(temp)
@@ -126,6 +174,7 @@ exec "$@"
 source "$1/transfer.sh"
 export TRANSFER_TEST_ROOT; TRANSFER_TEST_ROOT=$(cd "$2" && pwd -P)
 PAYLOAD=$TRANSFER_TEST_ROOT/payload; REMOTE_STAGE=$TRANSFER_TEST_ROOT/private-stage
+DEPLOY_PATH=$TRANSFER_TEST_ROOT/production
 RSYNC_RSH=$TRANSFER_TEST_ROOT/local-rsh; DEST=fixture
 export PATH="$TRANSFER_TEST_ROOT/bin:$PATH"
 ACCOUNT_QUOTA_CHECKED_AT=$(date -u +%s)
