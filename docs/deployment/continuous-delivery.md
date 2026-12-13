@@ -37,11 +37,13 @@ Pembaruan mode Diagnostics dan Recovery manual masih lokal sampai mendapat perse
 | `scripts/deployment/diagnostics.sh` | Snapshot proses melalui Bash /proc, observasi HTTP stateless dan guard di bawah lock |
 | `scripts/deployment/diagnostics.php` | Journal mentah, backup/checksum/current/build dan laporan tersanitasi GO/NO-GO/UNKNOWN |
 | `scripts/deployment/operations.sh` | Jalur runner Diagnostics dan Recovery eksplisit memakai SSH/cleanup yang sama |
+| `scripts/deployment/transfer.sh` | Upload terkompresi, partial staging privat, progress/statistik dan retry transport berbatas waktu |
 | `scripts/deployment/rollback.sh` | Restore source/vendor/build/aset/state, cache dan health versi lama |
 | `scripts/deployment/health-check.sh` | /up, manifest/JS/CSS; homepage/login opt-in |
 | `scripts/deployment/tests/test_delivery.py` | Pengujian offline gate/artifact/filesystem, kegagalan, worker dan recovery |
 | `scripts/deployment/tests/test_runtime.py` | Lock Linux sebenarnya, startup/preflight/backup failure, status, timeout dan reconnect |
 | `scripts/deployment/tests/test_diagnostics.py` | Diagnostik tanpa perubahan file, unsafe history, locked recheck, routing mode dan recovery aktual pada fixture sintetis |
+| `scripts/deployment/tests/test_transfer.py` | Budget/retry, deadline, rsync nyata yang diputus/dilanjutkan dan inspeksi staging parsial |
 | `scripts/deployment/tests/Dockerfile` | Linux PHP 8.3 terisolasi; image digest dan checksum actionlint dipin |
 | `scripts/deployment/tests/validate.sh` | Bash/PHP syntax, ShellCheck, actionlint, seluruh regression CD dan whitespace |
 
@@ -167,7 +169,7 @@ Runner memonitor hanya result/phase; tidak mengalirkan log privat server yang mu
 
 SSH memakai host verification ketat, satu connection attempt, ConnectTimeout 15 detik dan keepalive 15 detik/4 kegagalan. Setiap status request dibatasi 35 detik dengan kill grace 5 detik. Monitor memakai deadline elapsed time 40 menit, jeda normal 10 detik, backoff 10/20/30 detik dan berhenti setelah enam kegagalan SSH/status berturut-turut dengan hasil UNKNOWN. Fase/heartbeat dicetak setidaknya setiap 60 detik ketika status dapat dibaca. Tidak ada relaunch/rollback otomatis dari monitor.
 
-Tahap runner juga dibatasi: preflight baca 10 menit, masing-masing preview dry run 5 menit, persiapan staging 60 detik, upload payload 15 menit, upload control 2 menit, dan permintaan launch 45 detik. Rsync memiliki idle timeout 60 detik. Timeout upload dapat meninggalkan staging parsial, tetapi worker belum diluncurkan dan aplikasi belum diaktifkan. Timeout launch berarti worker mungkin telah mulai; periksa journal/lock sebelum tindakan lain.
+Tahap runner juga dibatasi: preflight baca 10 menit, masing-masing preview dry run 5 menit, persiapan staging 60 detik, upload payload maksimum 15 menit bersama seluruh retry, upload control 2 menit, dan permintaan launch 45 detik. Budget payload diperkecil bila perlu agar tersisa 60 detik sebelum konfirmasi kuota 15 menit kedaluwarsa; timestamp kuota tidak diperbarui oleh retry. Rsync memiliki idle timeout 60 detik. Timeout upload dapat meninggalkan staging parsial, tetapi worker belum diluncurkan dan aplikasi belum diaktifkan. Timeout launch berarti worker mungkin telah mulai; periksa journal/lock sebelum tindakan lain.
 
 `status.php` memvalidasi SHA/release/result/phase dan membaca start time PID bila `/proc` tersedia. PID hilang, digunakan ulang, zombie, atau tidak dapat diverifikasi menghasilkan UNKNOWN selama journal masih running; bukan terminal interrupted. Journal dibaca ulang sebelum melaporkan ketidakpastian agar terminal result yang baru ditulis dapat diamati. Hanya journal `succeeded complete` diterima sebagai sukses. PID check bukan kontrol concurrency; flock tetap mengendalikan aktivasi.
 
@@ -290,6 +292,47 @@ Validasi final penambahan Diagnostics/Recovery: **77 test OK, tanpa skip, 26,208
 
 Koneksi SSH read-only lokal dengan key yang sudah ada gagal saat banner exchange, sebelum autentikasi. GET `/up` dan `/build/manifest.json` masing-masing HTTP 200 pada saat pemeriksaan. Ini menunjukkan kedua endpoint merespons, bukan bukti CD revisi ini berhasil, seluruh fitur normal, database tidak berubah, atau tidak ada worker tertinggal. Root cause server belum dapat ditentukan tanpa journal/log/proses. Revisi lokal harus melalui review/persetujuan commit/push, CI exact SHA sukses, dry run terotorisasi, pemeriksaan worker lama, lalu persetujuan deployment aktual. Tidak ada klaim Definition of Done production sebelum seluruh tahap itu terbukti.
 
-Referensi: [GitHub branch policy API](https://docs.github.com/en/rest/deployments/branch-policies), [GitHub environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), [workflow runs API](https://docs.github.com/en/rest/actions/workflow-runs), [artifact API](https://docs.github.com/en/rest/actions/artifacts).
+## Investigasi upload CD #12 dan perbaikan transfer
+
+Log lengkap diambil dengan GitHub CLI portable resmi (archive SHA-256 diverifikasi). Autentikasi GitHub lokal hanya diteruskan di memori; tidak mengubah GitHub Secrets atau menyimpan token baru. Run gagal: [49081889858](https://github.com/amanda-FA/AndalasRecidence/actions/runs/49081889858), commit 40a933f970d6d3776174b1f6f772da2fcb7b33e6.
+
+| Tahap workflow #12 | Durasi berdasarkan timestamp Actions |
+|---|---|
+| Set up job | 1 detik |
+| Validasi manual main | kurang dari 1 detik |
+| Checkout | 2 detik |
+| CI/artifact gate | 3 detik |
+| Setup PHP | 3 detik |
+| Composer, lint dan payload | 13 detik |
+| SSH preflight/diagnostics/upload | 15 menit 11 detik |
+| Cleanup SSH, post-checkout dan complete | kurang dari 1 detik per langkah |
+
+Upload dimulai 13 Desember 2026 pukul **14:28:14,736 WIB**, error muncul **14:43:15,137 WIB**: sekitar 900,4 detik. Kode runner memang membungkus rsync dengan `timeout ... 900s`. Exit utama 124 membuktikan deadline lokal habis; error rsync 255 muncul bersamaan penghentian tersebut. Tidak ada bukti bahwa kredensial salah, ruang habis, atau koneksi terputus lebih awal. Log lama tidak mencetak progress/throughput sehingga tidak membuktikan throttling Hostinger, kecepatan jaringan, atau bottleneck metadata filesystem. Ukuran bukan satu-satunya kemungkinan; penyebab lambatnya transfer belum dapat dipastikan dari log yang tersedia.
+
+Payload aktual: **6.984 file, 73.408.286 byte**. Metadata tree GitHub menunjukkan 313 file source aplikasi berjumlah 27.938.331 byte dan 9 aset statis berjumlah 7.933.316 byte; sisanya dependency produksi, autoloader dan Vite. Beberapa PNG di resources/images berukuran 1-7,3 MB. Aset tidak dihapus/diubah karena dipakai aplikasi.
+
+Pembanding dry run #9 memakai jumlah file/byte payload yang persis sama. Seluruh preflight dan tiga preview rsync selesai sekitar 20,87 detik (12:48:26,635-12:48:47,506 WIB); inventory Laravel meliputi 7.983 entry (6.972 file/1.011 direktori) dan selesai beberapa detik setelah preflight. Ini memperkuat bahwa penyiapan SSH dan inventory dapat berjalan; masalah muncul pada fase transfer data/penulisan nyata. Statistik bytes/sec DRY RUN tidak boleh ditafsirkan sebagai throughput upload payload. Bukti ini belum membedakan pembatasan bandwidth dengan I/O hosting.
+
+Benchmark lokal terpisah pada 85 package produksi yang metadata versi/reference-nya sesuai composer.lock: 6.644 file, 35.656.808 byte menjadi 11.438.615 byte dengan zlib level 3 (32,08%). Ini hanya pengukuran kompresibilitas file package lokal, BUKAN ukuran payload terkompresi keseluruhan atau throughput Hostinger. Gambar yang telah terkompresi mengurangi potensi penghematan total.
+
+Diagnostics read-only benar-benar dijalankan melalui CLI: [CD #13 / 49083718928](https://github.com/amanda-FA/AndalasRecidence/actions/runs/49083718928), hasil GO pukul **14:48:49 WIB**. Proses deployment kosong, lock FREE_AT_OBSERVATION, lock_holder_pids kosong, maintenance=false, manifest VALID dan /up=200. Worker lama #7 STOPPED. Staging `40a933f970d6d3776174b1f6f772da2fcb7b33e6-49081889858-1` masih ada dengan NO_JOURNAL. Ini membuktikan percobaan upload belum meluncurkan worker, bukan membuktikan semua file staging lengkap. SSH laptop tetap banner timeout ketika dicoba untuk menghitung staging; versi Diagnostics saat itu belum menghitung byte/checksum staging tanpa journal. Staging lama tidak dihapus atau digunakan ulang otomatis.
+
+Perbaikan minimal mempertahankan rsync dan format payload/checksum:
+
+- Native compression level 3, agregat `--info=progress2,stats2`, line buffering; SSH identity/host verification tetap sama.
+- Partial data disimpan pada `$REMOTE_STAGE/.transfer-partials`, di luar laravel/public-build/public-static yang diaktifkan. Tidak memakai --inplace, --append, --delete atau --whole-file.
+- Maksimum tiga percobaan hanya untuk error transport/protokol 10/12/30/35/255, backoff 5/10 detik, pada source/staging yang sama dalam SATU budget maksimum 900 detik. Exit 124, kesalahan opsi, permission/disk dan source tidak ditemukan tidak diulang.
+- Tidak memperpanjang deadline, memperbarui kuota, meluncurkan worker di tengah retry atau memakai kembali staging run lama. Default quota segar menyisakan paling banyak 840 detik sejak dispatch untuk transfer; setup yang sudah berjalan mengurangi budget lagi.
+- Diagnostics baru dapat menghitung expected/present/verified/missing-or-invalid file dan byte payload pada staging NO_JOURNAL, tanpa mencetak nama file/hash/private data. State COMPLETE_UNLAUNCHED berbeda dengan deployment sukses. Metadata tidak lengkap menghasilkan UNVERIFIED; staging tidak pernah dieksekusi karena hasil ini.
+
+Archive tar dipertimbangkan tetapi belum dipilih: menambah fase ekstraksi dan validasi server. Langkah pertama menggunakan kompresi/resume rsync yang lebih kecil cakupannya, terukur pada data package dan tidak mengubah format payload. Jika pengukuran transfer berikutnya membuktikan overhead banyak file masih dominan, archive dapat dievaluasi dengan bukti baru.
+
+Source perbaikan ini hanya diuji lokal. Pengujian rsync nyata memakai sender/receiver Linux melalui pipe pengganti SSH; receiver pertama diputus, partial file nonkosong diamati, retry memulihkan hash seluruh file termasuk nama berulang, dan sentinel production sintetis tetap sama. Pengujian bukan transfer ke Hostinger dan tidak membuktikan performa WAN. Semua 77 regression sebelumnya tetap dijalankan bersama test baru.
+
+Validasi final lokal: **85 test OK tanpa skip, 31,227 detik**, mencakup seluruh 77 test sebelumnya dan 8 test baru. Linux PHP 8.3.37, rsync 3.5.0; sender Actions pada run gagal adalah 3.2.7. Bash/PHP syntax, ShellCheck 0.9.0, actionlint 1.7.12, Python AST dan whitespace lolos. Log: `cd-transfer-validation-20261213.log`. Pengujian lokal tidak menyatakan versi/utilitas receiver Hostinger atau performa jaringan yang belum diukur.
+
+Log aktual lokal/ignored: `cd-run-9-dryrun-comparison.log`, `cd-run-12-transfer-failure.log`, `cd-run-13-readonly-diagnostics.log` dan `cd-transfer-validation-20261213.log`. Tidak ada recovery, penghapusan lock/staging, commit, push atau pengulangan Actual Deployment dalam investigasi ini. Setelah perubahan disetujui, masuk main dan CI SHA baru berhasil, jalankan Diagnostics dan dispatch delivery BARU dengan kuota terbaru. Re-run run #12 memakai revisi/timestamp lama dan bukan cara memakai perbaikan.
+
+Referensi: [GitHub branch policy API](https://docs.github.com/en/rest/deployments/branch-policies), [GitHub environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), [workflow runs API](https://docs.github.com/en/rest/actions/workflow-runs), [artifact API](https://docs.github.com/en/rest/actions/artifacts), [rsync compression/partial-dir/progress](https://download.samba.org/pub/rsync/rsync.1).
 
 Referensi operasional: [semantik flock dan keterbatasan filesystem](https://man7.org/linux/man-pages/man1/flock.1.html), [diagnostik SSH Hostinger](https://www.hostinger.com/support/5634587-how-to-solve-the-most-common-errors-in-ssh-at-hostinger/), [kapabilitas background process Hostinger](https://www.hostinger.com/support/which-server-capabilities-are-supported-at-hostinger/). Panduan provider bukan bukti konfigurasi aktual akun; konfirmasi operasional tetap diperlukan.

@@ -120,8 +120,10 @@ fi
 run_diagnostic_operation observe ''
 printf '%s\n' 'Preparing private staging; production application files are not being activated.'
 timeout --signal=TERM --kill-after=5s 60s "${SSH[@]}" "$DEST" "umask 077; mkdir -p -- '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; chmod 700 -- '$DEPLOY_PATH/.delivery' '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; mkdir -- '$REMOTE_STAGE'"
-printf '%s\n' 'Uploading the verified payload (maximum 15 minutes; idle transfer timeout 60 seconds).'
-timeout --signal=TERM --kill-after=5s 900s rsync -a --timeout=60 --no-owner --no-group --safe-links --protect-args -e "$RSYNC_RSH" -- "$PAYLOAD/" "$DEST:$REMOTE_STAGE/"
+printf '%s\n' 'Uploading the verified payload with compression, resumable partials and bounded transport retries.'
+# shellcheck source=transfer.sh
+source "$SCRIPT_DIR/transfer.sh"
+upload_verified_payload
 timeout --signal=TERM --kill-after=5s 120s rsync -a --timeout=60 --no-owner --no-group --safe-links --protect-args --include='/*.sh' --include='/*.php' --exclude='*' \
     -e "$RSYNC_RSH" -- "$SCRIPT_DIR/" "$DEST:$REMOTE_STAGE/control/"
 # Revalidate main and the very same CI run immediately before activation.

@@ -175,7 +175,7 @@ final class DeliveryDiagnostics
             $isTarget = in_array($this->purpose, ['recover', 'recover_guard'], true) && $id === $this->target;
             if (! is_file($stage.'/status.json')) {
                 if (file_exists($stage.'/supervisor.pid') || file_exists($stage.'/worker.log') || is_dir($stage.'/displaced')) { $this->reason('UNKNOWN', 'LAUNCHED_RELEASE_WITHOUT_JOURNAL'); }
-                $this->report['releases'][] = ['id' => $id, 'state' => 'NO_JOURNAL'];
+                $this->report['releases'][] = ['id' => $id, 'state' => 'NO_JOURNAL', 'transfer' => $this->transferState($stage)];
                 continue;
             }
             try {
@@ -215,6 +215,31 @@ final class DeliveryDiagnostics
                     if (! $isTarget) { $this->reason('NO-GO', 'POSSIBLE_PARTIAL_ACTIVATION'); }
                 }
             } catch (Throwable) { $this->reason('UNKNOWN', 'PRIVATE_JOURNAL_UNVERIFIED'); }
+        }
+    }
+
+    private function transferState(string $stage): array
+    {
+        // An unlaunched stage may contain an interrupted upload. Its completeness
+        // is information, never authorization to execute or reuse that release.
+        try {
+            $meta = $this->json($stage.'/metadata.json');
+            $manifest = $this->file($stage, 'FILES.sha256');
+            if (filesize($manifest) > 16777216 || ! hash_equals($meta['files_digest'] ?? '', hash_file('sha256', $manifest))) { throw new RuntimeException(); }
+            $lines = file($manifest, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (! $lines || count($lines) > 50000) { throw new RuntimeException(); }
+            $present = $verified = $bytes = 0;
+            foreach ($lines as $line) {
+                if (! preg_match('/\A([a-f0-9]{64})  (laravel|public-build|public-static)\/(.+)\z/', $line, $m)) { throw new RuntimeException(); }
+                try {
+                    $path = $this->file($stage, $m[2].'/'.$m[3]);
+                    $present++; $bytes += filesize($path);
+                    if (hash_equals($m[1], hash_file('sha256', $path))) { $verified++; }
+                } catch (Throwable) { /* Missing/unfinished files are expected here. */ }
+            }
+            return ['state' => $verified === count($lines) ? 'COMPLETE_UNLAUNCHED' : 'INCOMPLETE', 'expected_files' => count($lines), 'expected_payload_bytes' => is_int($meta['bytes'] ?? null) ? $meta['bytes'] : null, 'present_files' => $present, 'verified_files' => $verified, 'missing_or_invalid_files' => count($lines) - $verified, 'present_payload_bytes' => $bytes];
+        } catch (Throwable) {
+            return ['state' => 'UNVERIFIED', 'reason' => 'TRANSFER_METADATA_INCOMPLETE_OR_UNREADABLE'];
         }
     }
 
