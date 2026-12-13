@@ -281,6 +281,51 @@ check_quota_attestation
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("stream-ready", result.stdout)
 
+    def test_preflight_public_inventory_streams_current_previous_and_empty_lists(self):
+        source = (SCRIPTS / "preflight.sh").read_text(encoding="utf-8")
+        inventory = source[source.index("    public_list=$("):source.index("    stage_bytes=")]
+        self.assertNotIn("<(", inventory)
+        with tempfile.TemporaryDirectory(prefix="andalas-inventory-test-") as temp:
+            root = Path(temp)
+            write(root / "public-files.lst", "images/logo.png\nimages/retired.png\n")
+            for current, previous, expected in [
+                ("images/logo.png\nrobots.txt", True, ["images/logo.png", "images/retired.png", "robots.txt"]),
+                ("", False, []),
+            ]:
+                with self.subTest(current=current, previous=previous):
+                    program = r'''set -Eeuo pipefail
+STATE=$(cd "$1" && pwd -P)
+WEB=$STATE/missing-web
+if [[ $3 == false ]]; then STATE=$STATE/missing-state; fi
+CURRENT=$(printf '%s' "$2" | base64 -d)
+public_names() { if [[ -n $CURRENT ]]; then printf '%s\n' "$CURRENT"; fi; }
+validate_public_name() { printf '%s\n' "$1"; }
+die() { printf '%s\n' "$1" >&2; return 1; }
+''' + inventory
+                    encoded_current = base64.b64encode(current.encode()).decode()
+                    result = subprocess.run([BASH, "--noprofile", "--norc", "-s", "--", str(root), encoded_current, str(previous).lower()],
+                                            input=program, capture_output=True, text=True, encoding="utf-8")
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), expected)
+
+    def test_activation_rejects_failed_inventory_before_moving_files(self):
+        with tempfile.TemporaryDirectory(prefix="andalas-inventory-failure-") as temp:
+            root = Path(temp)
+            app, web, stage = fixture(root)
+            program = r'''set -Eeuo pipefail
+source "$1/deploy.sh"
+STAGE=$(cd "$2" && pwd -P)
+public_names() { return 9; }
+activate_release
+'''
+            result = subprocess.run([BASH, "--noprofile", "--norc", "-s", "--", str(SCRIPTS), str(stage)],
+                                    input=program, capture_output=True, text=True, encoding="utf-8")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Could not read the public asset inventory", result.stderr)
+            self.assertFalse((stage / "displaced").exists())
+            self.assertEqual((app / "app/version").read_text(), "old")
+            self.assertTrue((web / "build").is_dir())
+
     def simulate(self, failure):
         with tempfile.TemporaryDirectory(prefix="andalas-delivery-simulation-") as temp:
             root = Path(temp)

@@ -14,7 +14,7 @@ preflight() {
     [[ $CHECK_SESSION_PAGES == true || $CHECK_SESSION_PAGES == false ]] || { die 'Invalid optional HTTP session-check flag.'; return 1; }
     select_php "$WEB_PHP_VERSION"
     local command unit backup_bytes=0 stage_bytes margin required disk_bytes size name
-    local backup_entries=0 stage_entries entries inode_margin required_inodes disk_inodes fs_required fs_inodes
+    local backup_entries=0 stage_entries entries inode_margin required_inodes disk_inodes fs_required fs_inodes public_list
     for command in realpath rsync sha256sum cp mv diff cmp find sort xargs wc cut grep date stat du df flock curl base64 nohup timeout mktemp sleep; do
         command -v "$command" >/dev/null || { die "Required server tool unavailable: $command"; return 1; }
     done
@@ -35,7 +35,15 @@ preflight() {
     backup_bytes=$((backup_bytes + size))
     entries=$(find "$WEB/build" -printf '.' | wc -c)
     backup_entries=$((backup_entries + entries))
+    # Shared-hosting shells may not expose /dev/fd for process substitution.
+    # Capture first so a failed producer blocks delivery instead of being lost.
+    public_list=$(
+        public_names || exit 1
+        if [[ -f $STATE/public-files.lst ]]; then cat -- "$STATE/public-files.lst" || exit 1; fi
+    ) || { die 'Could not read the public asset inventory.'; return 1; }
+    public_list=$(printf '%s\n' "$public_list" | sort -u) || { die 'Could not sort the public asset inventory.'; return 1; }
     while IFS= read -r name; do
+        [[ -n $name ]] || continue
         validate_public_name "$name"
         if [[ -e $WEB/$name ]]; then
             [[ -f $WEB/$name ]] || { die 'Static public target is not a regular file.'; return 1; }
@@ -43,7 +51,7 @@ preflight() {
             backup_bytes=$((backup_bytes + size))
             backup_entries=$((backup_entries + 1))
         fi
-    done < <( { public_names; [[ ! -f $STATE/public-files.lst ]] || cat -- "$STATE/public-files.lst"; } | sort -u)
+    done <<< "$public_list"
     stage_bytes=$("$PHP_BIN" -r '$m=json_decode(base64_decode($argv[1],true),true,512,JSON_THROW_ON_ERROR);echo $m["bytes"];' "$METADATA_B64")
     [[ $stage_bytes =~ ^[1-9][0-9]+$ ]] || { die 'Invalid staging size.'; return 1; }
     margin=$(((stage_bytes + backup_bytes) / 4 + 67108864))
