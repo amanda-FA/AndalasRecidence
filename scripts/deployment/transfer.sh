@@ -16,7 +16,10 @@ upload_verified_payload() {
         remaining=$((deadline - SECONDS))
         if ((remaining <= 0)); then return 124; fi
         printf '[%s] Transfer attempt %s/3; %ss remaining; aggregate progress and final statistics follow.\n' "$(date -u +%FT%TZ)" "$attempt" "$remaining"
-        if timeout --signal=TERM --kill-after=5s "${remaining}s" rsync -a --compress --compress-level=3 \
+        # Reuse identical managed files from the live tree as COPY-only basis.
+        # --checksum handles checkout mtime differences; final SHA-256 is still
+        # mandatory. Never use --link-dest: activation must not share live inodes.
+        if timeout --signal=TERM --kill-after=5s "${remaining}s" rsync -a --checksum --copy-dest="$DEPLOY_PATH" --compress --compress-level=3 \
             --timeout=60 --partial-dir="$REMOTE_STAGE/.transfer-partials" --info=progress2,stats2 --outbuf=L \
             --no-owner --no-group --safe-links --protect-args -e "$RSYNC_RSH" -- "$PAYLOAD/" "$DEST:$REMOTE_STAGE/"; then
             printf '[%s] Payload transfer finished; server checksum and locked safety checks remain mandatory before activation.\n' "$(date -u +%FT%TZ)"
