@@ -48,7 +48,8 @@ jobs:
   deliver:
     runs-on: ubuntu-24.04
     environment: production
-    timeout-minutes: 45
+    # Assembly/upload plus the server's 30-minute deadline and 10-minute rollback grace.
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash

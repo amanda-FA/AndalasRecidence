@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 make_backup() {
-    local unit name
+    local unit name public_list
     BACKUP=$STATE/backups/$(date -u +%Y%m%dT%H%M%SZ)-$SHA-$RELEASE_ID
     [[ ! -e $BACKUP ]] || die 'Backup destination already exists.'
     mkdir -p -- "$BACKUP/laravel" "$BACKUP/public_html" "$BACKUP/state"
@@ -12,9 +12,18 @@ make_backup() {
     done
     cp -a -- "$WEB/build" "$BACKUP/public_html/build"
     diff -qr -- "$WEB/build" "$BACKUP/public_html/build" >/dev/null
-    { public_names; [[ ! -f $STATE/public-files.lst ]] || cat -- "$STATE/public-files.lst"; } | sort -u > "$BACKUP/public-targets.lst"
+    public_list=$(
+        public_names || exit 1
+        if [[ -f $STATE/public-files.lst ]]; then cat -- "$STATE/public-files.lst" || exit 1; fi
+    ) || { die 'Could not read the public backup inventory.'; return 1; }
+    if [[ -n $public_list ]]; then
+        printf '%s\n' "$public_list" | sort -u > "$BACKUP/public-targets.lst"
+    else
+        : > "$BACKUP/public-targets.lst"
+    fi
     : > "$BACKUP/missing-public.lst"
     while IFS= read -r name; do
+        [[ -n $name ]] || continue
         validate_public_name "$name"
         if [[ -e $WEB/$name ]]; then
             [[ -f $WEB/$name ]] || die 'Static backup target is not a regular file.'

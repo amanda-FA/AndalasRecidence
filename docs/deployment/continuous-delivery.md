@@ -1,6 +1,6 @@
 # Continuous Delivery Andalas Residence
 
-Implementasi ini hanya mendukung manual `workflow_dispatch` dari `main`. Default `dry_run=true`. CI yang ada tidak diubah. Review lokal belum membuktikan kompatibilitas Hostinger; tidak ada deployment, SSH, akses database produksi, commit, push, atau merge yang dilakukan selama review.
+Implementasi ini hanya mendukung manual `workflow_dispatch` dari `main`. Default `dry_run=true`. CI yang ada tidak diubah. Revisi lokal 13 Desember 2026 belum dideploy: koneksi SSH read-only mengalami timeout saat banner exchange. GET stateless `/up` dan manifest build production menghasilkan HTTP 200, tetapi tidak membuktikan deployment baru atau konsistensi seluruh aplikasi. Tidak ada deployment, akses langsung database production, commit, push, atau merge dalam investigasi ini.
 
 ## Keputusan final review
 
@@ -15,7 +15,7 @@ Implementasi ini hanya mendukung manual `workflow_dispatch` dari `main`. Default
 | API policy GitHub tidak selalu menyertakan jenis branch/tag | Sedang | Gate memeriksa satu pola tepat main dan menolak tag bila jenis dilaporkan. Jika jenis tidak tersedia, log menyatakan keterbatasan; owner wajib memverifikasi jenis BRANCH melalui Settings. Tidak menganggap field yang hilang sebagai bukti branch. |
 | Runtime/permission/tool Hostinger belum diuji | Tinggi, belum terbukti | Preflight menolak prasyarat yang tidak cocok. Wajib dry run terotorisasi dan uji operasional terkontrol sebelum klaim siap produksi. |
 
-## Fungsi 14 file
+## File implementasi
 
 | File | Fungsi |
 |---|---|
@@ -24,15 +24,20 @@ Implementasi ini hanya mendukung manual `workflow_dispatch` dari `main`. Default
 | `scripts/deployment/ci_gate.py` | Main SHA, CI sukses yang tepat, environment policy, input kuota, artifact/digest |
 | `scripts/deployment/payload.py` | Ekstraksi aman, allowlist source, vendor produksi, inventory/checksum |
 | `scripts/deployment/runner.sh` | SSH strict, preflight, dry run/upload, peluncuran dan monitor worker |
+| `scripts/deployment/monitor.sh` | Polling berbatas waktu, reconnect/backoff dan hasil UNKNOWN tanpa relaunch otomatis |
 | `scripts/deployment/common.sh` | Path tetap, layout, kuota, cache file, maintenance dan journal |
 | `scripts/deployment/preflight.sh` | Prasyarat server, platform, migration, kapasitas dan inode |
 | `scripts/deployment/read_only.php` | Environment/config consistency, PHP/extensions, transaksi SELECT read-only, bootstrap dan middleware /up |
 | `scripts/deployment/verify_files.php` | Checksum staging/live dan manifest/aset Vite |
 | `scripts/deployment/backup.sh` | Backup terverifikasi sebelum perubahan aplikasi |
 | `scripts/deployment/deploy.sh` | Worker, aktivasi, lock, status, failure trap, pemulihan manual |
+| `scripts/deployment/status.php` | Validasi identitas journal, observasi PID/start time, hasil tidak pasti tanpa false interrupted |
 | `scripts/deployment/rollback.sh` | Restore source/vendor/build/aset/state, cache dan health versi lama |
 | `scripts/deployment/health-check.sh` | /up, manifest/JS/CSS; homepage/login opt-in |
 | `scripts/deployment/tests/test_delivery.py` | Pengujian offline gate/artifact/filesystem, kegagalan, worker dan recovery |
+| `scripts/deployment/tests/test_runtime.py` | Lock Linux sebenarnya, startup/preflight/backup failure, status, timeout dan reconnect |
+| `scripts/deployment/tests/Dockerfile` | Linux PHP 8.3 terisolasi; image digest dan checksum actionlint dipin |
+| `scripts/deployment/tests/validate.sh` | Bash/PHP syntax, ShellCheck, actionlint, seluruh regression CD dan whitespace |
 
 Pemisahan ini menjaga Bash untuk filesystem/SSH, Python untuk API/ZIP di runner dan PHP untuk kompatibilitas Laravel/MySQL. Tidak menambahkan Python/Node pada hosting. Tidak ada konfigurasi database baru atau perubahan CI/migration/aplikasi.
 
@@ -74,7 +79,7 @@ PHP CLI yang dilaporkan adalah 8.2.36; alternatif 8.3 tersedia di `/opt/alt/php8
 
 Prasyarat yang belum dibuktikan melalui Hostinger:
 
-- PHP/Composer 2 entrypoint, rsync, flock, curl, GNU timeout/nohup dan coreutils GNU (termasuk realpath/stat/du/df/find/sort/xargs/sha256sum/base64), awk/grep dan permission yang diperlukan tersedia.
+- PHP/Composer 2 entrypoint, rsync, flock dengan `--conflict-exit-code`, curl, GNU timeout/nohup dan coreutils GNU (termasuk realpath/stat/du/df/find/sort/xargs/sha256sum/base64), awk/grep dan permission yang diperlukan tersedia. Kehadiran utilitas bukan bukti filesystem mendukung flock: kegagalan operasional lock tetap menghentikan worker sebelum aktivasi.
 - Root hanya `/home/u977213750/domains/andalasresidence.hannahguesthouse.id`, application `laravel`, web `public_html`, state `.delivery` privat di luar public_html. Root/managed unit kanonik tanpa symlink; semua unit aktivasi pada filesystem sama.
 - `public_html/index.php` mempertahankan `usePublicPath(__DIR__)`, autoload/bootstrap `../laravel/...` dan include `../laravel/storage/framework/maintenance.php` **sebelum autoload/bootstrap**. HTTP harus 503 setelah rendered maintenance. Script menolak ketidakcocokan dan tidak mengganti entrypoint otomatis.
 - `public_html/storage/gedung` tetap symlink ke `laravel/storage/app/public/gedung`. .env, APP_KEY, storage, .git, index.php, .htaccess dan konfigurasi Midtrans dipertahankan; fingerprint dibandingkan. File mode salinan memakai cp -a/rsync, direktori runtime harus tetap writable. Semantik permission/symlink Unix belum dibuktikan oleh simulasi Windows.
@@ -112,9 +117,21 @@ Aktivasi memerlukan persetujuan operasional terpisah, kuota baru dan dispatch dr
 
 Worker mengambil flock, mengulangi preflight, memeriksa checksum/platform staging dan menulis status.json atomik. Backup diverifikasi sebelum maintenance dan aktivasi. Rendered maintenance melindungi pergantian unit fixed-path yang **bukan atomic switch seluruh website**. Source/vendor/build dipindah, aset statis dipasang, hanya filename terkelola dari inventory lama yang boleh dihapus. Cache berbasis file dibangun; tidak menjalankan cache:clear/optimize:clear karena default cache store bisa database.
 
+Journal membedakan `acquiring_lock`, `lock_acquired`, `worker_preflight`, `preflight_verified`, `backing_up`, `backup_verified`, `maintenance`, `activating`, `rebuilding_cache`, `health_check`, dan `complete`. Setiap fase mencatat timestamp pada worker.log privat. Pada versi lama, `acquiring_lock` juga mencakup preflight kedua; log lama pada fase itu tidak membuktikan lock macet. Preflight kedua tetap memeriksa umur kuota maksimum 15 menit dan tidak dilewati.
+
+Lock memakai descriptor 9 dan `flock -n -E 75`: konflik menghasilkan kode 75, error lain dilaporkan terpisah. File dibuka append agar tidak ditruncate. File `deploy.lock` yang tertinggal tidak sama dengan lock aktif; lock dilepas setelah seluruh descriptor terkait ditutup. Proses anak dapat mewarisi descriptor. Jangan unlink lock: penggantian inode bisa mengizinkan dua deployment mengunci file berbeda.
+
+Worker tetap detached agar putusnya koneksi monitoring tidak langsung memotong pergantian source/vendor. Ini bukan jaminan terhadap batas resource atau penghentian oleh provider. Launch menunggu singkat journal awal; supervisor yang keluar sebelum journal menghasilkan kegagalan startup yang jelas. Kehadiran journal belum berarti deployment sukses. Tidak ada fallback otomatis ke foreground atau peluncuran kedua.
+
 Bootstrap/DB diperiksa sebelum up; sesudah up health HTTP dijalankan. Hanya keberhasilan semua tahap mencatat current.json dan inventory baru. .git/HEAD server dipertahankan, bukan penanda rilis aktif; jangan campur git pull/manual update pada direktori sama. current.json mencatat SHA/waktu/release id; identitas CI terverifikasi tersedia pada run GitHub.
 
-Runner memonitor hanya result/phase; tidak mengalirkan log privat server yang mungkin berisi detail runtime. Putus SSH, timeout/cancel runner tidak membatalkan worker yang sudah diluncurkan. Jangan dispatch baru sebelum status dan lock diperiksa. Workflow timeout 45 menit; monitor max 240 percobaan dengan sleep 10 detik plus waktu koneksi, sehingga workflow dapat berhenti lebih dahulu. Worker tetap mempunyai deadline server sendiri.
+Runner memonitor hanya result/phase; tidak mengalirkan log privat server yang mungkin berisi detail runtime. Putus SSH, timeout/cancel runner tidak membatalkan worker yang sudah diluncurkan. Jangan dispatch baru sebelum status dan lock diperiksa. Workflow timeout 90 menit memberi ruang untuk assembly/upload dan deadline server; bukan izin worker berjalan tanpa batas.
+
+SSH memakai host verification ketat, satu connection attempt, ConnectTimeout 15 detik dan keepalive 15 detik/4 kegagalan. Setiap status request dibatasi 35 detik dengan kill grace 5 detik. Monitor memakai deadline elapsed time 40 menit, jeda normal 10 detik, backoff 10/20/30 detik dan berhenti setelah enam kegagalan SSH/status berturut-turut dengan hasil UNKNOWN. Fase/heartbeat dicetak setidaknya setiap 60 detik ketika status dapat dibaca. Tidak ada relaunch/rollback otomatis dari monitor.
+
+Tahap runner juga dibatasi: preflight baca 10 menit, masing-masing preview dry run 5 menit, persiapan staging 60 detik, upload payload 15 menit, upload control 2 menit, dan permintaan launch 45 detik. Rsync memiliki idle timeout 60 detik. Timeout upload dapat meninggalkan staging parsial, tetapi worker belum diluncurkan dan aplikasi belum diaktifkan. Timeout launch berarti worker mungkin telah mulai; periksa journal/lock sebelum tindakan lain.
+
+`status.php` memvalidasi SHA/release/result/phase dan membaca start time PID bila `/proc` tersedia. PID hilang, digunakan ulang, zombie, atau tidak dapat diverifikasi menghasilkan UNKNOWN selama journal masih running; bukan terminal interrupted. Journal dibaca ulang sebelum melaporkan ketidakpastian agar terminal result yang baru ditulis dapat diamati. Hanya journal `succeeded complete` diterima sebagai sukses. PID check bukan kontrol concurrency; flock tetap mengendalikan aktivasi.
 
 ## Backup, rollback dan pemulihan manual
 
@@ -122,7 +139,60 @@ Backup di `.delivery/backups/<UTC>-<SHA>-<run>-<attempt>` berisi unit terdampak,
 
 Kegagalan setelah aktivasi menjalankan rollback: pasang kembali rendered maintenance dari snapshot privat (tetap dapat dipasang saat vendor rusak), verifikasi backup, siapkan recovery copy, simpan unit gagal, restore source/vendor/build/aset/state termasuk file baru/hilang. Bangun cache lama dan cek bootstrap/health. Up hanya menuju versi yang diverifikasi; jika health sesudah up gagal, pasang maintenance lagi. Rollback sukses tetap menghasilkan workflow gagal. Backup korup/restore gagal menghasilkan rollback_failed dan maintenance dipertahankan; jangan membuka aplikasi secara membabi buta.
 
-SIGKILL, reboot, disk/permission failure, deadline rollback habis dan gangguan hosting tidak dijamin tertangani trap. Worker menulis status.json dan worker.log privat. PID check membantu mendeteksi worker mati, bukan bukti anti-PID-reuse. Operator berwenang perlu memeriksa status, log, lock, backup COMPLETE/checksum dan kapasitas sebelum recovery. Jangan menghapus lock atau membunuh proses lain sembarangan.
+SIGKILL, reboot, disk/permission failure, deadline rollback habis dan gangguan hosting tidak dijamin tertangani trap. Worker menulis status.json dan worker.log privat; exit trap mencatat kode keluar apabila masih dapat berjalan. Operator berwenang perlu memeriksa status, log, proses, lock, backup COMPLETE/checksum dan kapasitas sebelum recovery. Jangan menghapus lock atau membunuh proses lain sembarangan.
+
+### Pemeriksaan read-only sebelum recovery
+
+Masuk menggunakan key yang sudah ada, IP/port sesuai hPanel dan host verification aktif. Timeout banner terjadi sebelum autentikasi: jangan membuat ulang key atau menghapus known_hosts sebagai solusi tanpa bukti.
+
+```powershell
+ssh -i "$env:USERPROFILE/.ssh/andalas_cd" -p 65002 `
+  -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes `
+  -o ConnectTimeout=15 -o ConnectionAttempts=1 `
+  u977213750@77.37.78.183
+```
+
+Di Bash server, pilih folder rilis gagal yang tepat. Run CI bukan run CD; RELEASE adalah `<run-id-CD>-<attempt>`.
+
+```bash
+BASE=/home/u977213750/domains/andalasresidence.hannahguesthouse.id
+SHA=0f44178ce0bdd8f8486f19bc74f64651444060a2
+STATE="$BASE/.delivery"
+find "$STATE/staging" -mindepth 1 -maxdepth 1 -type d -name "$SHA-*" -printf '%f\n'
+RELEASE='GANTI_DENGAN_RUN_ID_CD-ATTEMPT'
+STAGE="$STATE/staging/$SHA-$RELEASE"
+date -u
+cat -- "$STAGE/status.json"
+cat -- "$STAGE/supervisor.pid"
+tail -n 120 -- "$STAGE/worker.log"
+stat -- "$STATE/deploy.lock"
+ps -u "$(id -u)" -o pid,ppid,pgid,sid,stat,lstart,etime,comm
+if command -v lslocks >/dev/null 2>&1; then
+    lslocks -o PID,COMMAND,TYPE,MODE,PATH | grep -F -- "$STATE/deploy.lock"
+fi
+for name in down maintenance.php; do
+    path="$BASE/laravel/storage/framework/$name"
+    if [[ -e $path ]]; then stat -- "$path"; else printf 'Tidak ada: %s\n' "$path"; fi
+done
+if [[ -f $STATE/current.json ]]; then cat -- "$STATE/current.json"; fi
+df -PB1 -- "$BASE"
+df -Pi -- "$BASE"
+flock --version
+stat -f -c 'filesystem=%T' -- "$STATE"
+```
+
+Log tetap privat: jangan upload raw worker.log atau backup konfigurasi ke GitHub artifact. Tidak adanya hasil lslocks belum membuktikan lock bebas pada hosting yang membatasi visibilitas. Cocokkan worker_pid dan supervisor.pid dengan proses serta waktu mulai. `/proc/<worker_pid>/fd/9` dapat diperiksa dengan `ls -l` bila diizinkan. Bila SSH tetap timeout, minta Hostinger memeriksa layanan SSH, resource akun, dan proses akun; jangan memakai tombol penghentian seluruh proses atau mengulang deployment.
+
+| Kondisi terverifikasi | Tindakan |
+|---|---|
+| Worker hidup/progres berjalan | Pantau rilis yang sama; jangan deploy/recover lagi |
+| Worker/proses anak memegang lock | Identifikasi pemilik; jangan unlink lock atau kill massal |
+| Worker berhenti sebelum aktivasi, maintenance tidak aktif dan aplikasi sehat | Tidak perlu rollback; pertahankan evidence, perbaiki penyebab, minta persetujuan dispatch baru |
+| Hanya file lock tersisa tanpa pemegang yang terverifikasi | Biarkan file; tidak perlu dibersihkan |
+| Unknown atau visibilitas proses tidak memadai | Hentikan tindakan tulis; minta bukti/provider, bukan mengasumsikan worker mati |
+| Aktivasi parsial/rollback_failed dan backup valid | Periksa kapasitas, marker COMPLETE/checksum dan lock; lakukan recovery terotorisasi |
+
+Jika `backup` pada journal kosong, `--recover` ditolak: tidak ada backup rilis ini untuk dipulihkan. Journal fase lama acquiring_lock harus dibaca bersama worker.log untuk membedakan lock dan preflight kedua. Jangan membuka layanan dengan `artisan up` sebelum konsistensi rilis dibuktikan.
 
 Perintah berikut adalah **contoh prosedur**, tidak dijalankan selama review. Ganti SHA, RELEASE dengan rilis gagal dari private journal, dan PHP_MINOR sesuai web yang telah dikonfirmasi. Gunakan path absolut; jangan mengubah .env/database/entrypoint/symlink.
 
@@ -144,15 +214,36 @@ nohup timeout --signal=TERM --kill-after=600s 1800s \
 ## Validasi lokal
 
 ```text
-python -B -m unittest discover -s scripts/deployment/tests -v
-bash -n scripts/deployment/deploy.sh
-shellcheck -x -P scripts/deployment scripts/deployment/deploy.sh scripts/deployment/runner.sh
-actionlint -shellcheck= -pyflakes= .github/workflows/deploy.yml
+bash scripts/deployment/tests/validate.sh
+```
+
+Memerlukan Linux, PHP, Python 3, ShellCheck, actionlint, Git dan utilitas GNU. Test tanpa /dev/fd menggunakan chroot sintetis sehingga dijalankan sebagai root di container terisolasi, bukan sebagai root pada hosting. Windows tetap dapat menjalankan regression lintas platform; flock/chroot harus diuji pada Linux, bukan dianggap lulus karena diskip pada Windows.
+
+PowerShell, dari root proyek, menggunakan Docker Desktop Linux yang sudah berjalan:
+
+```powershell
+docker build -t andalas-cd-validation:local -f scripts/deployment/tests/Dockerfile scripts/deployment/tests
+$deliverySource = (Resolve-Path scripts/deployment).Path
+$workflowSource = (Resolve-Path .github/workflows).Path
+$gitSource = (Resolve-Path .git).Path
+docker run --rm --network none `
+  --mount "type=bind,source=$deliverySource,target=/workspace/scripts/deployment,readonly" `
+  --mount "type=bind,source=$workflowSource,target=/workspace/.github/workflows,readonly" `
+  --mount "type=bind,source=$gitSource,target=/workspace/.git,readonly" `
+  andalas-cd-validation:local bash -c 'git config --global --add safe.directory /workspace && bash scripts/deployment/tests/validate.sh'
 git diff --check
 ```
 
-ShellCheck dijalankan terpisah pada seluruh Bash termasuk library yang di-source. PHP diperiksa php -l, Python AST, YAML parsed dan tiap file baru/untracked diperiksa whitespace terpisah karena git diff --check saja mengabaikan untracked.
+Hanya kode CD, workflow dan metadata Git dipasang read-only; tidak memasang .env, aplikasi, key SSH, folder KNF atau database. Container validasi tanpa jaringan. Image resmi PHP dipin digest; binary actionlint diperiksa dengan SHA-256 rilis resminya. ShellCheck mengikuti entrypoint beserta seluruh library, tanpa menonaktifkan pemeriksaan script workflow actionlint. PHP memakai php -l. git diff --check host tetap diperlukan karena working tree lengkap tidak dipasang ke container.
 
-18 test awal dipertahankan dan diperluas. Ekspektasi maintenance pada skenario backup korup diperbaiki: kegagalan recovery harus mempertahankan maintenance, bukan memaksa membuka layanan gagal health. Skenario korup tetap menyebabkan kegagalan dan tidak mengklaim sukses. Regression mencakup input kuota/umur/identitas dispatch, environment policy, stateless health/opt-in, TERM rollback, pemulihan manual yang diulang dan worker bertahan terhadap HUP launcher. Test menggunakan TEMP synthetic files, mock GitHub/SSH/HTTP/DB, tanpa bootstrap Laravel atau koneksi hosting/DB. Aktivasi file, backup, checksum dan restore menggunakan implementasi sebenarnya. Hasil lokal tidak membuktikan permission/symlink/provider/timeout Hostinger nyata.
+Test sebelumnya dipertahankan dan diperluas. Regression mencakup input kuota/umur/identitas dispatch, environment policy, stateless health/opt-in, TERM rollback, pemulihan manual berulang, HUP launcher, startup tanpa journal, kegagalan preflight worker/backup, validasi journal, PID reuse/tidak dapat diverifikasi, timeout SSH, reconnect/backoff dan deadline. Linux menguji flock sebenarnya: contention, pelepasan lock, pemakaian ulang inode file lama, kegagalan utility/open file, serta worker end-to-end. Chroot tanpa /dev/fd maupun /proc menjalankan inventory, lock dan journal sebenarnya. Test menggunakan TEMP synthetic files, mock GitHub/SSH/HTTP/DB, tanpa bootstrap Laravel atau koneksi hosting/DB. Aktivasi file, backup, checksum dan restore memakai implementasi sebenarnya. Hasil lokal tidak membuktikan kebijakan resource/provider atau kondisi Hostinger aktual.
+
+Eksekusi final lokal: **49 test, seluruhnya OK, tanpa skip**, 6,853 detik, Linux PHP 8.3.37/Python 3.11.2. Bash/PHP syntax, ShellCheck 0.9.0, actionlint 1.7.12, Python AST dan whitespace CD lolos. Output aktual tersimpan lokal pada `docs/deployment/cd-validation-20261213-final.log`; file log diabaikan Git oleh aturan `*.log` yang sudah ada. Validasi host `git diff --check` juga lolos. Regression deadline yang sebelumnya tidak deterministik pada Windows telah diperbaiki untuk memeriksa batas maksimum pengamatan (SECONDS juga bertambah menurut wall time); pengujian Windows tersebut dijalankan ulang dan lolos.
+
+## Batas hasil investigasi 13 Desember 2026
+
+Koneksi SSH read-only lokal dengan key yang sudah ada gagal saat banner exchange, sebelum autentikasi. GET `/up` dan `/build/manifest.json` masing-masing HTTP 200 pada saat pemeriksaan. Ini menunjukkan kedua endpoint merespons, bukan bukti CD revisi ini berhasil, seluruh fitur normal, database tidak berubah, atau tidak ada worker tertinggal. Root cause server belum dapat ditentukan tanpa journal/log/proses. Revisi lokal harus melalui review/persetujuan commit/push, CI exact SHA sukses, dry run terotorisasi, pemeriksaan worker lama, lalu persetujuan deployment aktual. Tidak ada klaim Definition of Done production sebelum seluruh tahap itu terbukti.
 
 Referensi: [GitHub branch policy API](https://docs.github.com/en/rest/deployments/branch-policies), [GitHub environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments), [workflow runs API](https://docs.github.com/en/rest/actions/workflow-runs), [artifact API](https://docs.github.com/en/rest/actions/artifacts).
+
+Referensi operasional: [semantik flock dan keterbatasan filesystem](https://man7.org/linux/man-pages/man1/flock.1.html), [diagnostik SSH Hostinger](https://www.hostinger.com/support/5634587-how-to-solve-the-most-common-errors-in-ssh-at-hostinger/), [kapabilitas background process Hostinger](https://www.hostinger.com/support/which-server-capabilities-are-supported-at-hostinger/). Panduan provider bukan bukti konfigurasi aktual akun; konfirmasi operasional tetap diperlukan.

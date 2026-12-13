@@ -326,7 +326,7 @@ activate_release
             self.assertEqual((app / "app/version").read_text(), "old")
             self.assertTrue((web / "build").is_dir())
 
-    def simulate(self, failure):
+    def simulate(self, failure, worker=False):
         with tempfile.TemporaryDirectory(prefix="andalas-delivery-simulation-") as temp:
             root = Path(temp)
             app, web, stage = fixture(root)
@@ -373,6 +373,16 @@ mv() {
  command mv "$@"
 }
 deployment_main
+'''
+            if worker:
+                harness = harness.rsplit("deployment_main", 1)[0] + r'''
+# Use the actual worker entrypoint and actual Linux flock; only infrastructure
+# preflight/HTTP/cache remain the same synthetic fixtures used above.
+preflight
+init_paths() { preflight; }
+select_php() { PHP_BIN=$(command -v php); }
+unset -f flock
+worker_main "$ROOT" "$SHA" "$RELEASE_ID" "$METADATA_B64" 999999999 1234567890 8.2 999999 false
 '''
             script = root / "simulation.sh"
             write(script, harness)
@@ -527,7 +537,10 @@ export TEST_LOG=$RUNNER_TEMP/ssh-calls
 ssh() { cat >/dev/null; printf '%s\n' "$*" >> "$TEST_LOG"; }
 ssh-keygen() { return 0; }
 rsync() { [[ $* == *--dry-run* ]] || return 99; printf 'read-only synchronization plan\n'; }
-export -f ssh ssh-keygen rsync
+# Run mocked infrastructure through the production timeout wrapper, without
+# replacing the timeout/connection regression checks in test_runtime.py.
+timeout() { while [[ $1 == -* || $1 =~ ^[0-9]+s$ ]]; do shift; done; "$@"; }
+export -f ssh ssh-keygen rsync timeout
 bash "$2/runner.sh"
 ''')
             sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=SCRIPTS).decode().strip()

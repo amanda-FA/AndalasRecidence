@@ -51,6 +51,7 @@ if [[ $SSH_PORT == 22 ]]; then lookup=$SSH_HOST; else lookup=[$SSH_HOST]:$SSH_PO
 ssh-keygen -F "$lookup" -f "$KEY_DIR/known_hosts" >/dev/null || fail 'Verified known_hosts does not cover the selected host and port.'
 
 SSH=(ssh -i "$KEY_DIR/key" -p "$SSH_PORT" -o BatchMode=yes -o IdentitiesOnly=yes
+    -T -o ConnectionAttempts=1
     -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$KEY_DIR/known_hosts"
     -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 DEST=$SSH_USERNAME@$SSH_HOST
@@ -77,7 +78,8 @@ DELIVERY_BASH
     printf '\npreflight "$@"\n'
 }
 
-stream_preflight | "${SSH[@]}" "$DEST" "bash -s -- $ARGS"
+printf '%s\n' 'Running read-only server preflight (maximum 10 minutes).'
+stream_preflight | timeout --signal=TERM --kill-after=5s 600s "${SSH[@]}" "$DEST" "bash -s -- $ARGS"
 if [[ $DRY_RUN == true ]]; then
     for area in laravel public-build public-static; do
         case "$area" in
@@ -85,7 +87,7 @@ if [[ $DRY_RUN == true ]]; then
             public-build) target=$DEPLOY_PATH/public_html/build/ ;;
             public-static) target=$DEPLOY_PATH/public_html/ ;;
         esac
-        rsync -a --no-owner --no-group --dry-run --safe-links --protect-args --itemize-changes --stats \
+        timeout --signal=TERM --kill-after=5s 300s rsync -a --timeout=60 --no-owner --no-group --dry-run --safe-links --protect-args --itemize-changes --stats \
             -e "$RSYNC_RSH" -- "$PAYLOAD/$area/" "$DEST:$target" > "$RUNNER_TEMP/delivery-plan-$area.txt"
         printf '\nPlanned %s synchronization (preview plus statistics):\n' "$area"
         head -n 25 -- "$RUNNER_TEMP/delivery-plan-$area.txt"
@@ -95,33 +97,17 @@ if [[ $DRY_RUN == true ]]; then
     exit 0
 fi
 
-"${SSH[@]}" "$DEST" "umask 077; mkdir -p -- '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; chmod 700 -- '$DEPLOY_PATH/.delivery' '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; mkdir -- '$REMOTE_STAGE'"
-rsync -a --no-owner --no-group --safe-links --protect-args -e "$RSYNC_RSH" -- "$PAYLOAD/" "$DEST:$REMOTE_STAGE/"
-rsync -a --no-owner --no-group --safe-links --protect-args --include='/*.sh' --include='/*.php' --exclude='*' \
+printf '%s\n' 'Preparing private staging; production application files are not being activated.'
+timeout --signal=TERM --kill-after=5s 60s "${SSH[@]}" "$DEST" "umask 077; mkdir -p -- '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; chmod 700 -- '$DEPLOY_PATH/.delivery' '$DEPLOY_PATH/.delivery/staging' '$DEPLOY_PATH/.delivery/backups'; mkdir -- '$REMOTE_STAGE'"
+printf '%s\n' 'Uploading the verified payload (maximum 15 minutes; idle transfer timeout 60 seconds).'
+timeout --signal=TERM --kill-after=5s 900s rsync -a --timeout=60 --no-owner --no-group --safe-links --protect-args -e "$RSYNC_RSH" -- "$PAYLOAD/" "$DEST:$REMOTE_STAGE/"
+timeout --signal=TERM --kill-after=5s 120s rsync -a --timeout=60 --no-owner --no-group --safe-links --protect-args --include='/*.sh' --include='/*.php' --exclude='*' \
     -e "$RSYNC_RSH" -- "$SCRIPT_DIR/" "$DEST:$REMOTE_STAGE/control/"
 # Revalidate main and the very same CI run immediately before activation.
+printf '%s\n' 'Rechecking main and the exact successful CI run before requesting worker startup.'
 python3 "$SCRIPT_DIR/ci_gate.py" --run-id "$CI_RUN_ID"
 LAUNCH_REQUESTED=true
-"${SSH[@]}" "$DEST" "bash '$REMOTE_STAGE/control/deploy.sh' --launch $ARGS"
-for ((poll=0; poll<240; poll++)); do
-    if record=$("${SSH[@]}" "$DEST" "bash '$REMOTE_STAGE/control/deploy.sh' --status '$DEPLOY_PATH' '$GITHUB_SHA' '$RELEASE_ID'"); then
-        read -r result phase <<< "$record"
-        phase=${phase:-starting}
-        [[ $phase =~ ^[a-z_]+$ ]] || fail 'Invalid server phase in the private journal.'
-        if [[ ${last_phase:-} != "$phase" ]]; then
-            printf 'Server phase: %s\n' "$phase"
-            last_phase=$phase
-        fi
-        case "$result" in
-            succeeded) printf 'Server delivery verified for %s.\n' "$GITHUB_SHA"; exit 0 ;;
-            rolled_back) fail 'Activation failed; the server verified rollback to the previous release.' ;;
-            failed|rollback_failed|interrupted) fail 'Server worker failed or was interrupted; inspect its private journal and use the documented recovery procedure.' ;;
-            starting|running) : ;;
-            *) fail 'Unexpected server journal state; do not assume success or start a second deployment.' ;;
-        esac
-    else
-        printf '%s\n' 'Status connection unavailable; the detached worker continues independently.' >&2
-    fi
-    sleep 10
-done
-fail 'Monitoring deadline exceeded. Worker state must be checked on the server; no automatic relaunch was attempted.'
+timeout --signal=TERM --kill-after=5s 45s "${SSH[@]}" "$DEST" "bash '$REMOTE_STAGE/control/deploy.sh' --launch $ARGS"
+# shellcheck source=monitor.sh
+source "$SCRIPT_DIR/monitor.sh"
+monitor_delivery
