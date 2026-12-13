@@ -29,6 +29,7 @@ class RegistrationPeriodRequest extends FormRequest
             'status' => ['required', Rule::in(['dibuka', 'ditutup'])],
             'kategori_client' => ['required', 'array', 'min:1', 'max:2'],
             'kategori_client.*' => ['required', 'distinct', Rule::in(JenisClient::PERIOD_REQUIRED_CATEGORIES)],
+            'dokumen_kipk' => ['nullable', 'file', 'mimes:csv,txt', 'max:5120'],
         ];
     }
 
@@ -37,6 +38,8 @@ class RegistrationPeriodRequest extends FormRequest
         return [
             'tanggal_tutup.after_or_equal' => 'Tanggal tutup tidak boleh sebelum tanggal buka.',
             'kategori_client.required' => 'Pilih minimal satu kategori Client.',
+            'dokumen_kipk.mimes' => 'Dokumen daftar NIM KIP-K harus berformat CSV atau TXT.',
+            'dokumen_kipk.max' => 'Ukuran dokumen daftar NIM KIP-K maksimal 5 MB.',
         ];
     }
 }

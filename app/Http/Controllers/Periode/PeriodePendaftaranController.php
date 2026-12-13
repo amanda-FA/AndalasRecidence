@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Periode;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegistrationPeriodRequest;
+use App\Models\PenerimaKipkPeriode;
 use App\Models\PeriodePendaftaran;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PeriodePendaftaranController extends Controller
 {
@@ -97,7 +101,10 @@ class PeriodePendaftaranController extends Controller
 
     public function store(RegistrationPeriodRequest $request)
     {
-        PeriodePendaftaran::create($request->validated());
+        DB::transaction(function () use ($request) {
+            $periode = PeriodePendaftaran::create(Arr::except($request->validated(), ['dokumen_kipk']));
+            $this->syncKipkRecipients($periode, $request->file('dokumen_kipk'));
+        });
 
         return $this->saved($request, 'Periode pendaftaran berhasil ditambahkan.', 201);
     }
@@ -105,10 +112,58 @@ class PeriodePendaftaranController extends Controller
     public function update(RegistrationPeriodRequest $request, PeriodePendaftaran $periode)
     {
         DB::transaction(function () use ($request, $periode) {
-            PeriodePendaftaran::whereKey($periode->getKey())->lockForUpdate()->firstOrFail()->update($request->validated());
+            $record = PeriodePendaftaran::whereKey($periode->getKey())->lockForUpdate()->firstOrFail();
+            $record->update(Arr::except($request->validated(), ['dokumen_kipk']));
+            $this->syncKipkRecipients($record, $request->file('dokumen_kipk'));
         });
 
         return $this->saved($request, 'Periode pendaftaran berhasil diperbarui.');
+    }
+
+    private function syncKipkRecipients(PeriodePendaftaran $periode, ?UploadedFile $file): void
+    {
+        if (! $file) {
+            return;
+        }
+
+        $handle = fopen($file->getRealPath(), 'rb');
+        if (! $handle) {
+            throw ValidationException::withMessages(['dokumen_kipk' => 'File daftar NIM KIP-K tidak dapat dibaca.']);
+        }
+
+        $firstLine = fgets($handle);
+        rewind($handle);
+        $delimiter = ($firstLine !== false && substr_count($firstLine, ';') > substr_count($firstLine, ',')) ? ';' : ',';
+
+        $rows = [];
+        $now = now();
+        while (($cols = fgetcsv($handle, 0, $delimiter)) !== false) {
+            if (! $cols || count($cols) < 2) {
+                continue;
+            }
+            $nim = trim((string) preg_replace('/^\xEF\xBB\xBF/', '', $cols[0]));
+            $nama = trim((string) ($cols[1] ?? ''));
+            if ($nim === '' || strcasecmp($nim, 'nim') === 0) {
+                continue;
+            }
+            $rows[$nim] = [
+                'id_periode' => $periode->id_periode,
+                'nim' => $nim,
+                'nama' => $nama !== '' ? mb_substr($nama, 0, 150) : 'Mahasiswa KIP-K',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        fclose($handle);
+
+        if (empty($rows)) {
+            throw ValidationException::withMessages(['dokumen_kipk' => 'File CSV tidak berisi data NIM dan Nama yang valid.']);
+        }
+
+        PenerimaKipkPeriode::where('id_periode', $periode->id_periode)->delete();
+        foreach (array_chunk(array_values($rows), 500) as $chunk) {
+            PenerimaKipkPeriode::insert($chunk);
+        }
     }
 
     private function saved(Request $request, string $message, int $status = 200)

@@ -1,9 +1,9 @@
-function automaticEnd(start, unit) {
+function automaticEnd(start, unit, days = 1) {
     const [year, month, day] = start.split('-').map(Number);
     const date = new Date(Date.UTC(year, month - 1, day));
     if (!Number.isFinite(date.getTime())) return '';
     if (unit === 'hari') {
-        date.setUTCDate(day + 1);
+        date.setUTCDate(day + Math.max(1, Number(days) || 1));
     } else {
         date.setUTCDate(1);
         if (unit === 'bulan') date.setUTCMonth(month);
@@ -27,7 +27,7 @@ document.querySelectorAll('[data-registration-schedule]').forEach(form => {
     end.min = automaticEnd(start.value, 'hari');
     start.addEventListener('change', () => {
         if (!start.value) return;
-        end.value = automaticEnd(start.value, form.dataset.scheduleUnit);
+        end.value = automaticEnd(start.value, form.dataset.scheduleUnit, form.dataset.scheduleDays);
         end.min = automaticEnd(start.value, 'hari');
         requireAppliedDates();
     });

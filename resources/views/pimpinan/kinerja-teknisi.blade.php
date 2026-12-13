@@ -143,7 +143,7 @@
         </form>
 
         <div class="overflow-x-auto">
-            <table class="w-full min-w-[1100px] text-left text-body-md border-collapse">
+            <table class="w-full text-left text-body-md border-collapse">
                 <thead class="bg-surface-container-low text-on-surface-variant text-[11px] uppercase font-semibold">
                     <tr>
                         <th class="py-2.5 px-space-md">Nama Teknisi</th>

@@ -18,4 +18,7 @@ Route::middleware(['auth', 'role:Fasilitator'])
 
         Route::post('/verifikasi-checkout/{id}/tolak', [VerifikasiCheckoutController::class, 'tolak'])
             ->name('verifikasi-checkout.tolak');
+
+        Route::post('/verifikasi-checkout/{id}/terbitkan-surat', [VerifikasiCheckoutController::class, 'terbitkanSurat'])
+            ->name('verifikasi-checkout.terbitkan-surat');
     });

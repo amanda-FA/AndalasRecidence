@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\JenisClient;
 use App\Models\Pengguna;
+use App\Models\PeriodePendaftaran;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -99,7 +100,18 @@ class AuthController extends Controller
     // Menampilkan halaman registrasi
     public function showRegister()
     {
-        return view('auth.register');
+        $disabledCategories = collect(JenisClient::PERIOD_REQUIRED_CATEGORIES)
+            ->filter(fn (string $category) => ! PeriodePendaftaran::hasOpenPeriodForCategory($category))
+            ->values()
+            ->all();
+
+        return view('auth.register', [
+            'disabledCategories' => $disabledCategories,
+            'mabaNimPrefixes' => [
+                'kipk' => PeriodePendaftaran::expectedMabaNimPrefix('kipk'),
+                'reguler' => PeriodePendaftaran::expectedMabaNimPrefix('reguler'),
+            ],
+        ]);
     }
 
     // Memproses registrasi
@@ -116,9 +128,33 @@ class AuthController extends Controller
             'identity_number.regex' => 'NIM / nomor identitas hanya boleh berisi angka (0–9).',
             'identity_number.max' => 'NIM / nomor KTP tidak boleh lebih dari 16 digit.',
             'phone.regex' => 'Nomor WhatsApp harus terdiri dari 11–13 digit angka (0–9).',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
-        return DB::transaction(function () use ($data) {
+        $category = $data['applicant_category'] ?? 'reguler';
+        if (in_array($category, JenisClient::PERIOD_REQUIRED_CATEGORIES, true)) {
+            if (! PeriodePendaftaran::hasOpenPeriodForCategory($category)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'applicant_category' => 'Periode pendaftaran untuk kategori '.JenisClient::CATEGORIES[$category].' belum dibuka oleh Admin Layanan.',
+                ]);
+            }
+
+            $identityNumber = (string) ($data['identity_number'] ?? '');
+            if (! preg_match('/\A\d{10}\z/', $identityNumber)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'identity_number' => 'Pendaftar Mahasiswa Baru wajib menggunakan NIM 10 digit angka (tidak diperbolehkan menggunakan NIK KTP).',
+                ]);
+            }
+
+            $expectedPrefix = PeriodePendaftaran::expectedMabaNimPrefix($category);
+            if (! str_starts_with($identityNumber, $expectedPrefix)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'identity_number' => "NIM Mahasiswa Baru harus diawali {$expectedPrefix} sesuai tahun ajaran yang sedang berlangsung.",
+                ]);
+            }
+        }
+
+        return DB::transaction(function () use ($data, $category) {
             $clientRole = Role::firstOrCreate(['nama_role' => 'Client']);
 
             // Generate username unik dari bagian depan email
@@ -140,7 +176,18 @@ class AuthController extends Controller
                 'status_aktif' => 1,
             ]);
 
-            $category = $data['applicant_category'] ?? 'reguler';
+            if ($category === 'kipk' && filled($data['identity_number'] ?? null)) {
+                $openKipkPeriods = PeriodePendaftaran::forCategory('kipk')
+                    ->openToday()
+                    ->whereHas('kipkRecipients')
+                    ->get();
+
+                if ($openKipkPeriods->isNotEmpty() && ! $openKipkPeriods->contains(fn (PeriodePendaftaran $p) => $p->isNimEligibleForKipk($data['identity_number']))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'identity_number' => 'Pendaftaran akun KIP-K ditolak: NIM Anda tidak terdaftar sebagai penerima KIP-K pada periode aktif.',
+                    ]);
+                }
+            }
             $categoryLabel = JenisClient::CATEGORIES[$category];
             $jenisClient = JenisClient::firstOrCreate(['jenis' => $categoryLabel]);
 

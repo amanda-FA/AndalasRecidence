@@ -34,11 +34,19 @@ class CheckoutService
         $financial = $this->cekStatusFinansial($client, $placement);
         $checkout = $placement?->pengajuanCheckout;
         $active = $placement && $placement->status_penempatan === 'aktif' && ! $placement->tanggal_keluar;
-        $maySubmit = $active && (! $checkout || $checkout->isRejected());
+        $maySubmit = $active && ! $checkout;
+
+        $pesan = match (true) {
+            $checkout?->isRejected() => 'Pengajuan check-out ditolak. Segera temui Fasilitator untuk menyelesaikan administrasi.',
+            ! $active => 'Anda tidak memiliki penempatan kamar aktif.',
+            ! $financial['bebas_tunggakan'] => 'Selesaikan tagihan sebelum mengajukan check-out.',
+            $maySubmit => 'Pengajuan dapat dikirim untuk pemeriksaan GO.',
+            default => 'Pengajuan sedang diproses.',
+        };
 
         return ['eligible' => $maySubmit && $financial['bebas_tunggakan'], 'penempatan' => $placement, 'finansial' => $financial,
             'checkout_aktif' => $checkout, 'dapat_mengajukan' => $maySubmit,
-            'pesan' => ! $active ? 'Anda tidak memiliki penempatan kamar aktif.' : (! $financial['bebas_tunggakan'] ? 'Selesaikan tagihan sebelum mengajukan check-out.' : ($maySubmit ? 'Pengajuan dapat dikirim untuk pemeriksaan GO.' : 'Pengajuan sedang diproses.'))];
+            'pesan' => $pesan];
     }
 
     public function ajukanCheckout(Client $client, array $data): PengajuanCheckout
@@ -110,12 +118,51 @@ class CheckoutService
     public function tolakCheckout(PengajuanCheckout $checkout, string $reason, ?int $idFasilitator = null): void
     {
         DB::transaction(function () use ($checkout, $reason, $idFasilitator) {
+            $placement = $checkout->penempatanKamar;
+            $room = Kamar::whereKey($placement->id_kamar)->lockForUpdate()->firstOrFail();
+            $placement = PenempatanKamar::whereKey($placement->id_penempatan)->lockForUpdate()->firstOrFail();
             $checkout = PengajuanCheckout::whereKey($checkout->id_pengajuan)->lockForUpdate()->firstOrFail();
             if ($checkout->status_pengajuan !== PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN || $checkout->pengecekan?->status_verifikasi !== 'selesai') {
                 throw ValidationException::withMessages(['checkout' => 'Pengajuan belum siap diverifikasi atau sudah diproses.']);
             }
             $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_DITOLAK, 'alasan_penolakan' => $reason,
                 'id_fasilitator' => $idFasilitator ?? auth()->id(), 'tangal_verifikasi' => today('Asia/Jakarta')]);
+            if ($placement->status_penempatan === 'aktif' || ! $placement->tanggal_keluar) {
+                $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today('Asia/Jakarta')]);
+            }
+            $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->count();
+            $room->update(['status_kamar' => $count >= $room->kapasitas_bed ? 'penuh' : 'tersedia']);
+        }, 3);
+    }
+
+    public function terbitkanSuratCheckout(PengajuanCheckout $checkout, ?int $idFasilitator = null): array
+    {
+        return DB::transaction(function () use ($checkout, $idFasilitator) {
+            $placement = $checkout->penempatanKamar;
+            $record = PendaftaranHunian::whereKey($placement->id_pendaftaran)->lockForUpdate()->firstOrFail();
+            $room = Kamar::whereKey($placement->id_kamar)->lockForUpdate()->firstOrFail();
+            $placement = PenempatanKamar::whereKey($placement->id_penempatan)->lockForUpdate()->firstOrFail();
+            $checkout = PengajuanCheckout::whereKey($checkout->id_pengajuan)->lockForUpdate()->firstOrFail();
+            if ($checkout->isApproved()) {
+                return app(CheckoutLetterService::class)->issue($checkout);
+            }
+            if (! $checkout->isRejected() || $checkout->pengecekan?->status_verifikasi !== 'selesai') {
+                throw ValidationException::withMessages(['checkout' => 'Surat hanya dapat diterbitkan untuk pengajuan ditolak yang pemeriksaan GO-nya sudah selesai.']);
+            }
+            $record->pembayarans()->lockForUpdate()->get();
+            if (! app(PaymentClearanceService::class)->summary($record)['ready']) {
+                throw ValidationException::withMessages(['pembayaran' => 'Seluruh tagihan harus diselesaikan sebelum surat check-out diterbitkan.']);
+            }
+            if ($placement->status_penempatan === 'aktif' || ! $placement->tanggal_keluar) {
+                $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today('Asia/Jakarta')]);
+                $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->count();
+                $room->update(['status_kamar' => $count >= $room->kapasitas_bed ? 'penuh' : 'tersedia']);
+            }
+            $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_DISETUJUI, 'id_fasilitator' => $idFasilitator ?? auth()->id(),
+                'tangal_verifikasi' => today('Asia/Jakarta'), 'alasan_penolakan' => null]);
+            app(PaymentClearanceService::class)->sync($record);
+
+            return app(CheckoutLetterService::class)->issue($checkout);
         }, 3);
     }
 }

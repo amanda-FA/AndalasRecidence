@@ -33,6 +33,34 @@
     </header>
 
     @if ($aktif)
+        @php
+            $dueDate = $aktif['rencana_keluar_date'] ?? null;
+            $checkoutDue = $dueDate !== null && $dueDate <= ($today ?? today('Asia/Jakarta')->toDateString());
+            $checkoutOverdue = $dueDate !== null && $dueDate < ($today ?? today('Asia/Jakarta')->toDateString());
+            $hasPendingCheckout = (bool) ($aktif['has_pending_checkout'] ?? false);
+        @endphp
+        @if ($checkoutDue)
+            <div role="alert" class="rounded-2xl p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 {{ $checkoutOverdue ? 'bg-error-container text-on-error-container border-error/30' : 'bg-amber-50 text-amber-950 border-amber-300' }}">
+                <div class="flex items-start gap-3">
+                    <span class="material-symbols-outlined text-[24px] shrink-0 mt-0.5 {{ $checkoutOverdue ? 'text-error' : 'text-amber-700' }}" aria-hidden="true">{{ $checkoutOverdue ? 'error' : 'warning' }}</span>
+                    <div>
+                        <p class="font-semibold text-title-sm">{{ $checkoutOverdue ? 'Masa Hunian Telah Berakhir — Harus Check-out' : 'Hari Ini Jadwal Check-out Anda' }}</p>
+                        <p class="text-body-md mt-1">
+                            @if ($hasPendingCheckout)
+                                Masa hunian berakhir pada {{ $tanggal($dueDate) }}. Pengajuan check-out Anda sedang diproses, pantau progresnya di menu Check-out Asrama.
+                            @elseif ($checkoutOverdue)
+                                Masa hunian Anda telah berakhir pada {{ $tanggal($dueDate) }}. Anda harus segera check-out, silakan ajukan pengajuan check-out.
+                            @else
+                                Hari ini ({{ $tanggal($dueDate) }}) adalah tanggal rencana keluar Anda. Anda harus check-out, silakan ajukan pengajuan check-out.
+                            @endif
+                        </p>
+                    </div>
+                </div>
+                <a href="{{ route('checkout.index') }}" class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-label-md font-semibold shrink-0 {{ $checkoutOverdue ? 'bg-error text-on-error' : 'bg-amber-700 text-white' }}">
+                    {{ $hasPendingCheckout ? 'Pantau Check-out' : 'Ajukan Check-out' }}
+                </a>
+            </div>
+        @endif
         <section data-current-placement="{{ $aktif['id_penempatan'] }}" aria-labelledby="current-placement-title" class="rounded-2xl bg-surface-container-lowest border border-outline-variant/10 shadow-sm overflow-hidden min-w-0">
             <div class="relative isolate overflow-hidden bg-primary-container p-space-lg sm:p-space-xl text-on-primary">
                 <span class="material-symbols-outlined absolute -right-4 -bottom-8 text-[180px] text-white/[0.045] -z-10 pointer-events-none" aria-hidden="true">apartment</span>
@@ -41,9 +69,9 @@
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">home_pin</span>
                         Penempatan Saat Ini
                     </h2>
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-success-container px-3 py-1 text-[11px] font-semibold text-on-success-container">
+                    <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold {{ $checkoutDue ? ($checkoutOverdue ? 'bg-error-container text-on-error-container' : 'bg-amber-100 text-amber-900') : 'bg-success-container text-on-success-container' }}">
                         <span class="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true"></span>
-                        Sedang ditempati
+                        {{ $checkoutDue ? 'Harus Check-out' : 'Sedang ditempati' }}
                     </span>
                 </div>
                 <div class="flex items-center gap-4 sm:gap-5 mt-6">

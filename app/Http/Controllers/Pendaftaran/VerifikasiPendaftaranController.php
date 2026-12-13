@@ -128,8 +128,11 @@ class VerifikasiPendaftaranController extends Controller
         $input = $request->validate(['id_gedung' => ['nullable', 'integer', 'exists:gedung,id_gedung'], 'tanggal_masuk' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'], 'rencana_keluar' => ['nullable', 'date_format:Y-m-d', 'after:tanggal_masuk'], 'tersedia' => ['nullable', 'boolean']]);
         $start = $input['tanggal_masuk'] ?? ($pendaftaran->tanggal_masuk?->isToday() || $pendaftaran->tanggal_masuk?->isFuture() ? $pendaftaran->tanggal_masuk->toDateString() : today()->toDateString());
         $unit = $pendaftaran->tipeKamar?->satuan_tarif ?? 'tahun';
+        $bookedDays = ($pendaftaran->tanggal_masuk && $pendaftaran->rencana_keluar && $pendaftaran->rencana_keluar->gt($pendaftaran->tanggal_masuk))
+            ? max(1, (int) $pendaftaran->tanggal_masuk->startOfDay()->diffInDays($pendaftaran->rencana_keluar->startOfDay()))
+            : 1;
         $end = $input['rencana_keluar'] ?? ($start === $pendaftaran->tanggal_masuk?->toDateString() && $pendaftaran->rencana_keluar?->toDateString() > $start
-            ? $pendaftaran->rencana_keluar->toDateString() : app(HousingScheduleService::class)->endDate($start, $unit));
+            ? $pendaftaran->rencana_keluar->toDateString() : app(HousingScheduleService::class)->endDate($start, $unit, $bookedDays));
         $buildings = Gedung::whereIn('jenis_penghuni', $service->allowedBuildingTypes($pendaftaran->client))
             ->where(function ($q) use ($pendaftaran) {
                 $q->whereHas('eligibleJenisClients', fn ($jc) => $jc->where('jenis_client.id_jenis_client', $pendaftaran->client->id_jenis_client));
@@ -152,7 +155,7 @@ class VerifikasiPendaftaranController extends Controller
             $rooms = $rooms->filter(fn ($room) => count($room->available_beds) > 0);
         }
 
-        return view('verifikasi-pendaftaran.penempatan', ['registration' => $pendaftaran, 'buildings' => $buildings, 'building' => $building, 'groups' => $rooms->groupBy('id_tipeKamar'), 'start' => $start, 'end' => $end, 'scheduleUnit' => $unit,
+        return view('verifikasi-pendaftaran.penempatan', ['registration' => $pendaftaran, 'buildings' => $buildings, 'building' => $building, 'groups' => $rooms->groupBy('id_tipeKamar'), 'start' => $start, 'end' => $end, 'scheduleUnit' => $unit, 'scheduleDays' => $bookedDays,
             'hasAvailableBed' => $rooms->contains(fn ($room) => count($room->available_beds) > 0),
         ]);
     }

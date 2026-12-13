@@ -218,7 +218,7 @@
         <div data-table-results>@include('periode._table')</div>
     </section>
     <dialog id="periode-dialog" data-editor class="app-dialog management-dialog rounded-2xl bg-white text-on-surface shadow-2xl" aria-labelledby="periode-dialog-title" aria-describedby="periode-dialog-description">
-        <form data-editor-form data-store-url="{{ route('periode.store') }}" method="POST" action="{{ route('periode.store') }}" class="flex flex-col max-h-[90dvh]">
+        <form data-editor-form data-store-url="{{ route('periode.store') }}" method="POST" action="{{ route('periode.store') }}" enctype="multipart/form-data" class="flex flex-col max-h-[90dvh]">
             @csrf
             <header class="flex items-start justify-between gap-4 p-space-lg border-b border-surface-container shrink-0">
                 <div><p class="text-[11px] uppercase tracking-widest font-medium text-secondary mb-2">Pendaftaran Hunian</p><h2 id="periode-dialog-title" data-editor-title data-create-title="Tambah Periode Pendaftaran" data-edit-title="Edit Periode Pendaftaran" class="font-headline-sm text-headline-sm text-primary">Tambah Periode Pendaftaran</h2><p id="periode-dialog-description" class="text-caption-sm text-on-surface-variant mt-1.5">Atur tahun akademik, jadwal, dan kategori penerimaan penghuni.</p></div>
@@ -234,6 +234,14 @@
                 <div><label for="tanggal_buka" class="block mb-2">Tanggal Buka</label><input id="tanggal_buka" name="tanggal_buka" type="date" required class="{{ $input }}"></div>
                 <div><label for="tanggal_tutup" class="block mb-2">Tanggal Tutup</label><input id="tanggal_tutup" name="tanggal_tutup" type="date" required class="{{ $input }}"></div>
                 <fieldset class="sm:col-span-2"><legend class="font-label-md mb-3">Kategori Client</legend><div class="flex flex-wrap gap-4">@foreach (\App\Models\JenisClient::PERIOD_REQUIRED_CATEGORIES as $category)<label class="inline-flex items-center gap-2"><input type="checkbox" name="kategori_client[]" value="{{ $category }}" checked class="w-4 h-4 accent-secondary">{{ \App\Models\JenisClient::CATEGORIES[$category] }}</label>@endforeach</div></fieldset>
+                <div class="sm:col-span-2">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <label for="dokumen_kipk" class="font-label-md">Daftar NIM Penerima KIP-K (CSV)</label>
+                        <a href="{{ asset('samples/daftar_nim_kipk_dummy.csv') }}" download class="text-caption-sm font-medium text-secondary hover:underline">Unduh Contoh CSV (30 baris)</a>
+                    </div>
+                    <input id="dokumen_kipk" name="dokumen_kipk" type="file" accept=".csv,.txt" class="{{ $input }} file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-secondary file:text-on-secondary file:font-label-md file:cursor-pointer">
+                    <p class="text-caption-sm text-on-surface-variant mt-1.5">Format kolom: <code>nim,nama</code>. Jika diunggah, sistem otomatis menolak pendaftar KIP-K yang NIM-nya tidak ada dalam daftar ini.</p>
+                </div>
             </div>
             <p class="bg-surface-container-low rounded-xl p-4 text-caption-sm text-on-surface-variant">Status Dibuka hanya menerima pendaftaran kategori yang dipilih selama rentang tanggal pendaftaran. Kategori lain dapat mendaftar tanpa periode.</p>
             </div>

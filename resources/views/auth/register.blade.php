@@ -44,7 +44,15 @@
                     @csrf
 
                     {{-- Kategori Pendaftar --}}
-                    @php $selectedCategory = old('applicant_category', 'reguler'); @endphp
+                    @php
+                        $disabledCategories = $disabledCategories ?? [];
+                        $availableCategories = array_values(array_diff(array_keys(\App\Models\JenisClient::CATEGORIES), $disabledCategories));
+                        $defaultCategory = in_array('reguler', $availableCategories, true) ? 'reguler' : ($availableCategories[0] ?? 's1_non_maba');
+                        $selectedCategory = old('applicant_category', $defaultCategory);
+                        if (in_array($selectedCategory, $disabledCategories, true)) {
+                            $selectedCategory = $defaultCategory;
+                        }
+                    @endphp
                     <div class="space-y-2 pb-space-xs">
                         <div class="flex items-center justify-between">
                             <label class="block font-label-md text-label-md text-primary">Kategori Pendaftar / Klien Hunian <span class="text-error">*</span></label>
@@ -54,13 +62,14 @@
                             @foreach (\App\Models\JenisClient::CATEGORIES as $code => $name)
                                 @php
                                     $adminPlacement = in_array($code, \App\Models\JenisClient::ADMIN_PLACEMENT_CATEGORIES, true);
+                                    $isDisabled = in_array($code, $disabledCategories, true);
                                 @endphp
-                                <label class="category-card relative flex flex-col gap-2 p-space-sm rounded-xl border {{ $selectedCategory === $code ? 'border-secondary bg-surface-container-low shadow-sm' : 'border-outline-variant bg-surface-container-lowest' }} hover:border-secondary cursor-pointer transition-all last:sm:col-span-2">
+                                <label class="category-card relative flex flex-col gap-2 p-space-sm rounded-xl border {{ $isDisabled ? 'border-outline-variant/60 bg-surface-container opacity-60 cursor-not-allowed' : ($selectedCategory === $code ? 'border-secondary bg-surface-container-low shadow-sm hover:border-secondary cursor-pointer' : 'border-outline-variant bg-surface-container-lowest hover:border-secondary cursor-pointer') }} transition-all last:sm:col-span-2">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="font-title-md text-[14px] text-primary font-semibold">{{ $name }}</span>
-                                        <input @checked($selectedCategory === $code) class="h-4 w-4 shrink-0 text-secondary focus:ring-secondary" name="applicant_category" type="radio" value="{{ $code }}" required>
+                                        <input @checked(! $isDisabled && $selectedCategory === $code) @disabled($isDisabled) class="h-4 w-4 shrink-0 text-secondary focus:ring-secondary disabled:cursor-not-allowed" name="applicant_category" type="radio" value="{{ $code }}" required>
                                     </div>
-                                    <p class="font-caption-sm text-caption-sm text-on-surface-variant">{{ $adminPlacement ? 'Ditempatkan Admin Layanan' : 'Dapat memilih gedung dan kamar' }}</p>
+                                    <p class="font-caption-sm text-caption-sm {{ $isDisabled ? 'text-error' : 'text-on-surface-variant' }}">{{ $isDisabled ? 'Periode pendaftaran belum dibuka' : ($adminPlacement ? 'Ditempatkan Admin Layanan' : 'Dapat memilih gedung dan kamar') }}</p>
                                 </label>
                             @endforeach
                         </div>
@@ -81,25 +90,37 @@
                     </div>
 
                     {{-- NIM / KTP --}}
+                    @php
+                        $mabaNimPrefixes = $mabaNimPrefixes ?? [
+                            'kipk' => \App\Models\PeriodePendaftaran::expectedMabaNimPrefix('kipk'),
+                            'reguler' => \App\Models\PeriodePendaftaran::expectedMabaNimPrefix('reguler'),
+                        ];
+                        $isMabaSelected = in_array($selectedCategory, \App\Models\JenisClient::PERIOD_REQUIRED_CATEGORIES, true);
+                        $activeMabaPrefix = $mabaNimPrefixes[$selectedCategory] ?? $mabaNimPrefixes['reguler'];
+                    @endphp
                     <div class="space-y-1">
                         <div class="flex items-center justify-between">
                             <label class="font-label-md text-label-md text-primary" for="reg-identifier">
-                                Nomor Induk Mahasiswa (NIM) / Nomor KTP <span class="text-error">*</span>
+                                <span id="reg-identifier-label">{{ $isMabaSelected ? 'Nomor Induk Mahasiswa (NIM)' : 'Nomor Induk Mahasiswa (NIM) / Nomor KTP' }}</span> <span class="text-error">*</span>
                             </label>
                             <div class="group relative flex items-center cursor-pointer">
                                 <span class="material-symbols-outlined text-outline text-[16px] hover:text-secondary">help</span>
-                                <div class="absolute right-0 bottom-full mb-1 hidden group-hover:block w-64 p-2 bg-inverse-surface text-inverse-on-surface rounded-lg shadow-lg font-caption-sm text-caption-sm z-30">
-                                    Gunakan No. KTP/NIK jika Anda mahasiswa baru yang belum mendapatkan nomor induk mahasiswa resmi.
+                                <div id="reg-identifier-tooltip" class="absolute right-0 bottom-full mb-1 hidden group-hover:block w-64 p-2 bg-inverse-surface text-inverse-on-surface rounded-lg shadow-lg font-caption-sm text-caption-sm z-30">
+                                    {{ $isMabaSelected ? "Khusus Mahasiswa Baru wajib menggunakan NIM 10 digit dengan awalan {$activeMabaPrefix} (tidak diperbolehkan menggunakan NIK)." : 'Gunakan No. KTP/NIK jika Anda bukan mahasiswa atau belum memiliki NIM.' }}
                                 </div>
                             </div>
                         </div>
                         <input class="w-full bg-surface-container-lowest border border-outline-variant/50 text-primary placeholder:text-outline/70 font-body-md text-body-md rounded-lg py-3 px-4 shadow-sm focus:outline-none focus:ring-2 focus:ring-secondary transition-all font-mono"
                                id="reg-identifier"
-                               name="identity_number" data-digits inputmode="numeric" pattern="[0-9]{1,16}" maxlength="16" title="NIM / nomor KTP maksimal 16 digit angka (0-9)."
+                               name="identity_number" data-digits inputmode="numeric"
+                               pattern="{{ $isMabaSelected ? $activeMabaPrefix . '[0-9]{8}' : '[0-9]{1,16}' }}"
+                               maxlength="{{ $isMabaSelected ? 10 : 16 }}"
+                               title="{{ $isMabaSelected ? "NIM Mahasiswa Baru harus 10 digit angka dan diawali {$activeMabaPrefix}." : 'NIM / nomor KTP maksimal 16 digit angka (0-9).' }}"
                                value="{{ old('identity_number') }}"
-                               placeholder="Contoh: 2411521008 atau 16 digit NIK KTP"
+                               placeholder="{{ $isMabaSelected ? "Contoh: {$activeMabaPrefix}11521008" : 'Contoh: 2411521008 atau 16 digit NIK KTP' }}"
                                required
                                type="text">
+                        <p id="reg-identifier-hint" class="font-caption-sm text-caption-sm text-on-surface-variant {{ $isMabaSelected ? '' : 'hidden' }}">Khusus pendaftar Mahasiswa Baru wajib mengisi NIM 10 digit berawalan <span id="reg-identifier-prefix" class="font-semibold text-primary">{{ $activeMabaPrefix }}</span> (bukan NIK KTP).</p>
                     </div>
 
                     {{-- Email --}}
@@ -212,10 +233,47 @@
 
 @push('scripts')
 <script>
+    const mabaNimPrefixes = @json($mabaNimPrefixes);
+
+    function syncIdentityFieldByCategory(category) {
+        const input = document.getElementById('reg-identifier');
+        const label = document.getElementById('reg-identifier-label');
+        const tooltip = document.getElementById('reg-identifier-tooltip');
+        const hint = document.getElementById('reg-identifier-hint');
+        const prefixText = document.getElementById('reg-identifier-prefix');
+        if (!input || !label) return;
+
+        const isMaba = Object.prototype.hasOwnProperty.call(mabaNimPrefixes, category);
+        if (isMaba) {
+            const prefix = mabaNimPrefixes[category];
+            label.textContent = 'Nomor Induk Mahasiswa (NIM)';
+            input.maxLength = 10;
+            input.pattern = prefix + '[0-9]{8}';
+            input.title = `NIM Mahasiswa Baru harus 10 digit angka dan diawali ${prefix}.`;
+            input.placeholder = `Contoh: ${prefix}11521008`;
+            if (input.value.length > 10) {
+                input.value = input.value.slice(0, 10);
+            }
+            if (tooltip) tooltip.textContent = `Khusus Mahasiswa Baru wajib menggunakan NIM 10 digit dengan awalan ${prefix} (tidak diperbolehkan menggunakan NIK).`;
+            if (prefixText) prefixText.textContent = prefix;
+            if (hint) hint.classList.remove('hidden');
+        } else {
+            label.textContent = 'Nomor Induk Mahasiswa (NIM) / Nomor KTP';
+            input.maxLength = 16;
+            input.pattern = '[0-9]{1,16}';
+            input.title = 'NIM / nomor KTP maksimal 16 digit angka (0-9).';
+            input.placeholder = 'Contoh: 2411521008 atau 16 digit NIK KTP';
+            if (tooltip) tooltip.textContent = 'Gunakan No. KTP/NIK jika Anda bukan mahasiswa atau belum memiliki NIM.';
+            if (hint) hint.classList.add('hidden');
+        }
+    }
+
     // Highlight selected radio card
     document.querySelectorAll('input[name="applicant_category"]').forEach(radio => {
         radio.addEventListener('change', function () {
             document.querySelectorAll('.category-card').forEach(card => {
+                const input = card.querySelector('input[name="applicant_category"]');
+                if (input && input.disabled) return;
                 card.classList.remove('border-secondary', 'bg-surface-container-low', 'shadow-sm');
                 card.classList.add('border-outline-variant', 'bg-surface-container-lowest');
             });
@@ -224,6 +282,7 @@
                 parent.classList.add('border-secondary', 'bg-surface-container-low', 'shadow-sm');
                 parent.classList.remove('border-outline-variant', 'bg-surface-container-lowest');
             }
+            syncIdentityFieldByCategory(this.value);
         });
     });
 

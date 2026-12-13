@@ -4,7 +4,7 @@
         <span class="rounded-full px-3 py-2 text-caption-sm font-semibold {{ $clearance['ready'] ? 'bg-success-container text-success' : 'bg-surface-container-low text-secondary' }}">{{ $clearance['sandbox'] ? 'Pembayaran Selesai' : $clearance['label'] }}</span>
     </header>
     @if ($clearance['bills']->isNotEmpty())
-    <div class="overflow-x-auto"><table class="w-full min-w-[900px] text-left">
+    <div class="overflow-x-auto"><table class="w-full text-left">
         <thead class="bg-surface-container-low text-caption-sm text-on-surface-variant"><tr>@foreach (['Nomor Tagihan', 'Tanggal Pembayaran', 'Jumlah Tagihan', 'Jumlah Pembayaran', 'Status', 'Dokumen Pembayaran'] as $heading)<th scope="col" class="p-4 {{ $loop->last ? 'text-right' : '' }}">{{ $heading }}</th>@endforeach</tr></thead>
         <tbody class="divide-y divide-surface-container">
         @forelse ($clearance['bills'] as $bill)

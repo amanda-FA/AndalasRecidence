@@ -7,13 +7,13 @@
     @if ($errors->any())<div class="rounded-xl bg-error-container text-on-error-container p-4" role="alert">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
     <section class="bg-white rounded-2xl border border-outline-variant/20 p-6">
         <h2 class="font-title-md text-primary mb-5">1. Atur Periode Hunian</h2>
-        <form method="GET" data-registration-schedule data-schedule-unit="{{ $scheduleUnit }}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
+        <form method="GET" data-registration-schedule data-schedule-unit="{{ $scheduleUnit }}" data-schedule-days="{{ $scheduleDays ?? 1 }}" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-end">
             <div><label for="tanggal_masuk" class="block text-caption-sm mb-2">Tanggal Masuk (Check-in)</label><input type="date" id="tanggal_masuk" name="tanggal_masuk" value="{{ $start }}" required min="{{ today()->toDateString() }}" class="w-full rounded-xl border border-outline-variant/40 p-3"></div>
             <div><label for="rencana_keluar" class="block text-caption-sm mb-2">Tanggal Keluar (Check-out)</label><input type="date" id="rencana_keluar" name="rencana_keluar" value="{{ $end }}" required class="w-full rounded-xl border border-outline-variant/40 p-3"></div>
             <div><label for="id_gedung" class="block text-caption-sm mb-2">Gedung</label><select id="id_gedung" name="id_gedung" required class="w-full rounded-xl border border-outline-variant/40 p-3">@forelse ($buildings as $item)<option value="{{ $item->id_gedung }}" @selected($building?->id_gedung === $item->id_gedung)>{{ $item->nama_gedung }}</option>@empty<option value="">Belum ada gedung yang sesuai</option>@endforelse</select></div>
             <div class="flex flex-wrap items-center gap-3"><label class="text-caption-sm"><input type="checkbox" name="tersedia" value="1" @checked(request()->boolean('tersedia'))> Hanya tersedia</label><button class="bg-secondary text-white rounded-xl px-4 py-3 font-semibold cursor-pointer">Terapkan</button></div>
         </form>
-        <p class="text-caption-sm text-on-surface-variant mt-4">Tanggal keluar otomatis dihitung satu {{ $scheduleUnit }} dari tanggal masuk dan tetap dapat diedit. Klik Terapkan setelah mengubah tanggal untuk memperbarui ketersediaan bed. Gedung dan tipe mengikuti pilihan Client untuk kategori mandiri. Seluruh pilihan disaring berdasarkan jenis kelamin dan kategori Client.</p>
+        <p class="text-caption-sm text-on-surface-variant mt-4">Tanggal keluar otomatis dihitung {{ $scheduleUnit === 'hari' ? ($scheduleDays ?? 1) . ' hari' : 'satu ' . $scheduleUnit }} dari tanggal masuk dan tetap dapat diedit. Klik Terapkan setelah mengubah tanggal untuk memperbarui ketersediaan bed. Gedung dan tipe mengikuti pilihan Client untuk kategori mandiri. Seluruh pilihan disaring berdasarkan jenis kelamin dan kategori Client.</p>
     </section>
     <form method="POST" data-registration-assignment action="{{ route('verifikasi-pendaftaran.assign',$registration) }}" class="space-y-6">
         @csrf

@@ -348,6 +348,81 @@
                             </div>
                         </div>
                     @endif
+
+                    {{-- Perkiraan Tanggal Masuk & Durasi Harian --}}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-surface-container">
+                        <div>
+                            <label for="tanggal_masuk" class="block font-label-md text-label-md mb-2">
+                                {{ $bolehMemilihTipe ? 'Rencana / Perkiraan Tanggal Masuk' : 'Perkiraan Tanggal Masuk' }} <span class="text-error">*</span>
+                            </label>
+                            <input id="tanggal_masuk"
+                                   name="tanggal_masuk"
+                                   type="date"
+                                   min="{{ today()->toDateString() }}"
+                                   value="{{ old('tanggal_masuk', today()->toDateString()) }}"
+                                   required
+                                   class="{{ $inputClass }}">
+                            <p class="text-caption-sm text-on-surface-variant mt-1">
+                                Pilih perkiraan tanggal mulai menempati asrama.
+                            </p>
+                        </div>
+
+                        @if ($bolehMemilihTipe)
+                            <div id="durasi-hari-wrap" class="hidden">
+                                <label for="durasi_hari" class="block font-label-md text-label-md mb-2">
+                                    Durasi Menginap (Hari) <span class="text-error">*</span>
+                                </label>
+                                <input id="durasi_hari"
+                                       name="durasi_hari"
+                                       type="number"
+                                       min="1"
+                                       max="365"
+                                       value="{{ old('durasi_hari', 1) }}"
+                                       disabled
+                                       class="{{ $inputClass }}">
+                                <p id="estimasi-harian" class="text-caption-sm text-secondary font-medium mt-1"></p>
+                            </div>
+                        @endif
+                    </div>
+
+                    @if ($bolehMemilihTipe)
+                        <div id="kalender-harian-wrap" class="hidden cal-card select-none">
+                            <div class="cal-header">
+                                <div>
+                                    <p class="font-label-md text-label-md text-primary" style="margin:0;">Pilih Rentang Tanggal</p>
+                                    <p class="text-caption-sm text-on-surface-variant" style="margin:2px 0 0;">Seret (drag) atau klik tanggal masuk &amp; keluar</p>
+                                </div>
+                            </div>
+
+                            <div class="cal-nav">
+                                <button type="button" id="cal-prev" class="cal-nav-btn" aria-label="Bulan sebelumnya">
+                                    <span class="material-symbols-outlined text-[18px]">chevron_left</span>
+                                </button>
+                                <div class="cal-selects">
+                                    <select id="cal-month-select" class="cal-select">
+                                        @foreach (['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as $idx => $namaBulan)
+                                            <option value="{{ $idx }}">{{ $namaBulan }}</option>
+                                        @endforeach
+                                    </select>
+                                    <select id="cal-year-select" class="cal-select">
+                                        @for ($y = (int) today()->year; $y <= (int) today()->year + 2; $y++)
+                                            <option value="{{ $y }}">{{ $y }}</option>
+                                        @endfor
+                                    </select>
+                                </div>
+                                <button type="button" id="cal-next" class="cal-nav-btn" aria-label="Bulan berikutnya">
+                                    <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+                                </button>
+                            </div>
+
+                            <div class="cal-weekdays">
+                                <span>Min</span><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span>
+                            </div>
+                            <div id="cal-grid" class="cal-grid"></div>
+
+                            <div id="cal-range-info" class="cal-footer"></div>
+                        </div>
+                    @endif
                 </div>
             </section>
 
@@ -523,12 +598,158 @@
 </div>
 @endsection
 
+@push('styles')
+<style>
+    .cal-card {
+        max-width: 380px;
+        background: #ffffff;
+        border: 1px solid #dde1ff;
+        border-radius: 16px;
+        padding: 18px;
+        box-shadow: 0 2px 12px rgba(18, 32, 86, 0.06);
+    }
+    .cal-header {
+        margin-bottom: 12px;
+    }
+    .cal-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+    .cal-selects {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .cal-select {
+        background: #f3f2ff;
+        color: #000a39;
+        border: none;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        outline: none;
+    }
+    .cal-nav-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #f3f2ff;
+        color: #000a39;
+        border: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
+    .cal-nav-btn:hover, .cal-select:hover {
+        background: #e5e7ff;
+    }
+    .cal-weekdays, .cal-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .cal-weekdays {
+        text-align: center;
+        font-size: 12px;
+        font-weight: 600;
+        color: #767680;
+        margin-bottom: 6px;
+    }
+    .cal-grid {
+        row-gap: 4px;
+    }
+    .cal-day {
+        height: 36px;
+        width: 100%;
+        border: none;
+        background: transparent;
+        font-size: 13px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background-color 0.12s ease;
+    }
+    .cal-day--normal {
+        color: #151a32;
+        border-radius: 9999px;
+        cursor: pointer;
+    }
+    .cal-day--normal:hover {
+        background: #ececff;
+    }
+    .cal-day--today {
+        box-shadow: inset 0 0 0 1.5px #4750c7;
+        font-weight: 700;
+    }
+    .cal-day--disabled {
+        color: #c6c5d1;
+        cursor: not-allowed;
+    }
+    .cal-day--single {
+        background: #4750c7;
+        color: #ffffff;
+        font-weight: 700;
+        border-radius: 9999px;
+        cursor: pointer;
+    }
+    .cal-day--start {
+        background: #4750c7;
+        color: #ffffff;
+        font-weight: 700;
+        border-radius: 9999px 0 0 9999px;
+        cursor: pointer;
+    }
+    .cal-day--end {
+        background: #4750c7;
+        color: #ffffff;
+        font-weight: 700;
+        border-radius: 0 9999px 9999px 0;
+        cursor: pointer;
+    }
+    .cal-day--range {
+        background: #e5e7ff;
+        color: #2d36ae;
+        font-weight: 600;
+        border-radius: 0;
+        cursor: pointer;
+    }
+    .cal-footer {
+        margin-top: 14px;
+        padding-top: 10px;
+        border-top: 1px solid #ececff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        color: #45464f;
+    }
+</style>
+@endpush
+
 @push('scripts')
 <script>
     (() => {
         const periode = document.getElementById('id_periode');
         const tipe = document.getElementById('id_tipeKamar');
         const gedung = document.getElementById('id_gedung');
+        const tanggalMasuk = document.getElementById('tanggal_masuk');
+        const durasiHariWrap = document.getElementById('durasi-hari-wrap');
+        const durasiHariInput = document.getElementById('durasi_hari');
+        const estimasiHarian = document.getElementById('estimasi-harian');
+        const calWrap = document.getElementById('kalender-harian-wrap');
+        const calGrid = document.getElementById('cal-grid');
+        const calMonthSelect = document.getElementById('cal-month-select');
+        const calYearSelect = document.getElementById('cal-year-select');
+        const calPrev = document.getElementById('cal-prev');
+        const calNext = document.getElementById('cal-next');
+        const calRangeInfo = document.getElementById('cal-range-info');
         const roomChoices = @json($roomChoices);
         const petunjukTipe = document.getElementById('petunjuk-tipe');
         const genderInputs = document.querySelectorAll(
@@ -584,12 +805,231 @@
             setOptions(tipe, types, 'Pilih tipe kamar', keepType);
             const selected = inBuilding.find(room => String(room.type_id) === tipe.value);
             petunjukTipe.textContent = selected ? `Kapasitas ${selected.capacity} orang. Harga Rp ${Number(selected.rate).toLocaleString('id-ID')} per ${selected.unit} / orang. Nomor kamar dan bed ditentukan Admin Layanan.` : 'Pilih gedung dan tipe kamar sesuai kategori dan jenis kelamin Client.';
+            perbaruiDurasiHarian(selected);
             perbaruiRingkasan();
+        }
+
+        const todayStr = '{{ today()->toDateString() }}';
+        let calViewYear = new Date((tanggalMasuk?.value || todayStr) + 'T00:00:00').getFullYear();
+        let calViewMonth = new Date((tanggalMasuk?.value || todayStr) + 'T00:00:00').getMonth();
+        let isDragging = false;
+        let dragStart = null;
+        let dragEnd = null;
+        let pendingClickStart = null;
+        let currentSelectedRoom = null;
+
+        function toDateStr(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function parseDateStr(str) {
+            return new Date(str + 'T00:00:00');
+        }
+
+        function diffDays(startStr, endStr) {
+            const ms = parseDateStr(endStr) - parseDateStr(startStr);
+            return Math.round(ms / 86400000);
+        }
+
+        function addDaysStr(str, days) {
+            const d = parseDateStr(str);
+            d.setDate(d.getDate() + days);
+            return toDateStr(d);
+        }
+
+        function renderCalendar() {
+            if (!calGrid) return;
+
+            const monthDate = new Date(calViewYear, calViewMonth, 1);
+            if (calMonthSelect) calMonthSelect.value = String(calViewMonth);
+            if (calYearSelect) calYearSelect.value = String(calViewYear);
+
+            const firstDay = monthDate.getDay();
+            const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+
+            const startVal = isDragging && dragStart && dragEnd
+                ? (dragStart <= dragEnd ? dragStart : dragEnd)
+                : (tanggalMasuk?.value || todayStr);
+            const durVal = Math.max(1, parseInt(durasiHariInput?.value || '1', 10));
+            const endVal = isDragging && dragStart && dragEnd
+                ? (dragStart <= dragEnd ? dragEnd : dragStart)
+                : addDaysStr(startVal, durVal);
+
+            calGrid.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) {
+                const empty = document.createElement('div');
+                calGrid.appendChild(empty);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateStr = toDateStr(new Date(calViewYear, calViewMonth, day));
+                const isDisabled = dateStr < todayStr;
+                const isToday = dateStr === todayStr;
+                const isStart = dateStr === startVal;
+                const isEnd = dateStr === endVal;
+                const inRange = dateStr > startVal && dateStr < endVal;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = day;
+                btn.dataset.date = dateStr;
+                btn.disabled = isDisabled;
+
+                let cls = 'cal-day ';
+                if (isDisabled) {
+                    cls += 'cal-day--disabled';
+                } else if (isStart && isEnd) {
+                    cls += 'cal-day--single';
+                } else if (isStart) {
+                    cls += 'cal-day--start';
+                } else if (isEnd) {
+                    cls += 'cal-day--end';
+                } else if (inRange) {
+                    cls += 'cal-day--range';
+                } else {
+                    cls += 'cal-day--normal' + (isToday ? ' cal-day--today' : '');
+                }
+                btn.className = cls;
+
+                if (!isDisabled) {
+                    btn.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        isDragging = true;
+                        dragStart = dateStr;
+                        dragEnd = dateStr;
+                        renderCalendar();
+                    });
+                    btn.addEventListener('mouseenter', () => {
+                        if (!isDragging) return;
+                        dragEnd = dateStr;
+                        renderCalendar();
+                    });
+                }
+
+                calGrid.appendChild(btn);
+            }
+
+            if (calRangeInfo) {
+                const activeDays = Math.max(1, diffDays(startVal, endVal));
+                const sFmt = parseDateStr(startVal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+                const eFmt = parseDateStr(endVal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+                calRangeInfo.innerHTML = `<span><strong class="text-primary">${sFmt}</strong> &rarr; <strong class="text-primary">${eFmt}</strong></span><span class="px-2.5 py-0.5 rounded-full bg-secondary/10 text-secondary font-semibold">${activeDays} hari</span>`;
+            }
+        }
+
+        function applyRange(startStr, endStr) {
+            const days = Math.max(1, diffDays(startStr, endStr));
+            if (tanggalMasuk) tanggalMasuk.value = startStr;
+            if (durasiHariInput) durasiHariInput.value = days;
+            perbaruiDurasiHarian(currentSelectedRoom);
+        }
+
+        window.addEventListener('mouseup', () => {
+            if (!isDragging) return;
+            isDragging = false;
+            if (dragStart && dragEnd) {
+                if (dragStart !== dragEnd) {
+                    const s = dragStart <= dragEnd ? dragStart : dragEnd;
+                    const e = dragStart <= dragEnd ? dragEnd : dragStart;
+                    pendingClickStart = null;
+                    applyRange(s, e);
+                } else {
+                    if (!pendingClickStart || dragStart < pendingClickStart) {
+                        pendingClickStart = dragStart;
+                        applyRange(dragStart, addDaysStr(dragStart, 1));
+                    } else if (dragStart === pendingClickStart) {
+                        pendingClickStart = null;
+                        applyRange(dragStart, addDaysStr(dragStart, 1));
+                    } else {
+                        const s = pendingClickStart;
+                        pendingClickStart = null;
+                        applyRange(s, dragStart);
+                    }
+                }
+            }
+            dragStart = null;
+            dragEnd = null;
+            renderCalendar();
+        });
+
+        calPrev?.addEventListener('click', () => {
+            const today = parseDateStr(todayStr);
+            if (calViewYear === today.getFullYear() && calViewMonth <= today.getMonth()) return;
+            calViewMonth--;
+            if (calViewMonth < 0) {
+                calViewMonth = 11;
+                calViewYear--;
+            }
+            renderCalendar();
+        });
+
+        calNext?.addEventListener('click', () => {
+            calViewMonth++;
+            if (calViewMonth > 11) {
+                calViewMonth = 0;
+                calViewYear++;
+            }
+            renderCalendar();
+        });
+
+        calMonthSelect?.addEventListener('change', () => {
+            calViewMonth = parseInt(calMonthSelect.value, 10);
+            renderCalendar();
+        });
+
+        calYearSelect?.addEventListener('change', () => {
+            calViewYear = parseInt(calYearSelect.value, 10);
+            renderCalendar();
+        });
+
+        function perbaruiDurasiHarian(selected) {
+            currentSelectedRoom = selected || null;
+            if (!durasiHariWrap || !durasiHariInput) return;
+            const isHarian = selected && selected.unit === 'hari';
+            durasiHariWrap.classList.toggle('hidden', !isHarian);
+            calWrap?.classList.toggle('hidden', !isHarian);
+            durasiHariInput.disabled = !isHarian;
+            durasiHariInput.required = Boolean(isHarian);
+
+            if (!isHarian) {
+                if (estimasiHarian) estimasiHarian.textContent = '';
+                return;
+            }
+
+            const days = Math.max(1, parseInt(durasiHariInput.value || '1', 10));
+            const total = days * Number(selected.rate || 0);
+            let keluarText = '';
+            if (tanggalMasuk?.value) {
+                const startDate = parseDateStr(tanggalMasuk.value);
+                if (!Number.isNaN(startDate.getTime())) {
+                    startDate.setDate(startDate.getDate() + days);
+                    keluarText = ` • Perkiraan keluar: ${startDate.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+                }
+            }
+            if (estimasiHarian) {
+                estimasiHarian.textContent = `Estimasi total: Rp ${total.toLocaleString('id-ID')} (${days} hari)${keluarText}`;
+            }
+            renderCalendar();
         }
 
         periode?.addEventListener('change', perbaruiRingkasan);
         gedung?.addEventListener('change', saringTipe);
         tipe?.addEventListener('change', saringTipe);
+        durasiHariInput?.addEventListener('input', saringTipe);
+        tanggalMasuk?.addEventListener('change', () => {
+            if (tanggalMasuk.value) {
+                const d = parseDateStr(tanggalMasuk.value);
+                if (!Number.isNaN(d.getTime())) {
+                    calViewYear = d.getFullYear();
+                    calViewMonth = d.getMonth();
+                }
+            }
+            saringTipe();
+        });
 
         genderInputs.forEach(input => {
             input.addEventListener('change', saringTipe);

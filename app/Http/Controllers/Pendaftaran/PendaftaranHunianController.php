@@ -293,7 +293,8 @@ class PendaftaranHunianController extends Controller
             'id_bed' => ['prohibited'],
             'nomor_bed' => ['prohibited'],
             'pilihan_bed' => ['prohibited'],
-            'tanggal_masuk' => ['exclude'],
+            'tanggal_masuk' => ['nullable', 'date', 'after_or_equal:today'],
+            'durasi_hari' => ['nullable', 'integer', 'min:1', 'max:365'],
             'rencana_keluar' => ['exclude'],
             'id_gedung' => [Rule::requiredIf($bolehMemilihTipe), Rule::prohibitedIf(! $bolehMemilihTipe), 'nullable', 'integer', 'exists:gedung,id_gedung'],
             'nomor_identitas' => ['required', 'string', 'max:16', 'regex:/\A[0-9]+\z/'],
@@ -322,6 +323,11 @@ class PendaftaranHunianController extends Controller
             'id_gedung.required' => 'Pilih gedung hunian.',
             'id_tipeKamar.required' => 'Pilih tipe kamar.',
             'id_tipeKamar.prohibited' => 'Tipe kamar kategori ini ditentukan Admin Layanan.',
+            'tanggal_masuk.date' => 'Format perkiraan tanggal masuk tidak valid.',
+            'tanggal_masuk.after_or_equal' => 'Perkiraan tanggal masuk minimal hari ini.',
+            'durasi_hari.integer' => 'Durasi menginap harus berupa angka bulat.',
+            'durasi_hari.min' => 'Durasi menginap minimal 1 hari.',
+            'durasi_hari.max' => 'Durasi menginap maksimal 365 hari.',
             'berkas.required' => 'Lampirkan minimal satu berkas persyaratan.',
             'berkas.max' => 'Maksimal lima berkas per pengajuan.',
             'berkas.*.max' => 'Ukuran setiap berkas maksimal 10 MB.',
@@ -381,6 +387,9 @@ class PendaftaranHunianController extends Controller
                     if (PendaftaranHunian::where('id_client', $profil->id_client)->where('id_periode', $periode->id_periode)->exists()) {
                         throw ValidationException::withMessages(['id_periode' => 'Kamu sudah mengajukan pendaftaran pada periode ini.']);
                     }
+                    if ($category === 'kipk' && $periode->kipkRecipients()->exists() && ! $periode->isNimEligibleForKipk($profil->nomor_identitas)) {
+                        throw ValidationException::withMessages(['id_periode' => 'Pendaftaran ditolak: NIM Anda tidak terdaftar pada daftar penerima KIP-K untuk periode ini.']);
+                    }
                 } elseif (PendaftaranHunian::where('id_client', $profil->id_client)->where(function ($query) {
                     $query->whereIn('status_pendaftaran', ['menunggu_verifikasi', 'menunggu_pembayaran', 'perlu_perbaikan'])
                         ->orWhere(fn ($q) => $q->where('status_pendaftaran', 'terverifikasi')
@@ -412,9 +421,10 @@ class PendaftaranHunianController extends Controller
                     'alamat_asal' => $data['alamat_asal'],
                 ]);
 
-                $start = today()->toDateString();
+                $start = $data['tanggal_masuk'] ?? today()->toDateString();
                 $unit = $bolehMemilihTipe ? TipeKamar::findOrFail($data['id_tipeKamar'])->satuan_tarif : 'tahun';
-                $end = app(HousingScheduleService::class)->endDate($start, $unit);
+                $days = $unit === 'hari' ? max(1, (int) ($data['durasi_hari'] ?? 1)) : 1;
+                $end = app(HousingScheduleService::class)->endDate($start, $unit, $days);
 
                 $pendaftaran = PendaftaranHunian::create([
                     'id_client' => $profil->id_client,

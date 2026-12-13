@@ -41,6 +41,21 @@ class PeriodePendaftaran extends Model
         return $this->hasMany(PendaftaranHunian::class, 'id_periode', 'id_periode');
     }
 
+    public function kipkRecipients(): HasMany
+    {
+        return $this->hasMany(PenerimaKipkPeriode::class, 'id_periode', 'id_periode');
+    }
+
+    public function isNimEligibleForKipk(?string $nim): bool
+    {
+        $normalized = trim((string) $nim);
+        if ($normalized === '') {
+            return false;
+        }
+
+        return $this->kipkRecipients()->where('nim', $normalized)->exists();
+    }
+
     public function acceptsCategory(string $category): bool
     {
         return in_array($category, $this->kategori_client ?? JenisClient::PERIOD_REQUIRED_CATEGORIES, true);
@@ -49,5 +64,37 @@ class PeriodePendaftaran extends Model
     public function scopeForCategory($query, string $category)
     {
         return $query->where(fn ($q) => $q->whereNull('kategori_client')->orWhereJsonContains('kategori_client', $category));
+    }
+
+    public function scopeOpenToday($query)
+    {
+        $today = today()->toDateString();
+
+        return $query->where('status', 'dibuka')
+            ->whereDate('tanggal_buka', '<=', $today)
+            ->whereDate('tanggal_tutup', '>=', $today);
+    }
+
+    public static function hasOpenPeriodForCategory(string $category): bool
+    {
+        return static::forCategory($category)->openToday()->exists();
+    }
+
+    public static function expectedMabaNimPrefix(?string $category = null): string
+    {
+        $period = static::query()
+            ->when($category, fn ($q) => $q->forCategory($category))
+            ->openToday()
+            ->orderByDesc('id_periode')
+            ->first();
+
+        if ($period && preg_match('/^(\d{4})\b/', (string) $period->tahun_akademik, $matches)) {
+            return substr($matches[1], -2);
+        }
+
+        $now = today('Asia/Jakarta');
+        $startYear = $now->month >= 8 ? $now->year : $now->year - 1;
+
+        return substr((string) $startYear, -2);
     }
 }

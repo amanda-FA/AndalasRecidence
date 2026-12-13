@@ -38,12 +38,12 @@ class PenempatanController extends Controller
 
     public function index(Request $request): View
     {
+        $today = today('Asia/Jakarta')->toDateString();
         $placements = PenempatanKamar::forUser($request->user()->getAuthIdentifier())
-            ->with(['kamar.gedung', 'kamar.tipeKamar', 'pendaftaranHunian.periode', 'admin'])
+            ->with(['kamar.gedung', 'kamar.tipeKamar', 'pendaftaranHunian.periode', 'admin', 'pengajuanCheckout'])
             ->orderByDesc('tanggal_masuk')->orderByDesc('id_penempatan')->get();
         $current = $placements->filter(fn ($placement) => $placement->status_penempatan === 'aktif'
-            && ($placement->rencana_keluar === null || $placement->rencana_keluar->toDateString() >= today()->toDateString())
-            && $placement->tanggal_keluar === null && $placement->tanggal_masuk->toDateString() <= today('Asia/Jakarta')->toDateString());
+            && $placement->tanggal_keluar === null && $placement->tanggal_masuk->toDateString() <= $today);
         $riwayat = $placements->map(function ($placement): array {
             $room = $placement->kamar;
             $building = $room?->gedung;
@@ -58,6 +58,8 @@ class PenempatanController extends Controller
                 'id_kamar' => $placement->id_kamar,
                 'nomor_bed' => $placement->nomor_bed,
                 'rencana_keluar' => $placement->rencana_keluar?->format('d M Y'),
+                'rencana_keluar_date' => $placement->rencana_keluar?->toDateString(),
+                'has_pending_checkout' => $placement->pengajuanCheckout !== null && ! $placement->pengajuanCheckout->isRejected(),
                 'jadwal_kunci' => $placement->jadwal_kunci_mulai?->format('d M Y H:i'),
                 'lokasi_kunci' => $placement->lokasi_kunci,
                 'penanggung_jawab' => $placement->penanggung_jawab,
@@ -100,12 +102,14 @@ class PenempatanController extends Controller
                 'nama_periode' => $registration->periode?->nama_periode ?? 'Tanpa periode',
                 'tanggal_masuk' => $registration->tanggal_masuk?->toDateString(),
                 'tanggal_keluar' => null, 'rencana_keluar' => $registration->rencana_keluar?->format('d M Y'),
+                'rencana_keluar_date' => $registration->rencana_keluar?->toDateString(),
+                'has_pending_checkout' => false,
                 'status' => $registration->status_pendaftaran, 'is_registration' => true,
                 'admin' => $registration->admin?->nama_lengkap ?? 'Belum ditetapkan',
             ]);
         }
         $riwayatHunian = $riwayatHunian->sortByDesc(fn ($row) => $row['tanggal_masuk'] ?? $row['tanggal_daftar'] ?? '')->values();
 
-        return view('penempatan.index', compact('riwayat', 'aktif', 'sebelumnya', 'riwayatHunian') + ['jumlahAktif' => $current->count()]);
+        return view('penempatan.index', compact('riwayat', 'aktif', 'sebelumnya', 'riwayatHunian', 'today') + ['jumlahAktif' => $current->count()]);
     }
 }

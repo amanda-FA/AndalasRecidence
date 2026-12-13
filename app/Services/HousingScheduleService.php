@@ -6,12 +6,12 @@ use Carbon\Carbon;
 
 class HousingScheduleService
 {
-    public function endDate(string $start, ?string $unit = 'tahun'): string
+    public function endDate(string $start, ?string $unit = 'tahun', int $days = 1): string
     {
         $date = Carbon::parse($start);
 
         return match ($unit) {
-            'hari' => $date->addDay()->toDateString(),
+            'hari' => $date->addDays(max(1, $days))->toDateString(),
             'bulan' => $date->addMonthNoOverflow()->toDateString(),
             default => $date->addYearNoOverflow()->toDateString(),
         };

@@ -224,7 +224,17 @@
                             </td>
 
                             <td class="px-space-md py-4 text-center">
-                                <a href="{{ route('fasilitator.verifikasi-checkout.show', $item->id_pengajuan) }}" aria-label="Detail pengajuan check-out" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-secondary hover:bg-surface-container-low">@include('partials.detail-icon')</a>
+                                <div class="inline-flex items-center justify-center gap-2">
+                                    <a href="{{ route('fasilitator.verifikasi-checkout.show', $item->id_pengajuan) }}" aria-label="Detail pengajuan check-out" class="inline-flex items-center justify-center w-10 h-10 rounded-full text-secondary hover:bg-surface-container-low">@include('partials.detail-icon')</a>
+                                    @if ($item->isRejected())
+                                        <form method="POST" action="{{ route('fasilitator.verifikasi-checkout.terbitkan-surat', $item->id_pengajuan) }}" data-loading-form>
+                                            @csrf
+                                            <button type="submit" class="rounded-xl bg-secondary text-on-secondary px-3 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer hover:opacity-90">
+                                                Terbitkan Surat
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
                             </td>
 
                         </tr>

@@ -3,9 +3,9 @@
         <div><h2 id="{{ $tableId }}-title" class="font-title-md text-title-md text-primary">{{ $title }}</h2><p class="text-caption-sm text-on-surface-variant mt-1">{{ $description }}</p></div>
         <span class="rounded-full px-3 py-1 bg-surface-container-low text-secondary text-caption-sm font-semibold">{{ number_format($records->total(),0,',','.') }} pendaftaran</span>
     </header>
-    <div class="overflow-x-auto"><table class="w-full text-left min-w-[1000px]">
+    <div class="overflow-x-auto"><table class="w-full text-left">
         <thead class="bg-surface-container-low text-caption-sm uppercase text-on-surface-variant"><tr>
-            @foreach (['Tanggal & Jam', 'Nama Client', 'Gedung / Kamar', 'Jalur', 'Status', 'Aksi'] as $label)<th scope="col" class="px-5 py-4 font-semibold {{ $loop->last ? 'text-center w-20' : '' }}">{{ $label }}</th>@endforeach
+            @foreach (['Tanggal & Jam', 'Nama Client', 'Gedung / Kamar', 'Jalur', 'Status', 'Aksi'] as $label)<th scope="col" class="px-4 py-4 font-semibold {{ $loop->last ? 'text-center w-16' : '' }}">{{ $label }}</th>@endforeach
         </tr></thead>
         <tbody>@forelse ($records as $record)
             @php
@@ -15,12 +15,12 @@
                 $timestamp = $isHistory ? ($record->tanggal_verifikasi ?? $record->tanggal_daftar) : $record->tanggal_daftar;
             @endphp
             <tr class="border-b border-surface-container last:border-b-0 hover:bg-surface-container-low/40">
-                <td class="px-5 py-5 whitespace-nowrap"><p class="font-medium">{{ $timestamp->format('d M Y') }}</p><p class="text-caption-sm text-on-surface-variant mt-1">{{ $timestamp->format('H:i:s') }} WIB</p></td>
-                <td class="px-5 py-5"><p class="font-semibold text-primary">{{ $record->client?->pengguna?->nama_lengkap }}</p><p class="text-caption-sm text-on-surface-variant mt-1">{{ $record->client?->nomor_identitas ?? '-' }}</p></td>
-                <td class="px-5 py-5">@if ($room)<p class="font-medium text-primary">{{ $room->gedung?->nama_gedung }}</p><p class="text-caption-sm text-on-surface-variant mt-1">Kamar {{ $room->nomor_kamar }}@if($adminPlaced && $placement?->nomor_bed) / Bed {{ chr(64+$placement->nomor_bed) }}@endif</p>@elseif ($adminPlaced)<span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-[11px] font-semibold text-gray-500 whitespace-nowrap"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">lock</span>Ditempatkan Admin</span>@else<p class="text-caption-sm text-on-surface-variant">Pilihan kamar belum tercatat</p>@endif</td>
-                <td class="px-5 py-5"><span class="text-caption-sm font-semibold text-secondary">{{ $record->client?->jenisClient?->jenis }}</span><p class="text-caption-sm text-on-surface-variant mt-1">{{ $record->periode?->nama_periode ?? 'Tanpa periode' }}</p></td>
-                <td class="px-5 py-5">@include('verifikasi-pendaftaran._status', ['status' => $record->status_pendaftaran])</td>
-                <td class="px-5 py-5 text-center">
+                <td class="px-4 py-4 whitespace-nowrap"><p class="font-medium">{{ $timestamp->format('d M Y') }}</p><p class="text-caption-sm text-on-surface-variant mt-1">{{ $timestamp->format('H:i:s') }} WIB</p></td>
+                <td class="px-4 py-4"><p class="font-semibold text-primary">{{ $record->client?->pengguna?->nama_lengkap }}</p><p class="text-caption-sm text-on-surface-variant mt-1">{{ $record->client?->nomor_identitas ?? '-' }}</p></td>
+                <td class="px-4 py-4">@if ($room)<p class="font-medium text-primary">{{ $room->gedung?->nama_gedung }}</p><p class="text-caption-sm text-on-surface-variant mt-1">Kamar {{ $room->nomor_kamar }}@if($adminPlaced && $placement?->nomor_bed) / Bed {{ chr(64+$placement->nomor_bed) }}@endif</p>@elseif ($adminPlaced)<span class="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-[11px] font-semibold text-gray-500 whitespace-nowrap"><span class="material-symbols-outlined text-[15px]" aria-hidden="true">lock</span>Ditempatkan Admin</span>@else<p class="text-caption-sm text-on-surface-variant">Pilihan kamar belum tercatat</p>@endif</td>
+                <td class="px-4 py-4"><span class="text-caption-sm font-semibold text-secondary">{{ $record->client?->jenisClient?->jenis }}</span><p class="text-caption-sm text-on-surface-variant mt-1">{{ $record->periode?->nama_periode ?? 'Tanpa periode' }}</p></td>
+                <td class="px-4 py-4">@include('verifikasi-pendaftaran._status', ['status' => $record->status_pendaftaran])</td>
+                <td class="px-4 py-4 text-center">
                     @if ($isHistory)
                         <button type="button" data-verification-history="{{ route('verifikasi-pendaftaran.show', [$record, 'modal' => 1]) }}" aria-label="Lihat detail pendaftaran {{ $record->client?->pengguna?->nama_lengkap }}" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-secondary hover:bg-surface-container-low cursor-pointer">@include('partials.detail-icon')</button>
                     @else
