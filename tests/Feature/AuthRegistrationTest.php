@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Pengguna;
+use App\Models\PeriodePendaftaran;
 use App\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -11,10 +12,18 @@ class AuthRegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        PeriodePendaftaran::create(['nama_periode' => 'Periode Registrasi', 'tahun_akademik' => '2026/2027',
+            'tanggal_buka' => today()->subDay(), 'tanggal_tutup' => today()->addMonth(),
+            'status' => 'dibuka', 'kategori_client' => ['reguler', 'kipk']]);
+    }
+
     public function test_registration_accepts_sixteen_digits_and_rejects_longer_identifiers(): void
     {
         $data = [
-            'name' => 'Test Client', 'identity_number' => '00123456789012345',
+            'name' => 'Test Client', 'applicant_category' => 'guest', 'identity_number' => '00123456789012345',
             'phone' => '081234567890', 'email' => 'identity@example.com',
             'password' => 'Password123!', 'password_confirmation' => 'Password123!',
         ];
@@ -31,7 +40,7 @@ class AuthRegistrationTest extends TestCase
 
         $response = $this->post('/register', [
             'name' => 'Test Client',
-            'identity_number' => '00123456789',
+            'identity_number' => '2612345678',
             'phone' => '081234567890',
             'email' => 'client@example.com',
             'password' => 'Password123!',
@@ -51,7 +60,7 @@ class AuthRegistrationTest extends TestCase
     {
         $this->post('/register', [
             'name' => 'Test Client',
-            'identity_number' => '00123456789',
+            'identity_number' => '2612345678',
             'phone' => '081234567890',
             'email' => 'client@example.com',
             'password' => 'Password123!',

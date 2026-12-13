@@ -138,7 +138,7 @@ class VerifikasiCheckoutController extends Controller
         $data = $request->validate(['alasan_penolakan' => ['required', 'string', 'max:2000']]);
         app(CheckoutService::class)->tolakCheckout(PengajuanCheckout::findOrFail($id), $data['alasan_penolakan'], Auth::id());
 
-        return redirect()->route('fasilitator.verifikasi-checkout.show', $id)->with('success', 'Pengajuan ditolak. Kamar dan bed telah diaktifkan kembali, surat ditunda hingga administrasi selesai.');
+        return redirect()->route('fasilitator.verifikasi-checkout.show', $id)->with('success', 'Pengajuan ditolak. Penempatan telah diselesaikan; surat ditunda hingga administrasi selesai.');
     }
 
     public function terbitkanSurat($id)

@@ -243,7 +243,8 @@ class RegistrationVerificationTest extends TestCase
         $form = $this->get(route('register'))->assertOk();
         foreach (JenisClient::CATEGORIES as $key => $name) {
             $form->assertSee($name);
-            $this->post(route('register'), ['name' => 'Pendaftar '.$key, 'email' => $key.'@example.com', 'applicant_category' => $key, 'identity_number' => '00123456789', 'phone' => '081234567890', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'])->assertRedirect(route('login'));
+            $identity = in_array($key, JenisClient::PERIOD_REQUIRED_CATEGORIES, true) ? '2611502001' : '00123456789';
+            $this->post(route('register'), ['name' => 'Pendaftar '.$key, 'email' => $key.'@example.com', 'applicant_category' => $key, 'identity_number' => $identity, 'phone' => '081234567890', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'])->assertRedirect(route('login'));
             $client = Pengguna::where('email',$key.'@example.com')->firstOrFail()->client;
             $this->assertSame($name, $client->jenisClient->jenis);
             $this->assertSame($key === 'kipk', $client->status_KIPK);

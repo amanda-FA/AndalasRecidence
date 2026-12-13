@@ -237,7 +237,7 @@
                 <div class="sm:col-span-2">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <label for="dokumen_kipk" class="font-label-md">Daftar NIM Penerima KIP-K (CSV)</label>
-                        <a href="{{ asset('samples/daftar_nim_kipk_dummy.csv') }}" download class="text-caption-sm font-medium text-secondary hover:underline">Unduh Contoh CSV (30 baris)</a>
+                        <a href="{{ route('periode.sample-kipk') }}" download class="text-caption-sm font-medium text-secondary hover:underline">Unduh Contoh CSV (30 baris)</a>
                     </div>
                     <input id="dokumen_kipk" name="dokumen_kipk" type="file" accept=".csv,.txt" class="{{ $input }} file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-secondary file:text-on-secondary file:font-label-md file:cursor-pointer">
                     <p class="text-caption-sm text-on-surface-variant mt-1.5">Format kolom: <code>nim,nama</code>. Jika diunggah, sistem otomatis menolak pendaftar KIP-K yang NIM-nya tidak ada dalam daftar ini.</p>
