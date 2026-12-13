@@ -109,7 +109,7 @@ try {
         $request = Illuminate\Http\Request::create('/up', 'GET');
         $route = $app['router']->getRoutes()->match($request);
         $middleware = $app['router']->gatherRouteMiddleware($route);
-        $middleware = array_merge($middleware, $app->make(Illuminate\Contracts\Http\Kernel::class)->getMiddleware());
+        $middleware = array_merge($middleware, $app->make(Illuminate\Contracts\Http\Kernel::class)->getGlobalMiddleware());
         if (ltrim($route->uri(), '/') !== 'up'
             || in_array(Illuminate\Session\Middleware\StartSession::class, $middleware, true)) {
             throw new RuntimeException('The existing /up route is not stateless; HTTP checks are blocked.');
