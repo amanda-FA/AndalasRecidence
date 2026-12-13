@@ -32,7 +32,9 @@ def select_run(workflow, runs, sha, repository):
     require(matches, "No matching main push run of ci.yml for this SHA.")
     run = max(matches, key=lambda r: (r["id"], r.get("run_attempt", 1)))
     require(run.get("status") == "completed" and run.get("conclusion") == "success",
-            "The latest matching CI run is not completed successfully.")
+            f'The latest matching CI run {run["id"]} is not completed successfully '
+            f'(status={run.get("status")}, conclusion={run.get("conclusion")}). '
+            'Wait for this exact main push commit to pass CI before a new delivery dispatch.')
     return run
 
 

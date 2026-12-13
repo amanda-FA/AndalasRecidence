@@ -22,8 +22,8 @@ init_paths() {
     STATE=$BASE/.delivery
     STAGE=$STATE/staging/$SHA-$RELEASE_ID
     [[ ! -L $STATE && ! -L $STATE/staging && ! -L $STATE/backups && ! -L $STAGE ]] || { die 'Private deployment paths must not be symlinks.'; return 1; }
-    PHP_BIN=$(command -v php)
-    COMPOSER_BIN=$(command -v composer)
+    PHP_BIN=$(command -v php) || { die 'PHP CLI is missing from this SSH/worker PATH.'; return 1; }
+    COMPOSER_BIN=$(command -v composer) || { die 'Composer is missing from this SSH/worker PATH.'; return 1; }
 }
 
 check_layout() {
@@ -88,11 +88,22 @@ journal() {
     "$PHP_BIN" -r '
         $data=["result"=>$argv[2],"phase"=>$argv[3],"backup"=>$argv[4],"sha"=>$argv[5],
             "release_id"=>$argv[6],"web_php"=>$argv[7],"check_session_pages"=>$argv[8],
-            "worker_pid"=>(int)$argv[9],"updated_at"=>gmdate("c")];
+            "worker_pid"=>(int)$argv[9],"updated_at"=>gmdate("c"),
+            "exit_code"=>($argv[10]==="" ? null : (int)$argv[10])];
+        $stat=@file_get_contents("/proc/".$argv[9]."/stat");
+        $end=$stat===false ? false : strrpos($stat,") ");
+        $fields=$end===false ? [] : preg_split("/\\s+/",substr($stat,$end+2));
+        $data["worker_start_ticks"]=$fields[19]??null;
         if(file_put_contents($argv[1].".next",json_encode($data,JSON_THROW_ON_ERROR))===false
             || !rename($argv[1].".next",$argv[1])) exit(1);
         ' "$STAGE/status.json" "$1" "${PHASE:-starting}" "${BACKUP:-}" "$SHA" "$RELEASE_ID" \
-        "${WEB_PHP_VERSION:-8.2}" "${CHECK_SESSION_PAGES:-false}" "$$"
+        "${WEB_PHP_VERSION:-8.2}" "${CHECK_SESSION_PAGES:-false}" "$$" "${JOURNAL_EXIT_CODE:-}"
+}
+
+progress() {
+    PHASE=$1
+    journal "${2:-running}"
+    printf '[%s] Delivery phase: %s (%s).\n' "$(date -u +%FT%TZ)" "$PHASE" "${2:-running}"
 }
 
 check_quota_attestation() {

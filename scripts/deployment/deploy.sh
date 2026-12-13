@@ -25,6 +25,8 @@ recover_on_exit() {
     trap - EXIT HUP INT TERM
     if [[ $status -eq 0 ]]; then return; fi
     set +e
+    JOURNAL_EXIT_CODE=$status
+    printf '[%s] Delivery exited with code %s in phase %s. Inspect this private log; do not relaunch blindly.\n' "$(date -u +%FT%TZ)" "$status" "$PHASE" >&2
     if [[ $LIVE_STARTED == true ]]; then
         PHASE=rolling_back
         journal running
@@ -53,9 +55,21 @@ recover_on_exit() {
 }
 
 acquire_lock() {
+    local lock_status
     [[ ! -L $STATE/deploy.lock ]] || { die 'Deployment lock is a symlink.'; return 1; }
-    exec 9> "$STATE/deploy.lock"
-    flock -n 9 || { die 'Another server deployment holds the lock.'; return 1; }
+    # Never unlink this file: another process may still hold its inode locked.
+    exec 9>> "$STATE/deploy.lock" || { die 'Cannot open the deployment lock; inspect permissions and filesystem.'; return 1; }
+    if flock -n -E 75 9; then
+        return 0
+    else
+        lock_status=$?
+    fi
+    if [[ $lock_status -eq 75 ]]; then
+        die 'Deployment lock is busy; another process still holds it. No activation was attempted.'
+    else
+        die "Deployment locking failed (flock exit $lock_status); inspect utility/filesystem support, not just lock contention."
+    fi
+    return 1
 }
 
 activate_release() {
@@ -91,94 +105,94 @@ activate_release() {
 deployment_main() {
     trap recover_on_exit EXIT
     trap 'exit 130' INT TERM
+    if [[ $JOURNAL_READY == true ]]; then progress worker_preflight; fi
     preflight "$@"
     [[ -d $STAGE && -f $STAGE/metadata.json && -f $STAGE/FILES.sha256 ]] || die 'Private staging payload missing.'
     JOURNAL_READY=true
-    PHASE=preflight_verified
-    journal running
+    progress preflight_verified
     [[ $(base64 -w0 -- "$STAGE/metadata.json") == "$METADATA_B64" ]] || die 'Staged metadata differs from the verified runner payload.'
     [[ -z $(find "$STAGE" -type l -print -quit) ]] || die 'Symlinks are not allowed in the staged release.'
     [[ $(stat -c %d -- "$BASE") == "$(stat -c %d -- "$APP")" && $(stat -c %d -- "$BASE") == "$(stat -c %d -- "$WEB")" ]] || die 'Activation requires one filesystem.'
     if [[ ${LOCK_HELD:-false} != true ]]; then acquire_lock; fi
     "$PHP_BIN" "$SCRIPT_DIR/verify_files.php" "$STAGE" "$STAGE/FILES.sha256" stage "$METADATA_B64"
     (cd -- "$STAGE/laravel" && "$PHP_BIN" "$COMPOSER_BIN" --no-plugins check-platform-reqs --no-dev)
-    PHASE=backing_up
-    journal running
+    progress backing_up
     make_backup
-    PHASE=backup_verified
-    journal running
+    progress backup_verified
 
     MAINTENANCE_STARTED=true
-    PHASE=maintenance
-    journal running
+    progress maintenance
     ensure_maintenance
     status=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 20 "$SITE_URL/")
     [[ $status == 503 ]] || die 'The custom public entrypoint did not enforce maintenance mode.'
     LIVE_STARTED=true
-    PHASE=activating
-    journal running
+    progress activating
     activate_release
     "$PHP_BIN" "$SCRIPT_DIR/verify_files.php" "$BASE" "$STAGE/FILES.sha256" live "$METADATA_B64"
     [[ $(protected_fingerprint) == "$(cat -- "$BACKUP/protected.sha256")" ]] || die 'Protected file/symlink fingerprints changed.'
-    PHASE=rebuilding_cache
-    journal running
+    progress rebuilding_cache
     cache_release
     read_only_probe health
     (cd -- "$APP" && "$PHP_BIN" artisan up --no-interaction)
-    PHASE=health_check
-    journal running
+    progress health_check
     health_check
     printf '{"sha":"%s","completed_at":"%s","release_id":"%s"}\n' "$SHA" "$(date -u +%FT%TZ)" "$RELEASE_ID" > "$STATE/current.json.next"
     mv -- "$STATE/current.json.next" "$STATE/current.json"
     mv -- "$STAGE/new-public-files.lst" "$STATE/public-files.lst"
-    PHASE=complete
-    journal succeeded
+    progress complete succeeded
     printf 'Delivery succeeded for commit %s. Previous application backup retained.\n' "$SHA"
 }
 
 launch_worker() {
+    local supervisor attempt supervisor_status
     # No SSH/stdin dependency after launch; timeout bounds a disconnected worker.
     [[ ! -e $STAGE/supervisor.pid && ! -e $STAGE/status.json && ! -L $STAGE/worker.log ]] || { die 'This release was already launched; inspect its status instead of launching again.'; return 1; }
     nohup timeout --signal=TERM --kill-after=600s 1800s bash "$STAGE/control/deploy.sh" --worker "$@" \
         > "$STAGE/worker.log" 2>&1 < /dev/null &
-    printf '%s\n' "$!" > "$STAGE/supervisor.pid"
-    printf '%s\n' 'Detached server worker launched; status/log remain private in this release staging directory.'
+    supervisor=$!
+    printf '%s\n' "$supervisor" > "$STAGE/supervisor.pid"
+    for ((attempt=0; attempt<10; attempt++)); do
+        if [[ -s $STAGE/status.json ]]; then
+            printf '%s\n' 'Server worker initialized its private journal; the monitor will verify the final result.'
+            return 0
+        fi
+        # This shell owns the child job. Its job table + wait give an actual exit
+        # status without treating a restricted kill(0)/PID view as proof of death.
+        if ! jobs -pr | grep -Fxq -- "$supervisor"; then
+            if wait "$supervisor"; then supervisor_status=0; else supervisor_status=$?; fi
+            die "Worker supervisor exited (code $supervisor_status) before creating a journal; inspect private worker.log. No automatic relaunch."
+            return 1
+        fi
+        sleep 0.2
+    done
+    printf '%s\n' 'Worker launch requested; journal initialization is not yet confirmed. Monitoring without relaunch.'
 }
 
 worker_main() {
     init_paths "$1" "$2" "$3"
     [[ -d $STAGE && -f $STAGE/metadata.json ]] || die 'Staging directory is missing.'
     WEB_PHP_VERSION=$7
+    select_php "$WEB_PHP_VERSION"
     CHECK_SESSION_PAGES=${9:-false}
     JOURNAL_READY=true
     trap recover_on_exit EXIT
     trap 'exit 130' INT TERM
-    PHASE=acquiring_lock
-    journal running
+    progress acquiring_lock
     acquire_lock
     LOCK_HELD=true
+    progress lock_acquired
     deployment_main "$@"
 }
 
 worker_status() {
     init_paths "$1" "$2" "$3"
-    local record result phase pid
     if [[ ! -f $STAGE/status.json ]]; then
-        if [[ -f $STAGE/supervisor.pid ]]; then
-            read -r pid < "$STAGE/supervisor.pid"
-            if [[ $pid =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then printf 'interrupted starting\n'; return; fi
-        fi
-        printf 'starting\n'
+        printf 'unknown starting\n'
         return
     fi
-    record=$("$PHP_BIN" -r '
-        $path=$argv[1];
-        $s=json_decode(file_get_contents($path."/status.json"),true,512,JSON_THROW_ON_ERROR);
-        echo $s["result"]," ",$s["phase"]," ",$s["worker_pid"],"\n";
-        ' "$STAGE")
-    read -r result phase pid <<< "$record"
-    if [[ $result == running && $pid =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then result=interrupted; fi
-    printf '%s %s\n' "$result" "$phase"
+    # Journal observation is not authorization to recover/redeploy. In particular,
+    # /proc restrictions and PID reuse must never manufacture a terminal failure.
+    "$PHP_BIN" "$SCRIPT_DIR/status.php" "$STAGE/status.json" "$SHA" "$RELEASE_ID"
 }
 
 manual_recovery() {
@@ -188,6 +202,7 @@ manual_recovery() {
     CHECK_SESSION_PAGES=false
     [[ -f $STAGE/status.json && -f $STAGE/metadata.json ]] || die 'No durable recovery record exists for this release.'
     BACKUP=$("$PHP_BIN" -r '$s=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);echo $s["backup"];' "$STAGE/status.json")
+    [[ -n $BACKUP ]] || { die 'This release has no backup; do not run rollback for a pre-activation failure.'; return 1; }
     [[ $BACKUP != *'..'* && ! -L $BACKUP ]] || { die 'Recovery backup path is invalid.'; return 1; }
     BACKUP=$(realpath -e -- "$BACKUP") || return 1
     [[ $BACKUP == "$STATE/backups/"* ]] || { die 'Recovery backup path is outside the private backup root.'; return 1; }

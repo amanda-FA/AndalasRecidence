@@ -15,11 +15,12 @@ preflight() {
     select_php "$WEB_PHP_VERSION"
     local command unit backup_bytes=0 stage_bytes margin required disk_bytes size name
     local backup_entries=0 stage_entries entries inode_margin required_inodes disk_inodes fs_required fs_inodes public_list
-    for command in realpath rsync sha256sum cp mv diff cmp find sort xargs wc cut grep date stat du df flock curl base64 nohup timeout mktemp sleep; do
+    for command in bash realpath rsync sha256sum cp mv diff cmp find sort xargs wc cut grep date stat du df flock curl base64 nohup timeout mktemp sleep awk cat readlink chmod dirname mkdir rm; do
         command -v "$command" >/dev/null || { die "Required server tool unavailable: $command"; return 1; }
     done
     [[ $WEB_PHP_VERSION == 8.2 || $WEB_PHP_VERSION == 8.3 ]] || { die 'Confirm the website PHP version in workflow inputs.'; return 1; }
     timeout --version | grep -q 'GNU coreutils' || { die 'GNU timeout is required for the detached worker deadline.'; return 1; }
+    flock --help | grep -q -- '--conflict-exit-code' || { die 'flock must support --conflict-exit-code for safe lock diagnostics.'; return 1; }
     check_layout
     check_quota_attestation
     "$PHP_BIN" "$COMPOSER_BIN" --version | grep -q 'Composer version 2\.' || { die 'Composer 2 PHP entrypoint could not be verified.'; return 1; }
