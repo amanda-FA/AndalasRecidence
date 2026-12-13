@@ -13,6 +13,8 @@ source "$SCRIPT_DIR/backup.sh"
 source "$SCRIPT_DIR/health-check.sh"
 # shellcheck source=rollback.sh
 source "$SCRIPT_DIR/rollback.sh"
+# shellcheck source=diagnostics.sh
+source "$SCRIPT_DIR/diagnostics.sh"
 
 LIVE_STARTED=false
 MAINTENANCE_STARTED=false
@@ -181,6 +183,8 @@ worker_main() {
     acquire_lock
     LOCK_HELD=true
     progress lock_acquired
+    progress previous_release_check
+    previous_release_guard
     deployment_main "$@"
 }
 
@@ -209,6 +213,11 @@ manual_recovery() {
     METADATA_B64=$(base64 -w0 -- "$STAGE/metadata.json")
     JOURNAL_READY=true
     acquire_lock
+    LOCK_HELD=true
+    # Inspect the raw failed journal using this trusted revision, not its old
+    # staging helper. Never overwrite that journal before the safety decision.
+    diagnose_server "$BASE" '' "$$" recover_guard "${STAGE##*/}"
+    recovery_capacity
     PHASE=manual_recovery
     journal running
     trap 'ensure_maintenance; PHASE=manual_recovery_interrupted; journal rollback_failed; exit 130' INT TERM

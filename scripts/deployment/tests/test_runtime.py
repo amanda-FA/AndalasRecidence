@@ -186,6 +186,7 @@ init_paths() { STATE=$ROOT; STAGE=$ROOT; SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 select_php() { return 0; }
 acquire_lock() { return 0; }
 preflight() { die 'Synthetic second preflight failure'; return 19; }
+previous_release_guard() { [[ $LOCK_HELD == true ]]; }
 touch "$ROOT/metadata.json"
 worker_main fixture aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 1-1 metadata 99999 1234567890 8.3 99999 false
 '''

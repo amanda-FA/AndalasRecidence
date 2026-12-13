@@ -143,3 +143,18 @@ protected_fingerprint() {
     sha256sum -- "$APP/.env" "$APP/config/midtrans.php" "$WEB/index.php" "$WEB/.htaccess" || return 1
     readlink -- "$WEB/storage/gedung"
 }
+
+recovery_capacity() {
+    local bytes entries needed needed_inodes disk_bytes disk_inodes age
+    [[ ${RECOVERY_ACCOUNT_FREE_BYTES:-} =~ ^[1-9][0-9]{0,14}$ && ${RECOVERY_ACCOUNT_FREE_INODES:-} =~ ^[1-9][0-9]{0,14}$ && ${RECOVERY_QUOTA_CHECKED_AT:-} =~ ^[0-9]{10}$ ]] || { die 'Recovery requires fresh account byte/inode quota confirmation.'; return 1; }
+    age=$(($(date -u +%s) - RECOVERY_QUOTA_CHECKED_AT))
+    [[ $age -ge 0 && $age -le 900 ]] || { die 'Recovery quota confirmation has expired.'; return 1; }
+    bytes=$(du -sb -- "$BACKUP" | cut -f1)
+    entries=$(find "$BACKUP" -printf '.' | wc -c)
+    # Both a verified copy and displaced live files are retained.
+    needed=$((2 * bytes + bytes / 4 + 67108864))
+    needed_inodes=$((2 * entries + entries / 4 + 1024))
+    disk_bytes=$(df -PB1 -- "$BASE" | awk 'NR==2 {print $4}')
+    disk_inodes=$(df -Pi -- "$BASE" | awk 'NR==2 {print $4}')
+    [[ $disk_bytes =~ ^[0-9]+$ && $disk_inodes =~ ^[0-9]+$ && $RECOVERY_ACCOUNT_FREE_BYTES -ge $needed && $disk_bytes -ge $needed && $RECOVERY_ACCOUNT_FREE_INODES -ge $needed_inodes && $disk_inodes -ge $needed_inodes ]] || { die 'Recovery capacity cannot be verified; keep the current maintenance state.'; return 1; }
+}

@@ -126,6 +126,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--download", type=Path)
     parser.add_argument("--run-id", type=int)
+    parser.add_argument("--operation", choices=["delivery", "diagnostics", "recovery"], default="delivery")
     args = parser.parse_args()
     sha = os.environ.get("GITHUB_SHA", "")
     repository = os.environ.get("GITHUB_REPOSITORY", "")
@@ -139,6 +140,23 @@ def main():
             "main has moved; dispatch again for its current commit.")
     require_protected_environment(client.get("/environments/production"),
                                   client.pages("/environments/production/deployment-branch-policies", "branch_policies"))
+    if args.operation != "delivery":
+        dispatch_id = os.environ.get("GITHUB_RUN_ID", "")
+        require(re.fullmatch(r"[0-9]+", dispatch_id), "Invalid manual dispatch identity.")
+        dispatch = client.get("/actions/runs/" + dispatch_id)
+        require(dispatch.get("id") == int(dispatch_id) and dispatch.get("head_sha") == sha
+                and dispatch.get("head_branch") == "main" and dispatch.get("event") == "workflow_dispatch"
+                and dispatch.get("path") == ".github/workflows/deploy.yml", "Operation must belong to this manual main dispatch.")
+        php = os.environ.get("INPUT_WEB_PHP_VERSION", "")
+        require(php in ("8.2", "8.3"), "Confirm the website PHP version for this operation.")
+        configuration = ({"web_php_version": php} if args.operation == "diagnostics"
+                         else dispatch_configuration(dispatch, sha, os.environ))
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                for name, value in configuration.items():
+                    output.write(f"{name}={value}\n")
+        print(f'Manual {args.operation} request verified on main; no CI artifact or application payload downloaded.')
+        return
     workflow = client.get("/actions/workflows/ci.yml")
     require(workflow.get("path") == ".github/workflows/ci.yml", "Unexpected CI workflow.")
     runs = client.pages("/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=" + sha, "workflow_runs")
