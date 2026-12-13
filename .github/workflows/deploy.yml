@@ -1,0 +1,122 @@
+name: Continuous Delivery
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Inspect only; leave true until the delivery plan has been reviewed
+        type: boolean
+        required: true
+        default: true
+      account_free_bytes:
+        description: Fresh available BYTES for the whole hosting account (all three websites), digits only
+        type: string
+        required: true
+      account_free_inodes:
+        description: Fresh available INODES for the whole hosting account, digits only
+        type: string
+        required: true
+      quota_confirmed:
+        description: I have just checked these account-wide quotas in hPanel; these are not filesystem totals
+        type: boolean
+        required: true
+        default: false
+      web_php_version:
+        description: Confirm the WEBSITE PHP version in hPanel; this does not change hosting PHP
+        type: choice
+        required: true
+        default: unconfirmed
+        options:
+          - unconfirmed
+          - '8.2'
+          - '8.3'
+      check_session_pages:
+        description: Optional homepage/login GET checks; normal Laravel session writes may occur
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: andalas-residence-production-delivery
+  cancel-in-progress: false
+
+jobs:
+  deliver:
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Require a manual dispatch on main
+        env:
+          SELECTED_REF: ${{ github.ref }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          test "$EVENT_NAME" = workflow_dispatch
+          test "$SELECTED_REF" = refs/heads/main
+
+      - name: Check out the selected commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require matching successful CI and download its Vite artifact
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_ACCOUNT_FREE_BYTES: ${{ inputs.account_free_bytes }}
+          INPUT_ACCOUNT_FREE_INODES: ${{ inputs.account_free_inodes }}
+          INPUT_QUOTA_CONFIRMED: ${{ inputs.quota_confirmed }}
+          INPUT_WEB_PHP_VERSION: ${{ inputs.web_php_version }}
+        run: python3 scripts/deployment/ci_gate.py --download "$RUNNER_TEMP/delivery-vite"
+
+      - name: Set up the audited PHP baseline for production dependencies
+        uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # 2.35.5
+        with:
+          php-version: ${{ steps.ci.outputs.web_php_version }}
+          extensions: pdo_mysql, mbstring, xml, dom, curl, fileinfo, gd, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Assemble production dependencies on the runner
+        env:
+          DELIVERY_PHP_BASELINE: ${{ steps.ci.outputs.web_php_version }}
+        run: |
+          test ! -e .env
+          test ! -e .env.testing
+          composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader --no-scripts --no-plugins
+          composer check-platform-reqs --no-dev
+          find app bootstrap config database/migrations routes -type f -name '*.php' -print0 | xargs -0 -n1 php -l > "$RUNNER_TEMP/delivery-php-lint.txt"
+          python3 scripts/deployment/payload.py "$RUNNER_TEMP/delivery-vite" "$RUNNER_TEMP/delivery-payload"
+
+      - name: Inspect or deliver through verified SSH
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ steps.ci.outputs.ci_run_id }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          ACCOUNT_FREE_BYTES: ${{ steps.ci.outputs.account_free_bytes }}
+          ACCOUNT_FREE_INODES: ${{ steps.ci.outputs.account_free_inodes }}
+          ACCOUNT_QUOTA_CHECKED_AT: ${{ steps.ci.outputs.quota_checked_at }}
+          WEB_PHP_VERSION: ${{ steps.ci.outputs.web_php_version }}
+          CHECK_SESSION_PAGES: ${{ inputs.check_session_pages }}
+        run: bash scripts/deployment/runner.sh
+
+      - name: Remove temporary SSH material
+        if: ${{ always() }}
+        run: |
+          if [[ ! -L "$RUNNER_TEMP/andalas-delivery-ssh" ]]; then
+            rm -f -- "$RUNNER_TEMP/andalas-delivery-ssh/key" "$RUNNER_TEMP/andalas-delivery-ssh/known_hosts"
+          fi
