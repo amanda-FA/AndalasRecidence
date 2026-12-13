@@ -26,3 +26,6 @@ Thumbs.db
 /.env.testing
 /tests/NonFunctional/.local/
 /tests/NonFunctional/KNF07_BrowserCompatibility/node_modules/
+/bukti_knf54/
+/knf54_demo.mjs
+/knf54_temp_files/
