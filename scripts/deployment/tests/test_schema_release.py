@@ -128,6 +128,69 @@ recover_on_exit
         self.assertIn('snapshot_sha256',(SCRIPTS/'schema_release.php').read_text())
         self.assertIn('DATABASE_PUBLISHED',(SCRIPTS/'diagnostics.php').read_text())
 
+    def test_restore_waits_for_tcp_and_sends_receipt_only_on_success(self):
+        script = r'''set -u
+source "$SOURCE/schema_verify.sh"
+RUNNER_TEMP=$CASE/runtime; mkdir "$RUNNER_TEMP"
+GITHUB_RUN_ID=1; GITHUB_RUN_ATTEMPT=1; GITHUB_SHA=$(printf '%040d' 1); RELEASE_ID=1-1
+REMOTE_STAGE=/stage; DEPLOY_PATH=/deployment; DEST=production; RSYNC_RSH=mock; SSH=(fake_ssh)
+mark() { echo "$1" >> "$CASE/trace"; }
+timeout() { while [[ $1 == --* ]]; do shift; done; shift; "$@"; }
+sleep() { if [[ $MODE == timeout ]]; then SECONDS=$((SECONDS + 45)); fi; }
+fail() { return 1; }
+fake_ssh() {
+    case "$*" in
+        *schema_release.php*) printf '{"backup":"20261214T190000Z-%s-%s"}' "$GITHUB_SHA" "$RELEASE_ID" ;;
+        *DATABASE_VALIDATION_FAILED*) mark rejected ;;
+        *database-validation.json*) mark receipt ;;
+        *) return 1 ;;
+    esac
+}
+rsync() { cp "$CASE/database.sql" "$CASE/digest.json" "$CASE/snapshot.json" "${@: -1}"; }
+docker() {
+    case "$1" in
+        run) mark container ;;
+        exec)
+            case "$*" in
+                *'--protocol=TCP'*'SELECT 1'*)
+                    if [[ $MODE == timeout || ! -f $CASE/retried ]]; then
+                        touch "$CASE/retried"; mark bootstrap; return 1
+                    fi
+                    touch "$CASE/ready"; mark tcp_ready ;;
+                *'CREATE DATABASE verification'*) [[ -f $CASE/ready ]] || return 1; mark create ;;
+                *'--binary-mode'*) mark import; [[ $MODE != import_failure ]] ;;
+                *) return 1 ;;
+            esac ;;
+        port) echo '127.0.0.1:20306' ;;
+        rm) mark cleanup ;;
+    esac
+}
+php() {
+    if [[ $1 == -r ]]; then echo dummy-secret; else
+        [[ $DELIVERY_VALIDATION_DSN == 'mysql:host=127.0.0.1;port=20306;dbname=verification;charset=utf8mb4' ]] || return 1
+        mark fingerprints
+    fi
+}
+validate_schema_backup
+'''
+        cases = {
+            'success': (0, ['container', 'bootstrap', 'tcp_ready', 'create', 'import', 'fingerprints', 'cleanup', 'receipt']),
+            'timeout': (1, ['container', 'bootstrap', 'cleanup', 'rejected']),
+            'import_failure': (1, ['container', 'bootstrap', 'tcp_ready', 'create', 'import', 'cleanup', 'rejected']),
+        }
+        for mode, (exit_code, trace) in cases.items():
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder:
+                p = Path(folder)
+                backup = b'CREATE TABLE fixture (id INT);'
+                snapshot = b'{}'
+                (p/'database.sql').write_bytes(backup)
+                (p/'snapshot.json').write_bytes(snapshot)
+                (p/'digest.json').write_text(json.dumps({'sql_sha256': hashlib.sha256(backup).hexdigest(),
+                                                         'snapshot_sha256': hashlib.sha256(snapshot).hexdigest()}))
+                result = subprocess.run(['bash', '-c', script], env=os.environ | {'SOURCE': str(SCRIPTS), 'CASE': folder, 'MODE': mode}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, exit_code, result.stdout + result.stderr)
+                self.assertEqual((p/'trace').read_text().splitlines(), trace)
+
     def test_validator_is_digest_pinned_and_no_backup_is_a_workflow_artifact(self):
         text=(SCRIPTS/'schema_verify.sh').read_text()
         self.assertIn('mariadb@sha256:c4186ae3f2e420e9e378fdea6b641a17f353174bfc2f13317bb8c2adcc3164e5',text)

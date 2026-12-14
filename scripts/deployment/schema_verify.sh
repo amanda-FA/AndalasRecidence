@@ -1,8 +1,29 @@
 #!/usr/bin/env bash
 # Runner-only isolated restore verification. No production credentials are downloaded.
 
+schema_wait_for_mariadb() {
+    local container=$1 deadline=$((SECONDS + 45))
+    # The image starts a socket-only bootstrap server and shuts it down before
+    # starting the real server. An authenticated TCP query skips that window.
+    while ((SECONDS < deadline)); do
+        if timeout 4s docker exec "$container" sh -c '
+            MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --protocol=TCP --host=127.0.0.1 \
+                --connect-timeout=2 -uroot --execute="SELECT 1"
+        ' > /dev/null 2>&1; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+
+schema_backup_validation_failed() {
+    printf 'Isolated restore validation step failed: %s.\n' "$1" >&2
+    timeout 30s "${SSH[@]}" -n "$DEST" "umask 077; test ! -L '$REMOTE_STAGE/DATABASE_VALIDATION_FAILED' && printf failed > '$REMOTE_STAGE/DATABASE_VALIDATION_FAILED'" || true
+    fail 'Isolated database restore verification failed; production migration not authorized.'
+    return 1
+}
+
 validate_schema_backup() {
-    local info backup validation container verification_password port result=0
+    local info backup validation container verification_password port failure=''
     validation=$RUNNER_TEMP/schema-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
     if [[ -f $validation/RECEIPT_SENT && ! -L $validation ]]; then return 0; fi
     [[ ! -e $validation ]] || { fail 'Unexpected database validation directory.'; return 1; }
@@ -28,29 +49,33 @@ PY
     container=andalas-schema-verify-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
     if ! docker run -d --name "$container" --env-file "$validation/container.env" -p 127.0.0.1::3306 \
         docker.io/library/mariadb@sha256:c4186ae3f2e420e9e378fdea6b641a17f353174bfc2f13317bb8c2adcc3164e5 \
-        > "$validation/container.id" 2> "$validation/container.error"; then return 1; fi
-    for _ in {1..45}; do
-        if docker exec "$container" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb-admin -uroot ping --silent' \
-            > /dev/null 2>&1; then break; fi
-        sleep 1
-    done
-    if ! docker exec "$container" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -uroot -e "CREATE DATABASE verification"' \
-        > "$validation/create.log" 2>&1; then result=1; fi
-    if [[ $result == 0 ]] && ! docker exec -i "$container" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --binary-mode -uroot verification' \
-        < "$validation/database.sql" > "$validation/restore.log" 2>&1; then result=1; fi
-    port=$(docker port "$container" 3306/tcp) || result=1
-    [[ $port =~ ^127\.0\.0\.1:([0-9]+)$ ]] || result=1
-    if [[ $result == 0 ]]; then
+        > "$validation/container.id" 2> "$validation/container.error"; then
+        unset verification_password
+        schema_backup_validation_failed container_start
+        return 1
+    fi
+    if ! schema_wait_for_mariadb "$container"; then
+        failure=database_readiness
+    elif ! docker exec "$container" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --protocol=TCP --host=127.0.0.1 -uroot -e "CREATE DATABASE verification"' \
+        > "$validation/create.log" 2>&1; then
+        failure=database_create
+    elif ! docker exec -i "$container" sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb --protocol=TCP --host=127.0.0.1 --binary-mode -uroot verification' \
+        < "$validation/database.sql" > "$validation/restore.log" 2>&1; then
+        failure=sql_import
+    elif ! port=$(docker port "$container" 3306/tcp 2> "$validation/port.log") || [[ ! $port =~ ^127\.0\.0\.1:([0-9]+)$ ]]; then
+        failure=loopback_port
+    else
         port=${BASH_REMATCH[1]}
         if ! DELIVERY_VALIDATION_PASSWORD=$verification_password \
             DELIVERY_VALIDATION_DSN="mysql:host=127.0.0.1;port=$port;dbname=verification;charset=utf8mb4" \
-            php scripts/deployment/schema_release.php verify-restored "$validation/snapshot.json"; then result=1; fi
+            php scripts/deployment/schema_release.php verify-restored "$validation/snapshot.json"; then
+            failure=fingerprint_verification
+        fi
     fi
-    docker rm -fv "$container" > /dev/null 2>&1 || result=1
+    if ! docker rm -fv "$container" > /dev/null 2>&1 && [[ -z $failure ]]; then failure=container_cleanup; fi
     unset verification_password
-    if [[ $result != 0 ]]; then
-        timeout 30s "${SSH[@]}" -n "$DEST" "umask 077; test ! -L '$REMOTE_STAGE/DATABASE_VALIDATION_FAILED' && printf failed > '$REMOTE_STAGE/DATABASE_VALIDATION_FAILED'" || true
-        fail 'Isolated database restore verification failed; production migration not authorized.'
+    if [[ -n $failure ]]; then
+        schema_backup_validation_failed "$failure"
         return 1
     fi
     # Only the two verified hashes are sent back; SQL and row data never enter logs/artifacts.
