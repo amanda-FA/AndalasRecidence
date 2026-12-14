@@ -34,7 +34,6 @@
 
 @section('content')
 <div class="flex flex-col w-full">
-    {{-- Top Executive Action Header & Controls --}}
     <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-space-lg mb-space-xl">
         <div class="flex flex-col">
             <div class="flex items-center gap-space-xs text-secondary mb-space-xs">
@@ -47,7 +46,6 @@
             </p>
         </div>
 
-        {{-- Executive Quick Controls & Export Actions --}}
         <div class="flex flex-wrap items-center gap-space-sm">
             <form method="GET" action="{{ route('dashboard.okupansi') }}" class="flex items-center bg-surface-container-lowest shadow-sm rounded-xl px-space-md py-space-xs">
                 <input type="hidden" name="periode" value="{{ $periodeFilter ?? 'all' }}">
@@ -81,7 +79,6 @@
         </div>
     </div>
 
-    {{-- Hero Insight Bar --}}
     <div class="relative overflow-hidden rounded-2xl bg-primary-container text-surface-container-lowest p-space-lg mb-space-xl shadow-md">
         <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-space-md">
             <div class="flex items-center gap-space-md">
@@ -110,9 +107,7 @@
         <div class="absolute -right-8 -bottom-12 w-64 h-64 rounded-full bg-secondary/20 blur-3xl pointer-events-none"></div>
     </div>
 
-    {{-- Section 1: Executive KPI Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-space-md mb-space-xl">
-        {{-- KPI 1 --}}
         <div class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">
             <div class="flex items-center justify-between mb-space-sm">
                 <span class="font-caption-sm-medium text-caption-sm-medium uppercase tracking-wider text-on-surface-variant">Kapasitas Hunian</span>
@@ -130,14 +125,12 @@
             </div>
         </div>
 
-        {{-- KPI 2 --}}
         <a href="{{ route('dashboard.keuangan', $periodeFilter !== 'all' ? ['periode'=>$periodeFilter] : []) }}" class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">
             <div class="flex items-center justify-between gap-2 mb-space-sm"><span class="text-caption-sm uppercase tracking-wider text-on-surface-variant">Dashboard Keuangan</span><span class="material-symbols-outlined text-success" aria-hidden="true">account_balance_wallet</span></div>
             <div><p class="font-headline-sm text-headline-sm text-primary break-words">Rp {{ number_format($finance['received'] ?? 0,0,',','.') }}</p><p class="text-caption-sm text-on-surface-variant mt-2">Penerimaan Pembayaran</p></div>
             <p class="text-caption-sm text-secondary mt-5 flex items-center justify-between">Lihat Rincian<span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span></p>
         </a>
 
-        {{-- KPI 3 --}}
         <div class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">
             <div class="flex items-center justify-between mb-space-sm">
                 <span class="font-caption-sm-medium text-caption-sm-medium uppercase tracking-wider text-on-surface-variant">Kapasitas Tersedia</span>
@@ -163,7 +156,6 @@
             </div>
         </div>
 
-        {{-- KPI 4 --}}
         <div class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">
             <div class="flex items-center justify-between mb-space-sm">
                 <span class="font-caption-sm-medium text-caption-sm-medium uppercase tracking-wider text-on-surface-variant">Pemeliharaan</span>
@@ -184,7 +176,6 @@
             </div>
         </div>
 
-        {{-- KPI 5 --}}
         <div class="flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-all">
             <div class="flex items-center justify-between mb-space-sm">
                 <span class="font-caption-sm-medium text-caption-sm-medium uppercase tracking-wider text-on-surface-variant">Klaster Aktif</span>
@@ -206,9 +197,7 @@
         </div>
     </div>
 
-    {{-- Section 2: Visualisasi Statistik & Grafik Okupansi --}}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg mb-space-xl">
-        {{-- Distribusi Okupansi per Gedung --}}
         <div class="lg:col-span-8 flex flex-col p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs mb-space-lg">
                 <div>
@@ -257,7 +246,6 @@
             </div>
         </div>
 
-        {{-- Komposisi Kategori Penghuni --}}
         <div class="lg:col-span-4 flex flex-col justify-between p-space-lg rounded-2xl bg-surface-container-lowest shadow-sm">
             <div>
                 <div class="flex items-center justify-between mb-space-sm">
@@ -315,7 +303,6 @@
         </div>
     </div>
 
-    {{-- Section 3: Tabel Detail Ringkasan Okupansi Gedung --}}
     <div class="flex flex-col bg-surface-container-lowest rounded-2xl shadow-sm mb-space-xl overflow-hidden">
         <div class="p-space-lg flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm bg-surface-container-lowest">
             <div>
@@ -399,7 +386,6 @@
         </div>
     </div>
 
-    {{-- Section 4: Widget Catatan Strategis Pimpinan --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
         @php
             $gedungPadat = $gedungList->filter(fn ($g) => $g['persentase'] >= 85)->values();

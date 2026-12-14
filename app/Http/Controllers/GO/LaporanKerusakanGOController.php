@@ -15,9 +15,6 @@ use Illuminate\Support\Facades\DB;
 
 class LaporanKerusakanGOController extends Controller
 {
-    /**
-     * Menampilkan daftar tiket laporan kerusakan fasilitas oleh GO.
-     */
     public function index(Request $request)
     {
         $statusFilter = $request->query('status', 'semua');
@@ -80,9 +77,6 @@ class LaporanKerusakanGOController extends Controller
         return view('go.laporan-kerusakan', compact('stats', 'tikets', 'statusFilter'));
     }
 
-    /**
-     * Menyimpan laporan kerusakan baru dan memformat deskripsi standar.
-     */
     public function store(SimpanLaporanKerusakanRequest $request)
     {
         return DB::transaction(function () use ($request) {
@@ -123,7 +117,6 @@ class LaporanKerusakanGOController extends Controller
                 $fasilitas->load('kamar.gedung', 'gedung');
             }
 
-            // Upload foto utama dan simpan foto tambahan bila ada
             $fotoPath = null;
             if ($request->hasFile('foto')) {
                 $fotoPath = $request->file('foto')->store('kerusakan', 'public');
@@ -146,7 +139,6 @@ class LaporanKerusakanGOController extends Controller
                 }
             }
 
-            // Standarisasi Format Deskripsi Kerusakan sesuai Catatan Teknis 2
             $sumberLabels = [
                 'checkout' => 'Pengecekan Kamar',
                 'routine' => 'Pemeriksaan Rutin GO',
@@ -170,7 +162,7 @@ class LaporanKerusakanGOController extends Controller
             $aset = $request->kode_aset ? ' [Kode Aset: '.trim($request->kode_aset).']' : '';
             $urgensi = $request->tingkat_urgensi ? ' [Urgensi: '.strtoupper($request->tingkat_urgensi).']' : '';
             $dampak = $request->dampak_operasional === 'kritis' ? ' [Dampak: Kamar Butuh Relokasi]' : '';
-            $teknisi = ''; // Penanggung jawab ditentukan oleh distribusi otomatis.
+            $teknisi = '';
             $disposisi = $request->catatan_disposisi ? ' [Catatan Alat/Part: '.trim($request->catatan_disposisi).']' : '';
 
             $standardizedDeskripsi = sprintf(
@@ -188,7 +180,6 @@ class LaporanKerusakanGOController extends Controller
                 $disposisi
             );
 
-            // Simpan laporan kerusakan sesuai skema ERD
             $laporan = LaporanKerusakan::create([
                 'id_pengguna' => $user->id_pengguna,
                 'id_fasilitas' => $fasilitas->id_fasilitas,
@@ -201,7 +192,6 @@ class LaporanKerusakanGOController extends Controller
 
             app(RepairAssignmentService::class)->receive($laporan);
 
-            // Jika fasilitas melekat pada kamar tertentu, perbarui status kamar menjadi dalam_perbaikan
             $kamarTarget = $fasilitas->kamar ?? ($request->filled('id_kamar') ? Kamar::find($request->id_kamar) : null);
             if ($kamarTarget) {
                 $kamarTarget->update(['status_kamar' => 'dalam_perbaikan']);

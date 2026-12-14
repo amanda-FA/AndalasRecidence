@@ -21,7 +21,6 @@ return Application::configure(basePath: dirname(__DIR__))
             PreventStaleFormPages::class
         ]);
 
-        // Deny operational access before route model binding can return a 404.
         $middleware->prependToPriorityList(
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             EnsurePimpinanAccess::class
@@ -35,12 +34,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => EnsureUserHasRole::class,
         ]);
 
-        // Pengecualian CSRF khusus notifikasi Midtrans.
         $middleware->validateCsrfTokens(except: [
             'midtrans/webhook',
         ]);
 
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
     })->create();

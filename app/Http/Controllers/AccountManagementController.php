@@ -62,7 +62,6 @@ class AccountManagementController extends Controller
         DB::transaction(function () use ($akun) {
             $locked = Pengguna::whereKey($akun->getKey())->lockForUpdate()->firstOrFail();
             $this->ensureEmployee($locked);
-            // Riwayat laporan, penugasan, dan pengecekan tetap menunjuk akun ini.
             $locked->update(['status_aktif' => false]);
         });
 

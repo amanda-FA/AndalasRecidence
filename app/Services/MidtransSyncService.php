@@ -115,9 +115,6 @@ class MidtransSyncService
                 );
             }
 
-            // Mencegah notifikasi berulang atau respons lama
-            // menimpa status transaksi yang sudah selesai.
-
             if (in_array(
                 $locked->midtrans_status,
                 ['settlement', 'expire', 'cancel', 'deny'],
@@ -135,10 +132,6 @@ class MidtransSyncService
             if ($status === 'settlement') {
                 $locked->paid_at = $paidAt;
             }
-
-            // Sandbox bukan pelunasan uang sungguhan.
-            // status_pembayaran dan tanggal_bayar
-            // tidak diubah menjadi pelunasan resmi.
 
             $locked->save();
 

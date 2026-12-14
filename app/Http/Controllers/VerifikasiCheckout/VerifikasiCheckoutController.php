@@ -13,10 +13,6 @@ use Illuminate\Support\Facades\Storage;
 
 class VerifikasiCheckoutController extends Controller
 {
-    /**
-     * Menampilkan daftar pengajuan check-out
-     * dan bebas asrama untuk Fasilitator.
-     */
     public function index(Request $request)
     {
         $query = PengajuanCheckout::with([
@@ -26,7 +22,6 @@ class VerifikasiCheckoutController extends Controller
             'suratBebasAsrama',
         ]);
 
-        // Pencarian nama penghuni atau NIM
         if ($request->filled('search')) {
             $search = $request->search;
 
@@ -51,7 +46,6 @@ class VerifikasiCheckoutController extends Controller
             );
         }
 
-        // Filter status pengajuan
         if ($request->filled('status')) {
             $query->where(
                 'status_pengajuan',
@@ -64,7 +58,6 @@ class VerifikasiCheckoutController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // Statistik pengajuan
         $stats = [
             'total' => PengajuanCheckout::count(),
 
@@ -90,9 +83,6 @@ class VerifikasiCheckoutController extends Controller
         ));
     }
 
-    /**
-     * Menampilkan detail pengajuan check-out.
-     */
     public function show($id)
     {
         $pengajuan = PengajuanCheckout::with([
@@ -104,7 +94,6 @@ class VerifikasiCheckoutController extends Controller
             'fasilitator',
         ])->findOrFail($id);
 
-        // Mengambil dokumentasi foto pemeriksaan GO
         $fotosPengecekan = Storage::disk('public')->files(
             "pengecekan/{$pengajuan->id_pengajuan}"
         );
@@ -123,9 +112,6 @@ class VerifikasiCheckoutController extends Controller
         ));
     }
 
-    /**
-     * Menyetujui pengajuan check-out dan menerbitkan SKBA.
-     */
     public function setujui($id)
     {
         app(CheckoutService::class)->setujuiCheckout(PengajuanCheckout::findOrFail($id), Auth::id());

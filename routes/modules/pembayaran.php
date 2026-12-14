@@ -27,8 +27,6 @@ Route::middleware(['auth', 'role:Client'])->group(function () {
         'buatVirtualAccount'
     ])->name('pembayaran.virtual-account');
 
-    // Dipertahankan sementara untuk kompatibilitas
-    // tampilan pembayaran sebelumnya.
     Route::post('/pembayaran/simulasi', [
         PembayaranController::class,
         'simulasi'

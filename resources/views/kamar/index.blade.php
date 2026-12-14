@@ -4,7 +4,6 @@
 
 @section('content')
 <div class="space-y-space-xl">
-    {{-- Top Action & Title Bar --}}
     <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-lg rounded-xl shadow-brand-card">
         <div class="flex flex-col space-y-1 min-w-0">
             <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">
@@ -26,7 +25,6 @@
         </div>
     </div>
 
-    {{-- 4 Stats Summary Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
         <div class="bg-surface-container-lowest p-space-md rounded-xl shadow-brand-card flex flex-col justify-between">
             <span class="font-caption-sm-medium text-caption-sm-medium text-on-surface-variant uppercase tracking-wider">Total Kamar</span>
@@ -75,7 +73,6 @@
         </div>
     </div>
 
-    {{-- Horizontal Filter Bar --}}
     <form method="GET" action="{{ route('kamar.index') }}" class="bg-surface-container-lowest p-space-md rounded-xl shadow-brand-card">
         @if ($selectedGedung)
             <input type="hidden" name="gedung_id" value="{{ $selectedGedung->id_gedung }}">
@@ -121,7 +118,6 @@
         </div>
     </form>
 
-    {{-- Room Management Data Table --}}
     <div class="bg-surface-container-lowest rounded-xl shadow-brand-card overflow-hidden">
         <div class="px-space-lg py-space-md flex items-center justify-between">
             <div class="flex items-center gap-2">

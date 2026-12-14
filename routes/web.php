@@ -22,12 +22,6 @@ require __DIR__.'/modules/verifikasi_checkout.php';
 
 require __DIR__.'/modules/go.php';
 
-/*
-|--------------------------------------------------------------------------
-| Midtrans Sandbox Webhook
-|--------------------------------------------------------------------------
-*/
-
 Route::post('/midtrans/webhook', [
     MidtransWebhookController::class,
     'handle'

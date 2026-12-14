@@ -6,7 +6,6 @@ use Illuminate\Support\Facades\DB;
 
 class HousingMasterDataService
 {
-    /** Keep each building's existing official per-person price visible in its room configuration. */
     public function alignRoomPrices(): void
     {
         if (! \Illuminate\Support\Facades\Schema::hasColumn('tipe_kamar', 'tarif')) return;

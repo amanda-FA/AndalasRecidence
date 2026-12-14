@@ -65,12 +65,8 @@
     ];
 @endphp
 
-{{-- ========================================================================= --}}
-{{-- 1. TAMPILAN INTERAKTIF WEB (Disembunyikan Otomatis Saat Dicetak / Print)   --}}
-{{-- ========================================================================= --}}
 <div class="max-w-6xl mx-auto w-full flex flex-col gap-space-lg print:hidden">
 
-    {{-- Title & Action Bar --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
         <div>
             <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Monitoring Kinerja Teknisi</h1>
@@ -84,7 +80,6 @@
         </div>
     </div>
 
-    {{-- Ringkasan Kinerja --}}
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-md">
         <div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between">
             <span class="font-caption-sm-medium text-caption-sm-medium text-on-surface-variant uppercase tracking-wider">Total Teknisi Aktif</span>
@@ -111,7 +106,6 @@
         </div>
     </div>
 
-    {{-- Tabel Kinerja per Teknisi --}}
     <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden border border-outline-variant/10 flex flex-col">
         <form method="GET" action="{{ route('pimpinan.kinerja-teknisi.index') }}" class="p-space-md flex flex-col lg:flex-row lg:items-center justify-between gap-space-sm border-b border-surface-container">
             <div>
@@ -198,7 +192,6 @@
         </div>
     </div>
 
-    {{-- Log Riwayat Pekerjaan Terkini --}}
     <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden border border-outline-variant/10 flex flex-col">
         <div class="p-space-md border-b border-surface-container">
             <h2 class="font-title-md text-title-md text-primary font-semibold">Riwayat Pekerjaan Selesai Terkini</h2>
@@ -250,12 +243,8 @@
 
 </div>
 
-{{-- ========================================================================= --}}
-{{-- 2. DOKUMEN CETAK RESMI (Hanya Muncul Saat Mencetak / PDF - Resmi & Rapi)    --}}
-{{-- ========================================================================= --}}
 <div class="hidden print:block font-serif text-black leading-tight">
 
-    {{-- Kop Surat Resmi Universitas Andalas --}}
     <div class="flex items-center justify-between pb-3 mb-4 kop-border">
         <div class="flex items-center gap-4">
             <img src="{{ asset('images/logo_unand.png') }}" alt="Logo Universitas Andalas" class="w-16 h-20 object-contain shrink-0">
@@ -268,7 +257,6 @@
         </div>
     </div>
 
-    {{-- Judul Laporan Formal --}}
     <div class="text-center my-4">
         <h1 class="text-[13pt] font-bold uppercase underline tracking-wide">REKAPITULASI EVALUASI KINERJA TIM TEKNISI ASRAMA</h1>
         <p class="text-[9.5pt] text-gray-800 mt-1">
@@ -278,7 +266,6 @@
         </p>
     </div>
 
-    {{-- I. Ringkasan Metrik Tim --}}
     <div class="mb-4">
         <h5 class="text-[10pt] font-bold uppercase mb-1.5">I. RINGKASAN PRODUKTIVITAS TIM TEKNISI</h5>
         <table class="print-table">
@@ -299,7 +286,6 @@
         </table>
     </div>
 
-    {{-- II. Tabel Kinerja per Personil Teknisi --}}
     <div class="mb-4">
         <h5 class="text-[10pt] font-bold uppercase mb-1.5">II. EVALUASI KINERJA PER PERSONIL TEKNISI</h5>
         <table class="print-table">
@@ -339,7 +325,6 @@
         </table>
     </div>
 
-    {{-- III. Log Riwayat Pekerjaan Selesai --}}
     <div class="mb-6">
         <h5 class="text-[10pt] font-bold uppercase mb-1.5">III. LOG PENYELESAIAN PEKERJAAN TERAKHIR</h5>
         <table class="print-table">
@@ -375,7 +360,6 @@
         </table>
     </div>
 
-    {{-- Kolom Pengesahan Tanda Tangan Resmi --}}
     <div class="mt-8 pt-2 flex justify-between text-[10pt]" style="page-break-inside: avoid;">
         <div class="text-center w-64">
             <p>Mengetahui,</p>
@@ -395,11 +379,9 @@
 
 </div>
 
-{{-- Modal Detail Kinerja Teknisi (Read-Only Pimpinan) --}}
 <div id="modal-detail-teknisi" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs print:hidden">
     <div class="bg-surface-container-lowest rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl border border-outline-variant/10 overflow-hidden">
 
-        {{-- Header Modal --}}
         <div class="p-space-md border-b border-surface-container flex items-center justify-between bg-surface-container-low/40">
             <div>
                 <h3 id="modal-teknisi-nama" class="font-title-md font-bold text-primary">Nama Teknisi</h3>
@@ -410,9 +392,7 @@
             </button>
         </div>
 
-        {{-- Body Modal (Scrollable) --}}
         <div class="p-space-md overflow-y-auto flex flex-col gap-space-md text-[13px]">
-            {{-- Profil & Wilayah Tugas --}}
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-surface-container-low/40 p-3 rounded-lg">
                 <div>
                     <span class="text-caption-sm text-on-surface-variant block">Kontak / Telepon</span>
@@ -428,7 +408,6 @@
                 </div>
             </div>
 
-            {{-- Metrik Ringkas Kinerja --}}
             <div class="grid grid-cols-3 gap-2 text-center">
                 <div class="p-2.5 bg-surface-container-low/30 rounded border border-surface-container/60">
                     <span class="text-[11px] text-on-surface-variant block uppercase">Total</span>
@@ -444,7 +423,6 @@
                 </div>
             </div>
 
-            {{-- Riwayat Tiket yang Ditangani --}}
             <div>
                 <span class="text-caption-sm text-on-surface-variant block font-medium mb-2">Riwayat Tiket yang Ditangani Personil Ini</span>
                 <div class="overflow-x-auto border border-surface-container rounded-lg">
@@ -462,14 +440,12 @@
                 </div>
             </div>
 
-            {{-- Notice Read-Only --}}
             <div class="p-2.5 bg-surface-container-low rounded text-[11px] text-on-surface-variant flex items-center gap-2">
                 <span class="material-symbols-outlined text-[16px] text-secondary">visibility</span>
                 <span>Akses Mode Baca: Pimpinan mengevaluasi produktivitas personil tanpa mengubah penugasan kerja.</span>
             </div>
         </div>
 
-        {{-- Footer Modal --}}
         <div class="p-3 border-t border-surface-container flex items-center justify-end bg-surface-container-low/40">
             <button type="button" onclick="closeTeknisiModal()" class="px-4 py-1.5 rounded-lg bg-surface-container-high text-primary hover:bg-surface-container-highest transition-colors text-[12px] font-medium cursor-pointer">
                 Tutup

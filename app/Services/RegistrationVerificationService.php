@@ -38,8 +38,6 @@ class RegistrationVerificationService
         $today = today(config('app.timezone'))->toDateString();
         return $query->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')
             ->where(function ($allocation) use ($start, $end, $today) {
-                // Actual occupants block allocation until GO completes inspection,
-                // even after their approved end date. Future stays use projection.
                 $allocation->where(fn ($late) => $late->whereDate('tanggal_masuk', '<=', $today)
                         ->where(fn ($limit) => $limit->whereNull('batas_akhir_hunian')->orWhereDate('batas_akhir_hunian', '<', $today)))
                     ->orWhere(function ($future) use ($start, $end) {
@@ -72,7 +70,6 @@ class RegistrationVerificationService
             $placements->whereNull('nomor_bed')->count()
         );
 
-        // Posisi bed lama yang belum tercatat tidak boleh ditebak.
         if ($room->unrecorded_beds) {
             return range(
                 1,
@@ -219,7 +216,6 @@ class RegistrationVerificationService
             $record->id_gedung = $room->id_gedung;
             $record->id_tipeKamar = $room->id_tipeKamar;
 
-            // Simpan hasil verifikasi pendaftaran.
             $record->fill([
                 'id_admin' => $adminId,
                 'status_pendaftaran' => 'terverifikasi',

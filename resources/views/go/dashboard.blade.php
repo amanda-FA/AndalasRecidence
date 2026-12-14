@@ -12,7 +12,6 @@
 
 @section('content')
 @php
-    // Hanya tampilkan pengajuan yang masih membutuhkan tindakan GO.
     $pengecekanAktif = collect($pengecekanTerbaru ?? [])
         ->filter(function ($item) {
             $status = is_array($item)
@@ -31,7 +30,6 @@
 
 <div class="w-full max-w-[1280px] mx-auto flex flex-col gap-space-lg">
 
-    {{-- Header --}}
     <div class="flex flex-col gap-1">
         <h1 class="font-headline-md text-headline-md lg:text-[28px] text-primary font-bold">
             Dashboard General Officer
@@ -41,7 +39,6 @@
         </p>
     </div>
 
-    {{-- Stat Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
 
         <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30 shadow-brand-card">
@@ -114,7 +111,6 @@
 
     </div>
 
-    {{-- Quick Actions --}}
     <div class="flex flex-col gap-space-sm">
         <h2 class="font-headline-sm text-[18px] text-primary font-bold">
             Aksi Cepat
@@ -170,7 +166,6 @@
         </div>
     </div>
 
-    {{-- Pengecekan Kamar Aktif --}}
     <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
 
         <div class="p-space-lg border-b border-outline-variant/25 flex items-center justify-between gap-space-sm">

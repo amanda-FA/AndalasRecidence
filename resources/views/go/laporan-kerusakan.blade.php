@@ -14,7 +14,6 @@
 @section('content')
 <div class="w-full max-w-[1280px] mx-auto flex flex-col gap-space-lg">
 
-    {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
         <div>
             <h1 class="font-headline-md text-headline-md lg:text-[28px] text-primary font-bold">Laporan Kerusakan Fasilitas</h1>
@@ -22,7 +21,6 @@
         </div>
     </div>
 
-    {{-- Stat Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
         <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30 shadow-brand-card">
             <div class="flex items-center justify-between">
@@ -61,7 +59,6 @@
         </div>
     </div>
 
-    {{-- Tiket Table --}}
     <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
         <div class="p-space-lg border-b border-outline-variant/25 flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
             <h2 class="font-headline-sm text-[18px] text-primary font-bold">Master Tiket Kerusakan</h2>

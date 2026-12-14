@@ -6,7 +6,6 @@
 <div class="flex flex-col w-full">
     <a href="{{ url('/') }}" class="inline-flex items-center gap-2 text-secondary font-label-md mb-space-md relative z-10 self-start"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>Kembali ke Beranda</a>
     <div class="flex flex-col gap-space-lg">
-        {{-- Header & Identity Section --}}
         <header class="flex flex-col items-center text-center gap-space-xs">
             <img src="{{ asset('images/logo_andalasresidence.png') }}" alt="Logo Andalas Residence" width="64" height="64" class="w-16 h-16 rounded-xl bg-primary-container object-contain shadow-sm mb-space-xs">
             <div class="flex flex-col">
@@ -18,13 +17,6 @@
             </p>
         </header>
 
-        <!-- {{-- Multi-Role Info Banner --}}
-        <div class="px-space-md py-space-xs rounded-lg bg-surface-container-low text-center">
-            <span class="font-caption-sm text-caption-sm text-on-surface-variant">
-                Portal otomatis menyesuaikan akses <strong class="text-primary">Penghuni, Staf, Fasilitator, Teknisi, Admin, &amp; Pimpinan</strong>
-            </span>
-        </div> -->
-
         @if (session('status'))
             <div class="p-space-sm rounded-lg bg-success/10 text-on-success-container border border-success/30 font-caption-sm text-caption-sm flex items-center gap-2" role="status">
                 <span class="material-symbols-outlined text-[18px]">check_circle</span>
@@ -32,9 +24,7 @@
             </div>
         @endif
 
-        {{-- Auth Method Panels --}}
         <div class="flex flex-col gap-space-md">
-            {{-- SSO Method Panel --}}
             <div class="flex flex-col gap-space-md" id="panel-sso">
                 <div class="p-space-md rounded-xl bg-surface-container-low flex flex-col gap-space-sm">
                     <div class="flex items-start gap-space-sm">
@@ -65,7 +55,6 @@
                 </button>
             </div>
 
-            {{-- Manual Credentials Form Panel --}}
             <form class="hidden flex-col gap-space-md" id="panel-cred" method="POST" action="{{ route('login') }}">
                 @csrf
 
@@ -121,7 +110,6 @@
             </form>
         </div>
 
-        {{-- Registration Link --}}
         @if (Route::has('register'))
             <div class="p-space-sm rounded-lg bg-surface-container-low flex items-center justify-between">
                 <div class="flex flex-col">

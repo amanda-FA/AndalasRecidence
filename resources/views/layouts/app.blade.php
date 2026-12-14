@@ -15,13 +15,10 @@
     @stack('styles')
 </head>
 <body class="bg-background font-body-md text-body-md text-on-surface antialiased">
-    {{-- Mobile Sidebar Backdrop --}}
     <div id="sidebar-backdrop" class="fixed inset-0 bg-primary/40 backdrop-blur-xs z-40 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
 
-    {{-- Sidebar --}}
     @include('partials.sidebar')
 
-    {{-- Main Wrapper --}}
     <div class="lg:pl-64 print:pl-0 min-h-screen flex flex-col">
         @include('partials.navbar')
 

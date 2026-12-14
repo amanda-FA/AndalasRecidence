@@ -45,7 +45,6 @@ class StatusPembayaranController extends Controller
             $data['id_pembayaran']
         );
 
-        // Pastikan tagihan merupakan milik client.
         $pendaftaran = PendaftaranHunian::where(
             'id_client',
             $client->id_client
@@ -55,8 +54,6 @@ class StatusPembayaranController extends Controller
 
         $clearance = app(PaymentClearanceService::class);
 
-        // Periksa apakah pembayaran sudah berhasil
-        // diproses melalui webhook.
         if ($clearance->isPaid($bayar)) {
             return response()->json([
                 'midtrans_status' => $bayar->midtrans_status,
@@ -65,8 +62,6 @@ class StatusPembayaranController extends Controller
             ])->header('Cache-Control', 'no-store');
         }
 
-        // Jangan melakukan sinkronisasi ulang
-        // untuk transaksi yang sudah berakhir.
         if (in_array(
             $bayar->midtrans_status,
             ['expire', 'cancel', 'deny'],
@@ -78,7 +73,6 @@ class StatusPembayaranController extends Controller
             ])->header('Cache-Control', 'no-store');
         }
 
-        // Pertahankan validasi logika bisnis.
         abort_unless(
             $service->canInitiate($pendaftaran),
             403
@@ -87,8 +81,6 @@ class StatusPembayaranController extends Controller
         $isBsi = $bayar->bank === 'bsi'
             && $bayar->metode_bayar === 'snap';
 
-        // BSI membutuhkan transaction ID dari Midtrans.
-        // Menunggu webhook bukan merupakan kegagalan API.
         if (
             $isBsi
             && filled($bayar->midtrans_order_id)

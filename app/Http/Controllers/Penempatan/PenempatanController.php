@@ -47,7 +47,6 @@ class PenempatanController extends Controller
         $riwayat = $placements->map(function ($placement): array {
             $room = $placement->kamar;
             $building = $room?->gedung;
-            // Kamar memiliki accessor tipeKamar untuk UI lama; ambil relasi yang sudah dimuat.
             $type = $room?->getRelation('tipeKamar');
             $period = $placement->pendaftaranHunian?->periode;
 
@@ -90,7 +89,6 @@ class PenempatanController extends Controller
             ->with(['periode', 'gedung', 'tipeKamar', 'admin'])->orderByDesc('id_pendaftaran')->get();
         $riwayatHunian = $riwayat->map(fn ($row) => $row + ['status' => $row['status_penempatan'], 'is_registration' => false]);
         foreach ($registrations as $registration) {
-            // Pendaftaran yang telah ditempatkan diwakili oleh seluruh riwayat penempatannya.
             if ($placements->contains('id_pendaftaran', $registration->id_pendaftaran)) {
                 continue;
             }

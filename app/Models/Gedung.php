@@ -61,7 +61,6 @@ class Gedung extends Model
         return $this->foto ? asset('storage/'.$this->foto) : null;
     }
 
-    // Accessors for UI compatibility
     public function getIdAttribute(): int
     {
         return $this->id_gedung;

@@ -17,7 +17,6 @@
 @section('content')
 <div class="flex flex-col gap-space-lg">
 
-    {{-- Page Heading --}}
     <div class="flex flex-col gap-1">
         <h1 class="font-headline-lg text-headline-lg text-primary">
             Verifikasi Check-out dan Bebas Asrama
@@ -28,7 +27,6 @@
         </p>
     </div>
 
-    {{-- Summary Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
 
         <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30">
@@ -77,10 +75,8 @@
 
     </div>
 
-    {{-- Daftar Pengajuan --}}
     <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 p-space-lg">
 
-        {{-- Filter --}}
         <form action="{{ route('fasilitator.verifikasi-checkout.index') }}"
               method="GET"
               class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
@@ -138,7 +134,6 @@
             </div>
         </form>
 
-        {{-- Application Table --}}
         <div class="overflow-x-auto mt-space-lg">
             <table class="w-full text-sm text-left">
 
@@ -261,7 +256,6 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
         <div class="mt-space-lg">
             {{ $pengajuan->links() }}
         </div>

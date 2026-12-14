@@ -12,13 +12,11 @@
 @section('content')
 <div class="w-full max-w-[1100px] mx-auto flex flex-col gap-space-lg">
 
-    {{-- Header --}}
     <div class="flex flex-col gap-1">
         <h1 class="font-headline-md text-headline-md lg:text-[28px] text-primary font-bold">Profil Saya</h1>
         <p class="font-body-md text-body-md text-on-surface-variant">Kelola informasi kontak operasional dan keamanan akun General Officer Anda.</p>
     </div>
 
-    {{-- Identity Card --}}
     <div class="rounded-2xl bg-gradient-to-br from-primary-container via-[#18265e] to-secondary text-on-primary p-space-xl shadow-brand-card flex items-center gap-space-lg flex-wrap">
         <div class="w-18 h-18 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
             <span class="font-headline-lg text-[28px] text-on-primary">{{ strtoupper(substr(auth()->user()->nama_lengkap ?? 'G', 0, 1)) }}</span>
@@ -35,7 +33,6 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
 
-        {{-- Contact Info Form --}}
         <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
             <div class="p-space-lg border-b border-outline-variant/25">
                 <h3 class="font-title-md text-title-md text-primary flex items-center gap-space-sm">
@@ -82,7 +79,6 @@
             </form>
         </div>
 
-        {{-- Password Change Form --}}
         <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
             <div class="p-space-lg border-b border-outline-variant/25">
                 <h3 class="font-title-md text-title-md text-primary flex items-center gap-space-sm">
@@ -127,7 +123,6 @@
         </div>
     </div>
 
-    {{-- Logout --}}
     <div class="pt-space-md border-t border-outline-variant/25">
         <form action="{{ route('logout') }}" method="POST">
             @csrf

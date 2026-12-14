@@ -77,7 +77,6 @@ class Kamar extends Model
                 ->whereDoesntHave('penempatanKamars', fn (Builder $placements) => $placements->current()));
     }
 
-    // Accessors for UI compatibility
     public function getIdAttribute(): int
     {
         return $this->id_kamar;

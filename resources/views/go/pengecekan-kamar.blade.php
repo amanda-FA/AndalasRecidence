@@ -13,7 +13,6 @@
 @section('content')
 <div class="w-full max-w-[1280px] mx-auto flex flex-col gap-space-lg">
 
-    {{-- Header --}}
     <div class="flex flex-col gap-1">
         <h1 class="font-headline-md text-headline-md lg:text-[28px] text-primary font-bold">
             Antrean Pengecekan Kamar
@@ -23,7 +22,6 @@
         </p>
     </div>
 
-    {{-- Banner SOP Kewenangan GO --}}
     <div class="rounded-2xl bg-secondary-fixed/50 border border-secondary/25 p-space-lg flex items-start gap-space-md">
         <div class="w-11 h-11 rounded-xl bg-secondary/15 text-secondary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[24px]">gavel</span>
@@ -40,7 +38,6 @@
         </div>
     </div>
 
-    {{-- Panduan 3 Tahap Audit --}}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-space-md">
 
         <div class="bg-surface-container-lowest rounded-2xl p-space-lg border border-outline-variant/30 shadow-brand-card flex items-start gap-space-md">
@@ -87,7 +84,6 @@
 
     </div>
 
-    {{-- Filter & Sorting Terpadu --}}
     <form method="GET"
           action="{{ route('go.pengecekan-kamar.index') }}"
           class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 p-space-md grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md items-end shadow-brand-card">
@@ -160,7 +156,6 @@
         </div>
     </form>
 
-    {{-- Antrean Table --}}
     <div class="bg-surface-container-lowest rounded-2xl border border-outline-variant/30 shadow-brand-card overflow-hidden">
 
         <div class="p-space-lg border-b border-outline-variant/25 flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">

@@ -111,7 +111,6 @@ class Pengguna extends Authenticatable
         return $this;
     }
 
-    // Accessor to provide ->name compatibility with Laravel defaults
     public function getNameAttribute(): string
     {
         return $this->nama_lengkap ?? '';
@@ -124,7 +123,6 @@ class Pengguna extends Authenticatable
 
     public function setRememberToken($value): void
     {
-        // No-op: kolom remember_token tidak ada pada skema ERD tabel pengguna
     }
 
     public function getRememberTokenName(): string

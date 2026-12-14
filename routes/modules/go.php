@@ -12,11 +12,9 @@ Route::middleware(['auth', 'role:GO|General Officer'])
     ->name('go.')
     ->group(function () {
 
-        // Dashboard General Officer
         Route::get('/dashboard', [GODashboardController::class, 'index'])
             ->name('dashboard');
 
-        // Antrean Pengecekan Kamar
         Route::get('/pengecekan-kamar', [PengecekanKamarGOController::class, 'index'])
             ->name('pengecekan-kamar.index');
 
@@ -33,7 +31,6 @@ Route::middleware(['auth', 'role:GO|General Officer'])
             ->name('pengecekan-kamar.draft');
 
 
-        // Pelaporan Kerusakan
         Route::get('/laporan-kerusakan', [LaporanKerusakanGOController::class, 'index'])
             ->name('laporan-kerusakan.index');
 
@@ -41,16 +38,13 @@ Route::middleware(['auth', 'role:GO|General Officer'])
             ->name('laporan-kerusakan.store');
 
 
-        // Riwayat dan Arsip Pemeriksaan
         Route::get('/riwayat-pengecekan', [RiwayatPengecekanController::class, 'index'])
             ->name('riwayat-pengecekan.index');
 
-        // Detail hasil pemeriksaan (Read-Only)
         Route::get('/riwayat-pengecekan/{id}', [RiwayatPengecekanController::class, 'show'])
             ->name('riwayat-pengecekan.show');
 
 
-        // Profil General Officer
         Route::get('/profil', [ProfilGOController::class, 'index'])
             ->name('profil.index');
 

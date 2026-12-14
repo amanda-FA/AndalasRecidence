@@ -19,9 +19,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TeknisiKerusakanController extends Controller
 {
-    /**
-     * Menampilkan daftar laporan kerusakan fasilitas sesuai penugasan & hak akses Teknisi.
-     */
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -34,7 +31,6 @@ class TeknisiKerusakanController extends Controller
 
         $allFormatted = $allAccessibleModels->map(fn (LaporanKerusakan $report) => $this->formatReportData($report, $user));
 
-        // Metrik KPI dihitung langsung dari seluruh laporan yang dapat diakses Teknisi
         $kpi = [
             'total_ditangani' => $allFormatted->count(),
             'menunggu' => $allFormatted->whereIn('status_perbaikan', ['diajukan', 'ditugaskan'])->count(),
@@ -47,7 +43,6 @@ class TeknisiKerusakanController extends Controller
                 ->count(),
         ];
 
-        // Terapkan filter opsional dari query string
         $reports = $allFormatted;
 
         if ($request->filled('status') && $request->query('status') !== 'semua') {
@@ -92,9 +87,6 @@ class TeknisiKerusakanController extends Controller
         ]);
     }
 
-    /**
-     * Mengambil data detail satu laporan kerusakan dari basis data.
-     */
     public function show(Request $request, int $laporan): JsonResponse|View
     {
         $report = $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
@@ -110,9 +102,6 @@ class TeknisiKerusakanController extends Controller
         return view('teknisi.kerusakan.edit-status', ['report' => $formatted, 'teknisi' => $request->user()]);
     }
 
-    /**
-     * Menampilkan formulir Ubah Status Perbaikan untuk laporan yang dipilih.
-     */
     public function editStatus(Request $request, int $laporan): View|RedirectResponse
     {
         $report = $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
@@ -131,9 +120,6 @@ class TeknisiKerusakanController extends Controller
         ]);
     }
 
-    /**
-     * Memvalidasi dan menyimpan pembaruan status perbaikan, catatan, serta bukti perbaikan ke basis data.
-     */
     public function updateStatus(Request $request, int $laporan): RedirectResponse
     {
         $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
@@ -148,9 +134,6 @@ class TeknisiKerusakanController extends Controller
         return redirect()->route('teknisi.kerusakan.show', $laporan)->with('success', 'Tahap pekerjaan berhasil dilanjutkan.');
     }
 
-    /**
-     * Mengalirkan berkas foto kondisi awal kerusakan bagi Teknisi yang berwenang.
-     */
     public function photo(Request $request, int $laporan): StreamedResponse
     {
         $report = $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
@@ -160,9 +143,6 @@ class TeknisiKerusakanController extends Controller
         return $this->streamCleanFile($disk, $cleanPath);
     }
 
-    /**
-     * Mengalirkan berkas bukti perbaikan yang diunggah Teknisi.
-     */
     public function buktiPhoto(Request $request, int $laporan): StreamedResponse
     {
         $report = $this->accessibleReportsQuery($request->user())->findOrFail($laporan);
@@ -201,9 +181,6 @@ class TeknisiKerusakanController extends Controller
         ]);
     }
 
-    /**
-     * Query laporan kerusakan yang ditugaskan kepada Teknisi ini atau belum memiliki penugasan.
-     */
     private function accessibleReportsQuery($user): Builder
     {
         $userId = $user?->getAuthIdentifier();
@@ -219,9 +196,6 @@ class TeknisiKerusakanController extends Controller
         ])->whereHas('penugasanPerbaikans', fn (Builder $query) => $query->where('aktif', true)->where('id_pengguna', $userId));
     }
 
-    /**
-     * Normalisasi nilai status perbaikan ke kode baku basis data.
-     */
     private function normalizeStatus(string $raw): string
     {
         return match (strtolower(trim($raw))) {
@@ -234,9 +208,6 @@ class TeknisiKerusakanController extends Controller
         };
     }
 
-    /**
-     * Format kode tiket resmi berdasarkan tahun pelaporan dan ID.
-     */
     private function formatTicketCode(LaporanKerusakan $report): string
     {
         $year = $report->tanggal_lapor ? Carbon::parse($report->tanggal_lapor)->format('Y') : date('Y');
@@ -244,9 +215,6 @@ class TeknisiKerusakanController extends Controller
         return 'TKT-'.$year.'-'.str_pad((string) $report->id_laporan, 4, '0', STR_PAD_LEFT);
     }
 
-    /**
-     * Menentukan disk penyimpanan dan path bersih suatu berkas.
-     */
     private function resolveStorageLocation(?string $path): array
     {
         if (! $path) {
@@ -269,9 +237,6 @@ class TeknisiKerusakanController extends Controller
         return [null, null];
     }
 
-    /**
-     * Memetakan model LaporanKerusakan beserta relasinya menjadi struktur terpadu untuk view Teknisi.
-     */
     public function formatReportData(LaporanKerusakan $report, $currentUser = null): array
     {
         $fasilitas = $report->fasilitas;
@@ -293,7 +258,6 @@ class TeknisiKerusakanController extends Controller
         $lokasiKamar = $kamar ? 'Kamar '.$kamar->nomor_kamar : 'Fasilitas Bersama';
         $lantai = $kamar?->lantai ?? 1;
 
-        // URL Foto Kondisi Awal
         $fotoUrl = null;
         if ($report->foto) {
             [$disk] = $this->resolveStorageLocation($report->foto);
@@ -304,7 +268,6 @@ class TeknisiKerusakanController extends Controller
             }
         }
 
-        // URL Bukti Perbaikan Teknisi
         $buktiPath = $penugasan?->bukti_perbaikan
             ?? $riwayats->whereNotNull('bukti_perbaikan')->last()?->bukti_perbaikan;
         $buktiUrl = null;
@@ -363,7 +326,6 @@ class TeknisiKerusakanController extends Controller
             default => 'Penghuni Asrama',
         };
 
-        // Bangun linimasa nyata dari riwayat_perbaikan di basis data
         $linimasa = [
             [
                 'tahap' => 'Laporan Diajukan',
@@ -460,9 +422,6 @@ class TeknisiKerusakanController extends Controller
         ];
     }
 
-    /**
-     * Klasifikasi tingkat urgensi & batas waktu SLA (jam) berdasarkan tag eksplisit (misal temuan GO) atau deskripsi & fasilitas.
-     */
     public static function classifyUrgencyAndSla(?string $deskripsi, ?string $namaFasilitas = null): array
     {
         $rawDeskripsi = $deskripsi ?? '';
@@ -500,9 +459,6 @@ class TeknisiKerusakanController extends Controller
         return ['Rendah', 72, 'bg-surface-container-low text-secondary border-outline-variant/30'];
     }
 
-    /**
-     * Menentukan komponen teknis terkait berdasarkan jenis fasilitas.
-     */
     public static function inferSubcomponent(string $namaFasilitas): string
     {
         $lower = mb_strtolower($namaFasilitas);
@@ -517,9 +473,6 @@ class TeknisiKerusakanController extends Controller
         };
     }
 
-    /**
-     * Daftar komponen kerja berdasarkan fasilitas & catatan penundaan.
-     */
     public static function inferSpareParts(string $namaFasilitas, string $alasanTertunda, string $status): array
     {
         if ($alasanTertunda !== '') {

@@ -5,16 +5,13 @@
 
 @section('content')
 <div class="flex flex-col w-full relative overflow-hidden">
-    {{-- Subtle Ambient Glow Background Ornaments --}}
     <div class="absolute -top-32 -left-32 w-[520px] h-[520px] bg-secondary-fixed/50 rounded-full blur-3xl pointer-events-none -z-10"></div>
     <div class="absolute top-1/2 -right-40 w-[600px] h-[600px] bg-surface-container-high/60 rounded-full blur-3xl pointer-events-none -z-10"></div>
 
-    {{-- Main Registration Card --}}
     <div class="max-w-[1280px] w-full mx-auto px-margin-mobile md:px-margin py-space-xl mb-space-2xl">
         <div class="grid grid-cols-1 gap-space-xl items-start max-w-2xl mx-auto">
             <a href="{{ url('/') }}" class="inline-flex items-center gap-2 text-secondary font-label-md w-fit rounded-lg px-3 py-2 bg-surface-container-low hover:bg-surface-container"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>Kembali ke Beranda</a>
             <div class="bg-surface-container-lowest rounded-2xl shadow-xl p-space-md md:p-space-xl relative">
-                {{-- Card Header --}}
                 <div class="pb-space-md mb-space-md bg-surface-container-low/50 -mx-space-md -mt-space-md p-space-md md:-mx-space-xl md:-mt-space-xl md:p-space-lg rounded-t-2xl">
                     <div class="mb-2">
                         <span class="font-label-md text-label-md text-secondary tracking-wide uppercase">Formulir Pendaftaran Residen</span>
@@ -39,11 +36,9 @@
                     </div>
                 @endif
 
-                {{-- Registration Form --}}
                 <form class="space-y-space-md" id="resident-register-form" data-loading-form method="POST" action="{{ route('register') }}">
                     @csrf
 
-                    {{-- Kategori Pendaftar --}}
                     @php
                         $disabledCategories = $disabledCategories ?? [];
                         $availableCategories = array_values(array_diff(array_keys(\App\Models\JenisClient::CATEGORIES), $disabledCategories));
@@ -75,7 +70,6 @@
                         </div>
                     </div>
 
-                    {{-- Nama Lengkap --}}
                     <div class="space-y-1">
                         <label class="block font-label-md text-label-md text-primary" for="reg-name">
                             Nama Lengkap (Sesuai KTP / KTM) <span class="text-error">*</span>
@@ -89,7 +83,6 @@
                                type="text">
                     </div>
 
-                    {{-- NIM / KTP --}}
                     @php
                         $mabaNimPrefixes = $mabaNimPrefixes ?? [
                             'kipk' => \App\Models\PeriodePendaftaran::expectedMabaNimPrefix('kipk'),
@@ -123,7 +116,6 @@
                         <p id="reg-identifier-hint" class="font-caption-sm text-caption-sm text-on-surface-variant {{ $isMabaSelected ? '' : 'hidden' }}">Khusus pendaftar Mahasiswa Baru wajib mengisi NIM 10 digit berawalan <span id="reg-identifier-prefix" class="font-semibold text-primary">{{ $activeMabaPrefix }}</span> (bukan NIK KTP).</p>
                     </div>
 
-                    {{-- Email --}}
                     <div class="space-y-1">
                         <div class="flex items-center justify-between">
                             <label class="font-label-md text-label-md text-primary" for="reg-email">
@@ -140,7 +132,6 @@
                                type="email">
                     </div>
 
-                    {{-- Nomor WhatsApp --}}
                     <div class="space-y-1">
                         <label class="block font-label-md text-label-md text-primary" for="reg-phone">
                             Nomor WhatsApp / Telepon Seluler <span class="text-error">*</span>
@@ -155,7 +146,6 @@
                         <p class="font-caption-sm text-caption-sm text-on-surface-variant">Gunakan 11-13 digit angka (0-9), tanpa spasi atau tanda baca.</p>
                     </div>
 
-                    {{-- Password & Konfirmasi --}}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md pt-space-xs">
                         <div class="space-y-1">
                             <label class="block font-label-md text-label-md text-primary" for="reg-password">
@@ -192,7 +182,6 @@
                         </div>
                     </div>
 
-                    {{-- Password Strength Meter --}}
                     <div class="p-space-sm bg-surface-container-low rounded-xl space-y-2">
                         <div class="flex items-center justify-between font-caption-sm text-caption-sm">
                             <span class="text-on-surface-variant">Kekuatan Kata Sandi:</span>
@@ -210,14 +199,12 @@
                         </div>
                     </div>
 
-                    {{-- Submit --}}
                     <div class="pt-space-sm">
                         <button class="w-full py-3.5 px-space-lg bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 flex items-center justify-center active:translate-y-0.5 cursor-pointer" id="btn-register" type="submit">
                             <span>Buat Akun &amp; Lanjutkan Pendaftaran</span>
                         </button>
                     </div>
 
-                    {{-- Switch to Login --}}
                     <div class="text-center pt-space-xs">
                         <p class="font-body-md text-body-md text-on-surface-variant">
                             Sudah memiliki akun portal asrama?
@@ -268,7 +255,6 @@
         }
     }
 
-    // Highlight selected radio card
     document.querySelectorAll('input[name="applicant_category"]').forEach(radio => {
         radio.addEventListener('change', function () {
             document.querySelectorAll('.category-card').forEach(card => {

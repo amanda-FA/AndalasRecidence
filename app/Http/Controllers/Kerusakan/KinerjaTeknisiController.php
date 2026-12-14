@@ -15,9 +15,6 @@ use Illuminate\View\View;
 
 class KinerjaTeknisiController extends Controller
 {
-    /**
-     * Menampilkan dashboard evaluasi kinerja teknisi untuk Pimpinan berdasarkan data riil basis data.
-     */
     public function index(Request $request): View
     {
         $filters = [
@@ -44,7 +41,6 @@ class KinerjaTeknisiController extends Controller
 
         $allMetrics = $dbTeknisi->values()->map(fn (Pengguna $tech, int $idx) => $this->buildTechnicianMetrics($tech, $idx, $periodStart));
 
-        // Hitung KPI agregat tim teknisi secara riil sebelum filter pencarian UI tabel personil
         $totalTeknisi = $allMetrics->count();
         $totalDitangani = (int) $allMetrics->sum('total_tiket');
         $totalDiselesaikan = (int) $allMetrics->sum('selesai');
@@ -61,7 +57,6 @@ class KinerjaTeknisiController extends Controller
             'rata_rata_waktu' => $rataRataWaktu,
         ];
 
-        // Terapkan filter tabel personil jika diminta
         $teknisiList = $allMetrics;
 
         if ($filters['status_beban'] !== 'semua') {
@@ -82,7 +77,6 @@ class KinerjaTeknisiController extends Controller
             })->values();
         }
 
-        // Ambil log audit penyelesaian pekerjaan dari basis data
         $completedQuery = LaporanKerusakan::with([
             'fasilitas.kamar.gedung',
             'fasilitas.gedung',
@@ -129,9 +123,6 @@ class KinerjaTeknisiController extends Controller
         ]);
     }
 
-    /**
-     * Detail JSON kinerja satu personil teknisi.
-     */
     public function show(Request $request, int $teknisi): JsonResponse
     {
         $roleTeknisi = Role::where('nama_role', 'Teknisi')->first();
@@ -166,7 +157,6 @@ class KinerjaTeknisiController extends Controller
 
     private function buildTechnicianMetrics(Pengguna $tech, int $idx, ?Carbon $periodStart = null): array
     {
-        // Ambil penugasan terbaru per laporan agar tidak dihitung ganda bila satu laporan diedit berkali-kali
         $uniqueAssignments = $tech->penugasanPerbaikans
             ->unique('id_laporan')
             ->filter(function (PenugasanPerbaikan $p) use ($periodStart) {
@@ -246,7 +236,6 @@ class KinerjaTeknisiController extends Controller
             ];
         }
 
-        // Ambil spesialisasi & wilayah tugas dari data penugasan jika tersedia, atau turunkan secara konsisten
         $firstWithMeta = $uniqueAssignments->first(fn (PenugasanPerbaikan $p) => filled($p->spesialisasi) || filled($p->wilayah_tugas));
         $spesialisasi = $firstWithMeta?->spesialisasi ?? 'Belum tercatat';
         $wilayahTugas = $firstWithMeta?->wilayah_tugas ?? 'Belum tercatat';
@@ -291,16 +280,12 @@ class KinerjaTeknisiController extends Controller
         ];
     }
 
-    /**
-     * Menghitung durasi penyelesaian berdasarkan timestamp pekerjaan.
-     */
     private function reportDurationHours(LaporanKerusakan $rep, ?PenugasanPerbaikan $penugasan): ?float
     {
         $riwayats = $rep->riwayatPerbaikans ?? collect();
         $completedLog = $riwayats->where('status_perbaikan', 'selesai')->last();
         $firstLog = $riwayats->first();
 
-        // Jika terdapat timestamp presisi pada penugasan / riwayat_perbaikan, gunakan selisih jam riil
         $startTime = $penugasan?->waktu_penugasan
             ? Carbon::parse($penugasan->waktu_penugasan)
             : ($firstLog?->waktu_perubahan ? Carbon::parse($firstLog->waktu_perubahan) : null);

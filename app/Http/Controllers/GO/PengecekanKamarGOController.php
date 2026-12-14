@@ -15,9 +15,6 @@ use Illuminate\Support\Facades\Storage;
 
 class PengecekanKamarGOController extends Controller
 {
-    /**
-     * Menampilkan daftar antrean pengecekan kamar untuk GO.
-     */
     public function index(Request $request)
     {
         $statusFilter = $request->query('status', '');
@@ -182,9 +179,6 @@ class PengecekanKamarGOController extends Controller
         ));
     }
 
-    /**
-     * Memulai proses audit fisik kamar oleh GO.
-     */
     private function checkoutForInspection($id): PengajuanCheckout
     {
         $checkout = PengajuanCheckout::with(['penempatanKamar.kamar.gedung', 'penempatanKamar.kamar.fasilitas',

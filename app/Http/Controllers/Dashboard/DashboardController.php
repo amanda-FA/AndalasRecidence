@@ -41,7 +41,6 @@ class DashboardController extends Controller
 
         return response()->streamDownload(function () use ($report) {
             $out = fopen('php://output', 'w');
-            // UTF-8 BOM agar Excel membaca karakter dengan benar
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['Gedung', 'Klaster', 'Jumlah Kamar', 'Total Bed', 'Bed Terisi', 'Bed Tersedia', 'Okupansi (%)', 'Status']);
 

@@ -21,16 +21,12 @@ class MidtransService
 
         Config::$serverKey = config('midtrans.server_key');
 
-        // Khusus pengujian capstone project.
         Config::$isProduction = false;
 
         Config::$isSanitized = true;
         Config::$is3ds = true;
     }
 
-    /**
-     * Membuat transaksi Virtual Account melalui Midtrans.
-     */
     public function createVirtualAccount(
         Pembayaran $pembayaran,
         string $orderId,
@@ -51,7 +47,6 @@ class MidtransService
             );
         }
 
-        // Nominal wajib berasal dari database.
         $jumlah = (float) $pembayaran->jumlah;
 
         if ($jumlah <= 0 || floor($jumlah) !== $jumlah) {
@@ -76,7 +71,6 @@ class MidtransService
             );
         }
 
-        // Data request Core API.
         $params = [
             'payment_type' => 'bank_transfer',
 
@@ -100,9 +94,6 @@ class MidtransService
         );
     }
 
-    /**
-     * Mengambil status transaksi langsung dari Midtrans.
-     */
     public function getTransactionStatus(string $orderId): array
     {
         $response = Transaction::status($orderId);

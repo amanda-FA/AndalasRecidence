@@ -21,7 +21,6 @@ class BedInventoryService
             if ($rows) {
                 Bed::insertOrIgnore($rows);
             }
-            // Bed lama tetap disimpan. Penempatan hanya memakai bed dalam kapasitas saat ini.
         });
     }
 

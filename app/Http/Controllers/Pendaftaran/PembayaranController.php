@@ -16,9 +16,6 @@ use Illuminate\Support\Str;
 
 class PembayaranController extends Controller
 {
-    /**
-     * Mengambil data Client yang sedang login.
-     */
     private function client(Request $request): Client
     {
         return Client::with('jenisClient')
@@ -29,9 +26,6 @@ class PembayaranController extends Controller
             ->firstOrFail();
     }
 
-    /**
-     * Menampilkan halaman pembayaran Client.
-     */
     public function index(
         Request $request,
         PembayaranService $service
@@ -65,19 +59,10 @@ class PembayaranController extends Controller
 
         $isSandbox = config('midtrans.is_production') === false;
 
-        /*
-        |--------------------------------------------------------------------------
-        | Menentukan skema pembayaran Client
-        |--------------------------------------------------------------------------
-        */
-
         if ($status === 'siap_penerbitan_tagihan') {
 
             switch ($kategori) {
 
-                /*
-                 * Mahasiswa penerima KIP-K.
-                 */
                 case 'kipk':
 
                     $status = 'pembiayaan_kipk';
@@ -101,9 +86,6 @@ class PembayaranController extends Controller
 
                     break;
 
-                    /*
-                     * Mahasiswa dengan pembiayaan sponsor.
-                     */
                 case 'international_funded':
 
                     $status = 'pembiayaan_pihak_ketiga';
@@ -112,9 +94,6 @@ class PembayaranController extends Controller
 
                     break;
 
-                    /*
-                     * Peserta Summer Course.
-                     */
                 case 'summer_course':
 
                     $status = 'pembiayaan_penyelenggara';
@@ -123,21 +102,12 @@ class PembayaranController extends Controller
 
                     break;
 
-                    /*
-                     * Seluruh kategori pembayaran mandiri.
-                     */
                 case 'reguler':
                 case 's1_non_maba':
                 case 'international_private':
                 case 'guest':
 
                     $pesan = $skema['keterangan'];
-
-                    /*
-                     * Gunakan nominal tagihan yang sudah
-                     * tersimpan agar tidak berubah ketika
-                     * master tarif diperbarui.
-                     */
 
                     if ($pembayaran) {
 
@@ -170,9 +140,6 @@ class PembayaranController extends Controller
 
                     break;
 
-                    /*
-                     * Kategori belum dikenali.
-                     */
                 default:
 
                     $status = 'kategori_belum_dikenali';
@@ -182,12 +149,6 @@ class PembayaranController extends Controller
                     break;
             }
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Menentukan kelayakan simulasi pembayaran
-        |--------------------------------------------------------------------------
-        */
 
         if (
             $isSandbox
@@ -200,12 +161,6 @@ class PembayaranController extends Controller
                 && $pembayaran->jumlah > 0
                 && $pembayaran->tanggal_bayar === null;
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Menampilkan halaman pembayaran
-        |--------------------------------------------------------------------------
-        */
 
         return view('pembayaran.index', compact(
             'clearance', 'paymentLetter',
@@ -224,18 +179,10 @@ class PembayaranController extends Controller
         ));
     }
 
-    /**
-     * Menerbitkan tagihan pembayaran.
-     */
     public function terbitkan(
         Request $request,
         PembayaranService $service
     ) {
-        /*
-         * Penerbitan tagihan pengujian hanya
-         * tersedia pada mode Midtrans Sandbox.
-         */
-
         abort_unless(
             config('midtrans.is_production') === false,
             403
@@ -246,11 +193,6 @@ class PembayaranController extends Controller
         ]);
 
         $client = $this->client($request);
-
-        /*
-         * Memastikan pendaftaran merupakan
-         * milik Client yang sedang login.
-         */
 
         $pendaftaran = PendaftaranHunian::where(
             'id_client',
@@ -263,11 +205,6 @@ class PembayaranController extends Controller
             ->firstOrFail();
 
         $kategori = $service->getKategori($client);
-
-        /*
-         * Penerbitan tagihan hanya untuk kategori
-         * pembayaran mandiri dan KIP-K.
-         */
 
         if (
             ! $service->dapatMembayarMandiri($kategori)
@@ -293,10 +230,6 @@ class PembayaranController extends Controller
             ]);
         }
 
-        /*
-         * Pesan khusus invoice sementara KIP-K.
-         */
-
         if ($pembayaran->status_pembayaran === 'menunggu_kipk') {
 
             return redirect()
@@ -316,16 +249,11 @@ class PembayaranController extends Controller
             );
     }
 
-    /**
-     * Endpoint lama dipertahankan agar Blade lama tidak gagal mencari route.
-     * Simulasi internal tidak lagi diizinkan.
-     */
     public function simulasi()
     {
         abort(403, 'Gunakan pembayaran melalui Midtrans Sandbox.');
     }
 
-    /** Membuat atau mengambil kembali Virtual Account BNI. */
     public function buatVirtualAccount(Request $request, PembayaranService $service)
     {
         $data = $request->validate([
@@ -387,7 +315,6 @@ class PembayaranController extends Controller
             try {
                 $response = $midtrans->getTransactionStatus($tagihan->midtrans_order_id);
             } catch (\Exception $e) {
-                // SDK Midtrans menyertakan HTTP status dalam pesan exception.
                 if (! preg_match('/HTTP status code: 404\b/i', $e->getMessage()) && (int) $e->getCode() !== 404) {
                     throw $e;
                 }
@@ -429,7 +356,6 @@ class PembayaranController extends Controller
         } catch (\DomainException $e) {
             return back()->withErrors(['pembayaran' => $e->getMessage()]);
         } catch (\Exception $e) {
-            // Catat hanya metadata kegagalan, tanpa key, header, atau respons mentah gateway.
             $gatewayCode = (int) $e->getCode();
             Log::warning('Pembuatan Virtual Account Midtrans gagal.', [
                 'id_pendaftaran' => $pendaftaran->id_pendaftaran,

@@ -242,7 +242,6 @@
     </div>
 
     <div class="page">
-        {{-- KOP SURAT --}}
         <div class="kop">
             <img src="{{ asset('images/logo_andalasresidence.png') }}" alt="Logo UNAND">
             <div class="kop-text">
@@ -253,13 +252,11 @@
             </div>
         </div>
 
-        {{-- JUDUL SURAT --}}
         <div class="judul-surat">
             <h1>SURAT KETERANGAN BEBAS ASRAMA (SKBA)</h1>
             <p>Nomor: {{ $suratBebas['nomor_surat'] }}</p>
         </div>
 
-        {{-- ISI SURAT --}}
         <div class="content">
             <p>Kepala Unit Pelaksana Teknis (UPT) Asrama Mahasiswa Universitas Andalas menerangkan bahwa:</p>
 
@@ -302,7 +299,6 @@
             <p>Demikian surat keterangan ini dibuat untuk dapat dipergunakan sebagaimana mestinya.</p>
         </div>
 
-        {{-- TANDA TANGAN & SEAL --}}
         <div class="signature-section">
             <div class="qr-box">
                 <span class="material-symbols-outlined">qr_code_2</span>

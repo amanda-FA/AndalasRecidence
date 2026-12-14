@@ -15,7 +15,6 @@
 }
 
 @theme {
-    /* Colors - Stitch Design System */
     --color-inverse-on-surface: #f0efff;
     --color-inverse-surface: #2a2f48;
     --color-on-tertiary: #ffffff;
@@ -64,7 +63,6 @@
     --color-on-tertiary-fixed-variant: #444651;
     --color-on-secondary: #ffffff;
 
-    /* Shared status colors and shadows. */
     --color-success: #24734b;
     --color-success-container: #eaf6ef;
     --color-on-success-container: #1f7a43;
@@ -77,7 +75,6 @@
     --shadow-brand-footer: 0 -1px 6px rgba(18, 32, 86, 0.03);
     --shadow-brand-metric: 0 2px 6px rgba(18, 32, 86, 0.025);
 
-    /* Spacing */
     --spacing-space-xs: 0.25rem;
     --spacing-space-sm: 0.5rem;
     --spacing-space-md: 1rem;
@@ -89,7 +86,6 @@
     --spacing-gutter: 1.5rem;
     --spacing-gutter-mobile: 1rem;
 
-    /* Font Families */
     --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
     --font-caption-sm: 'Inter', ui-sans-serif, system-ui, sans-serif;
     --font-caption-sm-medium: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -105,7 +101,6 @@
     --font-headline-xl: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     --font-headline-xl-mobile: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
-    /* Typography Scale */
     --text-caption-sm: 12px;
     --text-caption-sm--line-height: 16px;
     --text-caption-sm--font-weight: 400;
@@ -175,7 +170,6 @@
     }
 }
 
-/* Landing page publik */
 .landing-document { scroll-behavior: smooth; scroll-padding-top: 110px; }
 .landing-page { color: #14204b; background: #fff; font: 14px/1.75 'Inter', sans-serif; }
 .landing-page * { box-sizing: border-box; }
@@ -382,7 +376,6 @@
 @media (max-width: 600px) { .landing-header .landing-brand-logo { width: 50px; height: 54px; } }
 
 
-/* Check-out & Bebas Asrama: responsive layout safeguards */
 #checkout-bebas-page,
 #checkout-bebas-page * {
     box-sizing: border-box;
@@ -455,7 +448,6 @@
         min-height: 0;
     }
 }
-/* Dialog mengikuti warna dan tipografi portal yang sudah ada. */
 .app-dialog { width: min(480px, calc(100% - 2rem)); max-height: 90vh; margin: auto; padding: 0; border: none; overflow-y: auto; }
 .app-dialog::backdrop { background: rgb(0 35 30 / 45%); backdrop-filter: blur(4px); }
 .app-dialog-wide { width: min(720px, calc(100% - 2rem)); }

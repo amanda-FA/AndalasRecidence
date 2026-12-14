@@ -32,7 +32,6 @@
 @endphp
 
 <div class="w-full max-w-[1280px] mx-auto">
-    {{-- Judul --}}
     <div class="mb-space-xl">
         <div class="flex items-center gap-space-xs text-secondary mb-space-sm">
             <span class="material-symbols-outlined text-[20px]">
@@ -54,7 +53,6 @@
         </p>
     </div>
 
-    {{-- Notifikasi keberhasilan pendaftaran --}}
     @if (session('success'))
         <div role="status" class="rounded-2xl border border-green-200 bg-green-50 p-6 mb-6">
             <div class="flex items-start gap-4">
@@ -74,7 +72,6 @@
         </div>
     @endif
 
-    {{-- Kesalahan validasi --}}
     @if ($errors->any())
         <div role="alert"
              class="rounded-2xl bg-error-container text-on-error-container p-space-lg mb-space-lg">
@@ -111,7 +108,6 @@
         @csrf
 
         <div class="xl:col-span-2 min-w-0 flex flex-col gap-space-lg">
-            {{-- Bagian A: Data diri --}}
             <section class="rounded-2xl bg-surface-container-lowest shadow-sm overflow-hidden">
                 <div class="flex items-start justify-between gap-space-md p-space-lg bg-surface-container-low">
                     <div class="flex items-start gap-space-sm">
@@ -275,7 +271,6 @@
                 </div>
             </section>
 
-            {{-- Bagian B: Pilihan pendaftaran --}}
             <section class="rounded-2xl bg-surface-container-lowest shadow-sm overflow-hidden">
                 <div class="flex items-start gap-space-sm p-space-lg bg-surface-container-low">
                     <span class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary-container text-on-primary shrink-0">
@@ -349,7 +344,6 @@
                         </div>
                     @endif
 
-                    {{-- Perkiraan Tanggal Masuk & Durasi Harian --}}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-surface-container">
                         <div>
                             <label for="rencana_masuk" class="block font-label-md text-label-md mb-2">
@@ -426,7 +420,6 @@
                 </div>
             </section>
 
-            {{-- Bagian C: Berkas --}}
             <section class="rounded-2xl bg-surface-container-lowest shadow-sm overflow-hidden">
                 <div class="flex items-start justify-between gap-space-md p-space-lg bg-surface-container-low">
                     <div class="flex items-start gap-space-sm">
@@ -479,7 +472,6 @@
                 </div>
             </section>
 
-            {{-- Persetujuan --}}
             <section class="rounded-2xl bg-surface-container-lowest p-space-lg shadow-sm">
                 <label class="flex items-start gap-space-sm cursor-pointer">
                     <input type="checkbox"
@@ -498,7 +490,6 @@
             </section>
         </div>
 
-        {{-- Ringkasan kanan --}}
         <aside class="min-w-0 xl:sticky xl:top-24 flex flex-col gap-space-lg">
             <section class="relative rounded-2xl bg-surface-container-lowest shadow-sm overflow-hidden">
                 <div class="h-1 bg-secondary"></div>

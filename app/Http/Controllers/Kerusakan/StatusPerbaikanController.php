@@ -7,5 +7,4 @@ use Illuminate\Http\Request;
 
 class StatusPerbaikanController extends Controller
 {
-    //
 }

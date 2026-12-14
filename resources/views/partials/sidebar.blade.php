@@ -8,7 +8,6 @@
 <aside id="app-sidebar"
        class="fixed left-0 top-0 h-full w-64 bg-primary-container z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)] -translate-x-full lg:translate-x-0 transition-transform duration-200 print:hidden">
     <div class="flex flex-col overflow-y-auto">
-        {{-- Brand Header --}}
         <div class="h-20 px-space-lg flex items-center justify-between bg-primary/20 shrink-0">
             <a href="{{ url('/') }}" class="flex items-center gap-space-sm">
                 <img src="{{ asset('images/logo_andalasresidence.png') }}" alt="Logo Andalas Residence" width="48" height="48" class="w-12 h-12 rounded-xl bg-primary-container object-contain shrink-0">
@@ -33,17 +32,14 @@
             </button>
         </div>
 
-        {{-- Navigation Label --}}
         <div class="px-space-md py-space-sm">
             <div class="px-space-sm py-space-xs text-secondary-fixed-dim font-caption-sm-medium text-caption-sm-medium uppercase tracking-wider">
                 Navigasi Utama
             </div>
         </div>
 
-        {{-- Navigation Links --}}
         <nav class="flex flex-col px-space-sm gap-space-xs">
 
-            {{-- Menu Pimpinan --}}
             @role('Pimpinan')
                 @if (Route::has('dashboard.okupansi'))
                     <a href="{{ route('dashboard.okupansi') }}"
@@ -74,7 +70,6 @@
                 @endif
             @endrole
 
-            {{-- Menu Fasilitator --}}
             @hasanyrole('Fasilitator')
 
                 @if (Route::has('gedung.index'))
@@ -89,7 +84,6 @@
                     </a>
                 @endif
 
-                {{-- Verifikasi Check-out --}}
                 @if (Route::has('fasilitator.verifikasi-checkout.index'))
                     <a href="{{ route('fasilitator.verifikasi-checkout.index') }}"
                        class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('fasilitator.verifikasi-checkout.*') ? $activeClass : $inactiveClass }}">
@@ -104,7 +98,6 @@
 
             @endhasanyrole
 
-            {{-- Menu Teknisi --}}
             @hasanyrole('Teknisi')
                 @if (Route::has('teknisi.kerusakan.index'))
                     <a href="{{ route('teknisi.kerusakan.index') }}"
@@ -119,7 +112,6 @@
                 @endif
             @endhasanyrole
 
-            {{-- Menu General Officer (GO) --}}
             @hasanyrole('GO|General Officer')
                 @if (Route::has('go.dashboard'))
                     <a href="{{ route('go.dashboard') }}"
@@ -172,7 +164,6 @@
 
             @endhasanyrole
 
-            {{-- Menu Admin Layanan --}}
             @hasanyrole('Admin Layanan')
                 <a href="{{ route('accounts.index') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ request()->routeIs('accounts.*') ? $activeClass : $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">manage_accounts</span><span class="font-body-md text-body-md">Manajemen Akun</span></a>
                 @if (Route::has('periode.index'))
@@ -200,7 +191,6 @@
                 @endif
             @endhasanyrole
 
-            {{-- Menu Client --}}
             @role('Client')
                 <a href="{{ route('hunian.index') }}" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl transition-all {{ $inactiveClass }}"><span class="material-symbols-outlined text-[20px]" aria-hidden="true">apartment</span><span class="font-body-md text-body-md">Katalog Hunian</span></a>
                 @if (Route::has('pendaftaran.create'))
@@ -264,7 +254,6 @@
         </nav>
     </div>
 
-    {{-- Bottom Logout --}}
     @auth
         <div class="p-space-md">
             <button type="button" data-logout class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-primary/40 hover:bg-error text-primary-fixed hover:text-on-error font-caption-sm-medium transition-colors cursor-pointer"><span class="material-symbols-outlined text-[16px]">logout</span>Keluar Sistem</button>

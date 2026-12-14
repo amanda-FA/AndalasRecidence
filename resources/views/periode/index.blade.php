@@ -16,7 +16,6 @@
 @section('content')
 <div class="flex flex-col gap-space-xl" data-management data-index-url="{{ route('periode.index') }}">
     <p data-save-feedback hidden role="status" class="rounded-xl bg-success-container text-success p-4"></p>
-    {{-- Header --}}
     <section class="bg-surface-container-lowest rounded-2xl p-space-lg lg:p-space-xl shadow-sm">
         <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-space-lg">
             <div>
@@ -50,7 +49,6 @@
         </div>
     </section>
 
-    {{-- Ringkasan --}}
     <section class="grid grid-cols-1 md:grid-cols-3 gap-space-lg"
              aria-label="Ringkasan periode">
         @php
@@ -96,7 +94,6 @@
         @endforeach
     </section>
 
-    {{-- Banner dan lokasi --}}
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-space-lg">
         <section class="lg:col-span-2 relative overflow-hidden rounded-2xl bg-primary-container text-on-primary shadow-sm">
             <div class="flex flex-col md:flex-row h-full">
@@ -186,7 +183,6 @@
         </section>
     </div>
 
-    {{-- Informasi --}}
     <section class="bg-primary-container text-on-primary rounded-2xl p-space-lg shadow-sm">
         <div class="flex items-start gap-space-md">
             <span class="material-symbols-outlined text-secondary-fixed-dim text-[28px]">

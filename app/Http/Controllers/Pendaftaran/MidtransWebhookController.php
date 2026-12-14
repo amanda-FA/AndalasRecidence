@@ -12,22 +12,10 @@ class MidtransWebhookController extends Controller
 {
     public function handle(Request $request)
     {
-        /*
-        |--------------------------------------------------------------------------
-        | Batasi penggunaan pada Sandbox
-        |--------------------------------------------------------------------------
-        */
-
         abort_unless(
             config('midtrans.is_production') === false,
             403
         );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Validasi konfigurasi Signature Secret Key
-        |--------------------------------------------------------------------------
-        */
 
         $secretKey = config('midtrans.signature_secret_key');
 
@@ -37,12 +25,6 @@ class MidtransWebhookController extends Controller
                 'message' => 'Webhook configuration unavailable.',
             ], 503);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Validasi payload notifikasi
-        |--------------------------------------------------------------------------
-        */
 
         $data = $request->validate([
             'order_id' => [
@@ -71,12 +53,6 @@ class MidtransWebhookController extends Controller
             ],
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Verifikasi signature Midtrans
-        |--------------------------------------------------------------------------
-        */
-
         $expectedSignature = hash(
             'sha512',
             $data['order_id']
@@ -99,12 +75,6 @@ class MidtransWebhookController extends Controller
             ], 403);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Cari transaksi pembayaran
-        |--------------------------------------------------------------------------
-        */
-
         $bayar = Pembayaran::where(
             'midtrans_order_id',
             $data['order_id']
@@ -116,12 +86,6 @@ class MidtransWebhookController extends Controller
                 'message' => 'Transaction not found.',
             ], 404);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Verifikasi status langsung melalui Midtrans API
-        |--------------------------------------------------------------------------
-        */
 
         try {
 

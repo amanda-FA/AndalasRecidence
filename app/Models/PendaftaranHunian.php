@@ -61,8 +61,6 @@ class PendaftaranHunian extends Model
         return $this->belongsTo(TipeKamar::class, 'id_tipeKamar', 'id_tipeKamar');
     }
 
-    // Actual room comes exclusively from the most recent placement, including
-    // completed placements for historical invoices and clearance letters.
     public function kamar(): HasOneThrough
     {
         return $this->hasOneThrough(Kamar::class, PenempatanKamar::class,

@@ -170,8 +170,6 @@ class PendaftaranHunianController extends Controller
                 ->get()
             : collect();
 
-        // Informasi untuk menyaring dropdown ketika
-        // client memilih jenis kelamin di formulir.
         $genderTipe = [];
         $gedungDiizinkan = $this->gedungDiizinkan($client);
 

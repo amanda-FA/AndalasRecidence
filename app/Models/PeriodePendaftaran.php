@@ -60,7 +60,6 @@ class PeriodePendaftaran extends Model
 
     public function scopeForCategory(Builder $query, string $category): Builder
     {
-        // Every period is shared by both Maba categories; other categories never use one.
         return in_array($category, JenisClient::PERIOD_REQUIRED_CATEGORIES, true)
             ? $query
             : $query->whereRaw('1 = 0');

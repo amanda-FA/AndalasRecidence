@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\Storage;
 
 class RiwayatPengecekanController extends Controller
 {
-    /**
-     * Menampilkan daftar riwayat pengecekan yang telah selesai.
-     */
     public function index()
     {
         $pengecekans = Pengecekan::with([
@@ -26,7 +23,6 @@ class RiwayatPengecekanController extends Controller
             ->orderByDesc('id_pengecekan')
             ->get();
 
-        // Statistik riwayat pengecekan.
         $totalDiperiksa = $pengecekans->count();
 
         $layakHuni = $pengecekans
@@ -48,7 +44,6 @@ class RiwayatPengecekanController extends Controller
 
         $metrics = $stats;
 
-        // Mengolah data untuk halaman riwayat.
         $riwayat = $pengecekans->map(function ($cek) {
 
             $checkout = $cek->pengajuanCheckout;
@@ -78,11 +73,9 @@ class RiwayatPengecekanController extends Controller
             $item->tanggal_audit = $cek->tanggal_cek ?? now();
             $item->kondisi = $cek->kondisi_kamar ?? 'baik';
 
-            // Mengambil status langsung dari tabel pengecekan.
             $item->kunci_fisik = $cek->kunci_fisik;
             $item->rfid_valid = $cek->rfid_valid;
 
-            // Status validasi akhir Fasilitator.
             $item->validasi = !empty($checkout?->suratBebasAsrama)
                 || in_array(
                     $checkout?->status_pengajuan,
@@ -104,9 +97,6 @@ class RiwayatPengecekanController extends Controller
         ));
     }
 
-    /**
-     * Menampilkan detail hasil pemeriksaan yang sudah selesai.
-     */
     public function show($id)
     {
         $pengecekan = Pengecekan::with([
@@ -126,7 +116,6 @@ class RiwayatPengecekanController extends Controller
         $client = $penempatan?->pendaftaranHunian?->client;
         $mahasiswa = $client?->pengguna;
 
-        // Mengambil dokumentasi foto pemeriksaan.
         $fotoPengecekan = Storage::disk('public')->files(
             "pengecekan/{$pengecekan->id_pengajuan}"
         );

@@ -10,7 +10,6 @@ if (va) {
     let stopped = false;
     let timer;
 
-    // Salin nomor Virtual Account.
     va.querySelector('[data-copy-va]')
         ?.addEventListener('click', async () => {
             const input = va.querySelector('#nomor-va');
@@ -65,7 +64,6 @@ if (va) {
                 }
             );
 
-            // Hentikan polling jika sesi atau akses tidak valid.
             if (
                 [401, 403, 404, 409, 419]
                     .includes(response.status)
@@ -87,7 +85,6 @@ if (va) {
 
             const data = await response.json();
 
-            // Pembayaran berhasil.
             if (
                 data.is_paid === true
                 || data.midtrans_status === 'settlement'
@@ -102,7 +99,6 @@ if (va) {
                 return;
             }
 
-            // Transaksi sudah berakhir.
             if (
                 ['expire', 'cancel', 'deny']
                     .includes(data.midtrans_status)
@@ -113,7 +109,6 @@ if (va) {
                 return;
             }
 
-            // BSI masih menunggu notifikasi webhook.
             if (data.waiting_webhook) {
                 info.textContent =
                     'Menunggu konfirmasi pembayaran BSI. '
@@ -142,11 +137,8 @@ if (va) {
         }
     }
 
-    // Pemeriksaan manual.
     button?.addEventListener('click', sync);
 
-    // Periksa segera ketika client kembali
-    // dari tab pembayaran Midtrans.
     document.addEventListener(
         'visibilitychange',
         () => {
@@ -159,18 +151,15 @@ if (va) {
         }
     );
 
-    // Periksa ketika browser kembali aktif.
     window.addEventListener('focus', () => {
         if (!stopped) {
             sync();
         }
     });
 
-    // Bersihkan timer ketika meninggalkan halaman.
     window.addEventListener('pagehide', () => {
         clearTimeout(timer);
     });
 
-    // Mulai pemeriksaan otomatis.
     sync();
 }

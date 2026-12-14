@@ -28,7 +28,6 @@ class PeriodePendaftaranController extends Controller
 
         $hariIni = today()->toDateString();
 
-        // Ringkasan seluruh periode, tidak mengikuti filter tabel.
         $semuaPeriode = PeriodePendaftaran::withCount('pendaftaranHunians')
             ->get();
 

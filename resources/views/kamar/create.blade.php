@@ -19,9 +19,6 @@
     </div>
 
     <div class="bg-surface-container-lowest rounded-2xl p-space-lg md:p-space-xl shadow-sm">
-        <!-- <div class="inline-flex items-center px-space-sm py-1 rounded-full bg-surface-container-high w-fit text-secondary font-caption-sm-medium text-caption-sm-medium mb-2">
-            <span>Registrasi Unit Asrama Mahasiswa</span>
-        </div> -->
         <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Tambah Data Kamar Baru</h1>
         <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl mt-1">
             Lengkapi formulir spesifikasi unit kamar, peruntukan lantai, kapasitas bed, serta kelengkapan fasilitas residensial.

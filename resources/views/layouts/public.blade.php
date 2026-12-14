@@ -15,7 +15,6 @@
     @stack('styles')
 </head>
 <body class="bg-background font-body-md text-on-surface antialiased min-h-screen flex flex-col justify-between">
-    {{-- Public Top Header --}}
     <header class="fixed top-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-xl shadow-brand-header">
         <div class="h-20 max-w-[1280px] mx-auto px-margin-mobile md:px-margin flex items-center justify-between gap-space-md">
             <a href="{{ url('/') }}" class="flex items-center gap-space-sm">
@@ -63,13 +62,11 @@
         </div>
     </header>
 
-    {{-- Main Content --}}
     <main class="w-full pt-20 bg-background flex-1">
         @yield('content')
     </main>
 
     @unless (View::hasSection('minimal'))
-    {{-- Public Footer --}}
     <footer class="w-full bg-surface-container-low shadow-brand-footer mt-space-2xl">
         <div class="max-w-[1280px] mx-auto px-margin-mobile md:px-margin py-space-2xl">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-space-xl">

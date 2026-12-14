@@ -4,7 +4,6 @@
 
 @section('content')
 <div class="flex flex-col gap-space-xl">
-    {{-- Top Action & Title Bar --}}
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
         <div class="flex flex-col gap-1 min-w-0">
             <h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Manajemen Gedung</h1>
@@ -20,7 +19,6 @@
         </div>
     </div>
 
-    {{-- 4 Key Metrics Overview --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
         <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col justify-between">
             <span class="font-caption-sm-medium text-caption-sm-medium text-on-surface-variant uppercase tracking-wider">Total Gedung</span>
@@ -60,7 +58,6 @@
         </div>
     </div>
 
-    {{-- Filter & Search Toolbar --}}
     <form method="GET" action="{{ route('gedung.index') }}" class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-space-md">
         <div class="relative flex-1 max-w-md">
             <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[20px]">search</span>
@@ -98,7 +95,6 @@
         </div>
     </form>
 
-    {{-- Building Cards Grid --}}
     @if ($gedungs->isEmpty())
         <div class="bg-surface-container-lowest rounded-xl p-space-2xl text-center shadow-sm">
             <span class="material-symbols-outlined text-[48px] text-outline mb-2">domain_disabled</span>

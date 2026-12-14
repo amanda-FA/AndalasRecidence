@@ -10,9 +10,6 @@ use RuntimeException;
 
 class FileStorageService
 {
-    /**
-     * Daftar kategori dan format file yang diperbolehkan.
-     */
     private array $allowedTypes = [
         'pendaftaran' => ['pdf', 'jpg', 'jpeg', 'png'],
         'pembayaran' => ['pdf', 'jpg', 'jpeg', 'png'],
@@ -21,14 +18,8 @@ class FileStorageService
         'surat-bebas-asrama' => ['pdf'],
     ];
 
-    /**
-     * Batas maksimal ukuran file: 10 MB.
-     */
     private int $maxFileSize = 10240;
 
-    /**
-     * Memvalidasi file berdasarkan kategori.
-     */
     public function validate(UploadedFile $file, string $category): void
     {
         if (!array_key_exists($category, $this->allowedTypes)) {
@@ -58,9 +49,6 @@ class FileStorageService
         )->validate();
     }
 
-    /**
-     * Menyimpan file setelah validasi berhasil.
-     */
     public function store(
         UploadedFile $file,
         string $category,
@@ -77,9 +65,6 @@ class FileStorageService
         return $path;
     }
 
-    /**
-     * Menghapus file berdasarkan path.
-     */
     public function delete(
         ?string $path,
         string $disk = 'local'
@@ -91,9 +76,6 @@ class FileStorageService
         return Storage::disk($disk)->delete($path);
     }
 
-    /**
-     * Memeriksa keberadaan file.
-     */
     public function exists(
         ?string $path,
         string $disk = 'local'

@@ -28,13 +28,11 @@ class AuthController extends Controller
         return redirect($path);
     }
 
-    // Menampilkan halaman login
     public function showLogin()
     {
         return view('auth.login');
     }
 
-    // Memproses login
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -42,7 +40,6 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
-        // Dukung login menggunakan email ataupun username
         $loginField = filter_var($credentials['email'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
 
         $authAttempt = [
@@ -51,7 +48,6 @@ class AuthController extends Controller
             'status_aktif' => 1,
         ];
 
-        // Tabel pengguna pada skema ERD tidak memiliki kolom remember_token
         if (! Auth::attempt($authAttempt, false)) {
             return back()
                 ->withErrors([
@@ -65,9 +61,6 @@ class AuthController extends Controller
         return redirect()->intended($this->redirectPathForUser($request->user()));
     }
 
-    /**
-     * Tentukan tujuan redirect awal berdasarkan role pengguna.
-     */
     private function redirectPathForUser(Pengguna $user): string
     {
         if ($user->hasRole('Pimpinan')) {
@@ -97,7 +90,6 @@ class AuthController extends Controller
         return '/';
     }
 
-    // Menampilkan halaman registrasi
     public function showRegister()
     {
         $disabledCategories = collect(JenisClient::PERIOD_REQUIRED_CATEGORIES)
@@ -114,7 +106,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Memproses registrasi
     public function register(Request $request)
     {
         $data = $request->validate([
@@ -157,7 +148,6 @@ class AuthController extends Controller
         return DB::transaction(function () use ($data, $category) {
             $clientRole = Role::firstOrCreate(['nama_role' => 'Client']);
 
-            // Generate username unik dari bagian depan email
             $baseUsername = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '', explode('@', $data['email'])[0]));
             $username = $baseUsername;
             $counter = 1;
@@ -204,7 +194,6 @@ class AuthController extends Controller
         });
     }
 
-    // Memproses logout
     public function logout(Request $request)
     {
         Auth::logout();

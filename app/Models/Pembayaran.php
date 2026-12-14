@@ -18,7 +18,6 @@ class Pembayaran extends Model
 
     protected $fillable = [
 
-        // Atribut pembayaran sebelumnya
         'id_pendaftaran',
         'jumlah',
         'metode_bayar',
@@ -26,7 +25,6 @@ class Pembayaran extends Model
         'tanggal_bayar',
         'status_pembayaran',
 
-        // Atribut integrasi Midtrans
         'midtrans_order_id',
         'midtrans_transaction_id',
         'midtrans_status',

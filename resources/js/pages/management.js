@@ -41,7 +41,6 @@ document.querySelectorAll('[data-management]').forEach(root => {
         try {
             const data = await jsonRequest(url, { signal: controller.signal });
             if (requestSequence !== sequence) return;
-            // Tahan tinggi area tabel agar hasil yang lebih pendek tidak menjepit scroll halaman.
             const scrollPosition = window.scrollY;
             results.style.minHeight = `${results.getBoundingClientRect().height}px`;
             results.innerHTML = data.html;

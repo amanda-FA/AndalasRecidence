@@ -3,7 +3,6 @@
 @endphp
 
 <div class="flex flex-col gap-space-lg">
-    {{-- Bagian 1: Identitas & Informasi Umum --}}
     <section class="bg-surface-container-lowest rounded-xl p-space-xl shadow-sm flex flex-col gap-space-lg">
         <div class="pb-space-sm border-b border-surface-container">
             <h2 class="font-title-md text-title-md text-primary">Identitas &amp; Informasi Umum</h2>
@@ -46,7 +45,6 @@
         </div>
     </section>
 
-    {{-- Bagian 2: Spesifikasi Fisik & Kapasitas --}}
     <section class="bg-surface-container-lowest rounded-xl p-space-xl shadow-sm flex flex-col gap-space-lg">
         <div class="pb-space-sm border-b border-surface-container">
             <h2 class="font-title-md text-title-md text-primary">Spesifikasi Fisik &amp; Kapasitas</h2>
@@ -87,7 +85,6 @@
         </div>
     </section>
 
-    {{-- Bagian 3: Penghuni Yang Eligible --}}
     @php
         $jenisClients = $jenisClients ?? collect();
         $selectedEligibleClients = collect(old('eligible_jenis_clients', $gedung?->eligibleJenisClients?->pluck('id_jenis_client')->all() ?? []))
@@ -122,7 +119,6 @@
 
     @include('partials.facility-selector', ['facilityTitle' => 'Fasilitas Bersama & Proteksi', 'facilityDescription' => 'Pilih fasilitas bersama yang tersedia di gedung ini.'])
 
-    {{-- Bagian 4: Foto & Deskripsi --}}
     <section class="bg-surface-container-lowest rounded-xl p-space-xl shadow-sm flex flex-col gap-space-lg">
         <div class="pb-space-sm border-b border-surface-container">
             <h2 class="font-title-md text-title-md text-primary">Foto Tampak Depan &amp; Deskripsi Gedung</h2>

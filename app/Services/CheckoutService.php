@@ -17,8 +17,6 @@ class CheckoutService
     public function minimumCheckoutDate(?PenempatanKamar $placement): Carbon
     {
         $today = today(config('app.timezone'));
-        // Unknown legacy unit retains the previous H+2 rule, without asserting
-        // that the historical transaction was monthly or annual.
         return $placement?->pendaftaranHunian?->satuan_hunian === 'hari' ? $today : $today->addDays(2);
     }
 
@@ -110,7 +108,6 @@ class CheckoutService
                 throw ValidationException::withMessages(['pembayaran' => 'Masih terdapat tagihan yang belum lunas.']);
             }
 
-            // Satu pengajuan per penempatan; arsip pemeriksaan dan penolakan tetap disimpan.
             return PengajuanCheckout::create(['id_penempatan' => $locked->id_penempatan, 'tanggal_pengajuan' => today('Asia/Jakarta'),
                 'tanggal_rencanaKeluar' => $data['tanggal_rencanaKeluar'], 'alasan' => $data['alasan'], 'catatan' => $data['catatan'] ?? null,
                 'nominal_deposit' => 0, 'status_deposit' => 'tidak_ada', 'denda_kerusakan' => 0, 'status_pengajuan' => PengajuanCheckout::STATUS_DIAJUKAN]);

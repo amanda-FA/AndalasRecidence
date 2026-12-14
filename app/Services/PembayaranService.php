@@ -19,9 +19,6 @@ class PembayaranService
         'guest',
     ];
 
-    /**
-     * Memeriksa kategori pembayaran mandiri.
-     */
     public function dapatMembayarMandiri(
         ?string $kategori
     ): bool {
@@ -32,9 +29,6 @@ class PembayaranService
         );
     }
 
-    /**
-     * Mengambil pendaftaran terakhir Client.
-     */
     public function getPendaftaran(
         Client $client
     ): ?PendaftaranHunian {
@@ -48,9 +42,6 @@ class PembayaranService
             ->first();
     }
 
-    /**
-     * Mengidentifikasi kategori Client.
-     */
     public function getKategori(Client $client): ?string
     {
         $kategori = array_search(
@@ -62,9 +53,6 @@ class PembayaranService
         return $kategori === false ? null : $kategori;
     }
 
-    /**
-     * Menentukan status pendaftaran.
-     */
     public function getStatus(
         ?PendaftaranHunian $pendaftaran
     ): string {
@@ -79,9 +67,6 @@ class PembayaranService
         return $pendaftaran->status_pendaftaran;
     }
 
-    /**
-     * Informasi skema pembayaran berdasarkan kategori.
-     */
     public function getSkemaPembayaran(
         ?string $kategori
     ): array {
@@ -145,9 +130,6 @@ class PembayaranService
         };
     }
 
-    /**
-     * Mengambil tarif berdasarkan gedung dan tipe kamar.
-     */
     private function getTarif(
         PendaftaranHunian $pendaftaran,
         string $kategoriTarif,
@@ -186,9 +168,6 @@ class PembayaranService
         return $tarif;
     }
 
-    /**
-     * Menghitung durasi penyewaan harian.
-     */
     private function hitungDurasiHarian(
         PendaftaranHunian $pendaftaran
     ): int {
@@ -221,9 +200,6 @@ class PembayaranService
         );
     }
 
-    /**
-     * Menghitung nominal tagihan Client.
-     */
     public function canInitiate(PendaftaranHunian $record): bool
     {
         return in_array($record->status_pendaftaran, [...RegistrationVerificationService::PENDING, 'menunggu_pembayaran', 'terverifikasi'], true);
@@ -276,9 +252,6 @@ class PembayaranService
         return number_format((float) $rate * max(1, $duration), 2, '.', '');
     }
 
-    /**
-     * Mengambil tagihan yang sudah diterbitkan.
-     */
     public function getPembayaran(
         PendaftaranHunian $pendaftaran
     ): ?Pembayaran {
@@ -287,9 +260,6 @@ class PembayaranService
         return $bills->first(fn ($bill) => ! app(PaymentClearanceService::class)->isPaid($bill)) ?? $bills->first();
     }
 
-    /**
-     * Menerbitkan tagihan berdasarkan kategori Client.
-     */
     public function terbitkanTagihan(
         PendaftaranHunian $pendaftaran
     ): Pembayaran {
@@ -317,8 +287,6 @@ class PembayaranService
                 $record->client
             );
 
-            // Pembiayaan sponsor dan penyelenggara
-            // tidak diterbitkan sebagai tagihan mandiri.
             if (
                 ! $this->dapatMembayarMandiri($kategori)
                 && $kategori !== 'kipk'
@@ -332,7 +300,6 @@ class PembayaranService
                 );
             }
 
-            // Mencegah penerbitan tagihan ganda.
             $pembayaran = $this->getPembayaran($record);
 
             if ($pembayaran) {
@@ -347,10 +314,6 @@ class PembayaranService
                 );
             }
 
-            /*
-             * Invoice sementara KIP-K.
-             * Nominal nol tidak berarti sudah lunas.
-             */
             if ($kategori === 'kipk') {
 
                 return Pembayaran::create([
@@ -363,9 +326,6 @@ class PembayaranService
                 ]);
             }
 
-            /*
-             * Pembayaran mandiri.
-             */
             if ($jumlah <= 0) {
                 throw new \DomainException(
                     'Nominal tagihan mandiri harus lebih dari nol.'

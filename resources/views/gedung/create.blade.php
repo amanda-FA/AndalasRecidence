@@ -4,7 +4,6 @@
 
 @section('content')
 <div class="building-form-page flex flex-col gap-space-xl mx-auto w-full">
-    {{-- Top Navigation & Header --}}
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
         <div class="flex flex-col gap-space-xs">
             <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-on-surface-variant font-caption-sm text-caption-sm">
@@ -31,7 +30,6 @@
 
         @include('gedung._form')
 
-        {{-- Action Footer --}}
         <div class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-space-md">
             <p class="text-on-surface-variant font-caption-sm text-caption-sm">
                 Pastikan kode gedung unik dan kapasitas bed sesuai standar operasional.
