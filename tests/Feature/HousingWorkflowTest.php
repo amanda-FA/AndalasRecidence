@@ -132,7 +132,7 @@ class HousingWorkflowTest extends TestCase
         $this->type->update(['satuan_tarif' => 'hari']);
         $this->type->tarifHunians()->update(['satuan_tarif' => 'hari']);
         $this->actingAs($user);
-        foreach ([['tanggal_masuk' => today()->subDay()->toDateString()], ['durasi_hari' => 0], ['durasi_hari' => 366], ['durasi_hari' => 'abc']] as $invalid) {
+        foreach ([['rencana_masuk' => today()->subDay()->toDateString()], ['durasi_hari' => 0], ['durasi_hari' => 366], ['durasi_hari' => 'abc']] as $invalid) {
             $this->post(route('pendaftaran.store'), array_replace($this->application(), $invalid))->assertSessionHasErrors(array_keys($invalid));
         }
         $this->assertDatabaseCount('pendaftaran_hunian', 0);

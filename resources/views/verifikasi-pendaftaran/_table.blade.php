@@ -32,7 +32,7 @@
     </table></div>
     <footer class="px-5 py-4 border-t border-surface-container flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p class="text-caption-sm text-on-surface-variant">
-            Menampilkan {{ $records->firstItem() ?? 0 }}Ã¢â‚¬â€œ{{ $records->lastItem() ?? 0 }} dari {{ number_format($records->total(), 0, ',', '.') }} pendaftaran
+            Menampilkan {{ $records->firstItem() ?? 0 }}–{{ $records->lastItem() ?? 0 }} dari {{ number_format($records->total(), 0, ',', '.') }} pendaftaran
         </p>
         <nav class="flex items-center gap-3" aria-label="Halaman {{ $title }}">
             @if ($records->onFirstPage())

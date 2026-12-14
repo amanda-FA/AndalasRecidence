@@ -154,8 +154,11 @@ class FacilitySelectionTest extends TestCase
         $roomChoice = \App\Models\JenisFasilitas::create(['nama_fasilitas' => 'Meja Kamar', 'lingkup' => 'kamar']);
         $this->actingAs($this->user())->post(route('gedung.store'), $this->buildingFields([$choice->id_jenis_fasilitas]))->assertSessionHasNoErrors();
         $building = Gedung::sole();
-        $this->post(route('kamar.store'), $this->roomFields($building, [$roomChoice->id_jenis_fasilitas]))->assertSessionHasNoErrors();
-        $room = Kamar::sole();
+        // Isolate unused inventory deletion from official tariff references.
+        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'satuan_tarif' => 'tahun']);
+        $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.02', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        \Tests\Support\FacilityFixture::create(['id_jenis_fasilitas' => $roomChoice->id_jenis_fasilitas, 'id_kamar' => $room->id_kamar, 'kondisi' => 'Baik']);
+        $this->assertDatabaseCount('tarif_hunian', 0);
         $this->delete(route('gedung.destroy', $building))->assertSessionHas('error');
         $this->delete(route('kamar.destroy', $room))->assertSessionHas('success');
         $this->assertDatabaseMissing('fasilitas', ['id_kamar' => $room->id_kamar]);
@@ -163,6 +166,18 @@ class FacilitySelectionTest extends TestCase
         $this->assertDatabaseCount('gedung', 0);
         $this->assertDatabaseCount('kamar', 0);
         $this->assertEqualsCanonicalizing([$choice->id_jenis_fasilitas, $roomChoice->id_jenis_fasilitas], \App\Models\JenisFasilitas::pluck('id_jenis_fasilitas')->all());
+
+        // A building with official rates must remain protected after its room is removed.
+        $protectedBuilding = $this->building();
+        $this->post(route('kamar.store'), $this->roomFields($protectedBuilding, []))->assertSessionHasNoErrors();
+        $pricedRoom = Kamar::sole();
+        $rates = \App\Models\TarifHunian::where('id_gedung', $protectedBuilding->id_gedung)->get()->toArray();
+        $this->assertNotEmpty($rates);
+        $this->delete(route('kamar.destroy', $pricedRoom))->assertSessionHas('success');
+        $this->delete(route('gedung.destroy', $protectedBuilding))->assertSessionHas('error');
+        $this->assertDatabaseHas('gedung', ['id_gedung' => $protectedBuilding->id_gedung]);
+        $this->assertSame($rates, \App\Models\TarifHunian::where('id_gedung', $protectedBuilding->id_gedung)->get()->toArray());
+        $this->assertDatabaseCount('kamar', 0);
     }
 
     public function test_changing_shared_facilities_does_not_modify_room_facilities(): void

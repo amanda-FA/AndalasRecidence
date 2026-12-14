@@ -94,7 +94,11 @@ class RegistrationPeriodSchemaTest extends TestCase
     {
         $id = $this->period();
         $migration = $this->revision();
-        $this->artisan('migrate:rollback', ['--step' => 1])->assertSuccessful();
+        // Exercise only the category migration, regardless of later migrations.
+        $migrationLedger = DB::table('migrations')->orderBy('id')->get()->toArray();
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('tipe_kamar', 'tarif'));
+        $this->assertEquals($migrationLedger, DB::table('migrations')->orderBy('id')->get()->toArray());
         $this->assertSame(['kipk', 'reguler'], json_decode(DB::table('periode_pendaftaran')->where('id_periode', $id)->value('kategori_client'), true));
         $migration->up();
         $this->assertFalse(Schema::hasColumn('periode_pendaftaran', 'kategori_client'));
