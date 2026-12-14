@@ -9,6 +9,7 @@ use App\Models\JenisClient;
 use App\Models\Kamar;
 use App\Models\Pembayaran;
 use App\Models\PendaftaranHunian;
+use App\Models\PenempatanKamar;
 use App\Models\Pengguna;
 use App\Models\PeriodePendaftaran;
 use App\Models\Role;
@@ -120,7 +121,7 @@ class HousingWorkflowTest extends TestCase
         $record = PendaftaranHunian::sole();
         $this->assertSame($start->toDateString(), $record->tanggal_masuk->toDateString());
         $this->assertSame($start->copy()->addDays(3)->toDateString(), $record->rencana_keluar->toDateString());
-        $this->assertNull($record->id_kamar);
+        $this->assertNull($record->kamar);
         $this->assertDatabaseCount('penempatan_kamar', 0);
     }
 
@@ -155,7 +156,7 @@ class HousingWorkflowTest extends TestCase
     {
         foreach (array_keys(JenisClient::CATEGORIES) as $category) {
             $record = $this->register($category);
-            $this->assertNull($record->id_kamar);
+            $this->assertNull($record->kamar);
             if ($record->client->canChooseRoom()) {
                 $this->pay($record);
             }
@@ -165,7 +166,7 @@ class HousingWorkflowTest extends TestCase
             $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment($room))->assertSessionHasNoErrors();
             $record->refresh();
             $this->assertSame('terverifikasi', $record->status_pendaftaran);
-            $this->assertSame($room->id_kamar, $record->id_kamar);
+            $this->assertSame($room->id_kamar, $record->kamar?->id_kamar);
             $this->assertSame(1, $record->penempatanKamars()->sole()->nomor_bed);
             $this->assertSame($room->beds()->where('nomor_bed', 1)->value('id_bed'), $record->penempatanKamars()->sole()->id_bed);
             $this->assertSame('Pos Gedung A', $record->lokasi_kunci);
@@ -351,13 +352,15 @@ class HousingWorkflowTest extends TestCase
         $room = $this->female->kamars()->first();
         $room->update(['nomor_kamar' => '1A.01', 'id_tipeKamar' => $legacyType->id_tipeKamar, 'status_kamar' => 'perbaikan']);
         $owner = $this->user();
-        $record = PendaftaranHunian::create(['id_client' => $owner->client->id_client, 'id_periode' => $this->period->id_periode, 'id_kamar' => $room->id_kamar, 'id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $legacyType->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_verifikasi']);
+        $record = PendaftaranHunian::create(['id_client' => $owner->client->id_client, 'id_periode' => $this->period->id_periode, 'id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $legacyType->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_verifikasi']);
+        PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar,
+            'nomor_bed' => 1, 'tanggal_masuk' => today()->subDay(), 'status_penempatan' => 'aktif']);
         $payment = Pembayaran::create(['id_pendaftaran' => $record->id_pendaftaran, 'jumlah' => 123000, 'status_pembayaran' => 'menunggu', 'metode_bayar' => 'belum_dipilih']);
         $this->seed(DataAsramaSeeder::class);
         $this->assertGreaterThan(0, $room->fresh()->tarif);
         $this->assertSame('perbaikan', $room->fresh()->status_kamar);
         $this->assertSame($room->fresh()->id_tipeKamar, $record->fresh()->id_tipeKamar);
-        $this->assertSame($room->id_kamar, $record->fresh()->id_kamar);
+        $this->assertSame($room->id_kamar, $record->fresh()->kamar?->id_kamar);
         $this->assertSame('123000.00', $payment->fresh()->jumlah);
         $this->assertSame(1, PendaftaranHunian::count());
     }

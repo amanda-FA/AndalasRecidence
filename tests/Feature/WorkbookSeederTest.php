@@ -135,7 +135,7 @@ class WorkbookSeederTest extends TestCase
         $user->update(['password' => Hash::make('ChangedPassword123!')]);
         $room = Kamar::whereHas('gedung', fn ($query) => $query->where('nama_gedung', 'Asrama RPX (A)'))->where('nomor_kamar', '1A.01')->firstOrFail();
         $record = PendaftaranHunian::create(['id_client' => $user->client->id_client, 'id_gedung' => $room->id_gedung,
-            'id_kamar' => $room->id_kamar, 'id_tipeKamar' => $room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
+            'id_tipeKamar' => $room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
         $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar,
             'nomor_bed' => 1, 'tanggal_masuk' => today()->subDay(), 'rencana_keluar' => today()->addMonth(), 'status_penempatan' => 'aktif']);
         $room->update(['status_kamar' => 'perbaikan']);

@@ -46,7 +46,7 @@ class RegistrationVerificationTest extends TestCase
     {
         $user = $this->user();
         $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES[$category])->value('id_jenis_client'), 'nomor_identitas' => '2611502001', 'jenis_kelamin' => $gender, 'status_KIPK' => $category === 'kipk']);
-        $registration = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_periode' => $this->period->id_periode, 'id_tipeKamar' => in_array($category, self::SELF_SELECTION, true) ? $this->room->id_tipeKamar : null, 'id_kamar' => in_array($category, self::SELF_SELECTION, true) ? $this->room->id_kamar : null, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_verifikasi']);
+        $registration = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_periode' => $this->period->id_periode, 'id_tipeKamar' => in_array($category, self::SELF_SELECTION, true) ? $this->room->id_tipeKamar : null, 'id_gedung' => in_array($category, self::SELF_SELECTION, true) ? $this->room->id_gedung : null, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_verifikasi']);
         if ($complete) foreach (JenisBerkas::all() as $type) {
             $path = 'pendaftaran/'.$registration->id_pendaftaran.'/'.$type->id_jenis_berkas.'.png';
             Storage::disk('local')->put($path, file_get_contents(public_path('images/logo_andalasresidence.png')));
@@ -92,7 +92,7 @@ class RegistrationVerificationTest extends TestCase
             $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertDontSee('name="id_kamar"', false)->assertSee('name="id_gedung"', false);
             $this->post(route('pendaftaran.store'), $this->application())->assertSessionHasNoErrors()->assertRedirect(route('pembayaran.index'));
             $record = $user->client->pendaftaranHunians()->sole();
-            $this->assertNull($record->id_kamar);
+            $this->assertNull($record->kamar);
             $this->assertSame($this->room->id_gedung, $record->id_gedung);
             $payment = app(\App\Services\PembayaranService::class)->terbitkanTagihan($record);
             $payment->update(['status_pembayaran' => 'lunas', 'tanggal_bayar' => today()]);
@@ -165,7 +165,7 @@ class RegistrationVerificationTest extends TestCase
             $data = \Illuminate\Support\Arr::except($this->application(), ['id_kamar', 'id_gedung', 'id_tipeKamar']);
             $this->actingAs($user)->post(route('pendaftaran.store'), $data)->assertSessionHasNoErrors();
             $record = $user->client->pendaftaranHunians()->sole();
-            $this->assertNull($record->id_kamar);
+            $this->assertNull($record->kamar);
             $this->assertNull($record->id_tipeKamar);
             $this->actingAs($this->admin)->post(route('verifikasi-pendaftaran.verify', $record))
                 ->assertRedirect(route('verifikasi-pendaftaran.penempatan', $record));

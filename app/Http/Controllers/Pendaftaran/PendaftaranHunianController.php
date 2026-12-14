@@ -319,7 +319,6 @@ class PendaftaranHunianController extends Controller
             'nomor_identitas.required' => 'Lengkapi NIM / nomor identitas pada Pengaturan Profil sebelum mendaftar.',
             'nomor_identitas.max' => 'Perbaiki NIM / nomor KTP pada Pengaturan Profil agar tidak lebih dari 16 digit.',
             'nomor_identitas.regex' => 'Perbaiki NIM / nomor identitas pada Pengaturan Profil agar hanya berisi angka (0–9).',
-            'id_kamar.required' => 'Pilih kamar yang akan didaftarkan.',
             'id_gedung.required' => 'Pilih gedung hunian.',
             'id_tipeKamar.required' => 'Pilih tipe kamar.',
             'id_tipeKamar.prohibited' => 'Tipe kamar kategori ini ditentukan Admin Layanan.',
@@ -432,7 +431,6 @@ class PendaftaranHunianController extends Controller
                     'id_tipeKamar' => $bolehMemilihTipe
                         ? $data['id_tipeKamar']
                         : null,
-                    'id_kamar' => null,
                     'id_gedung' => $bolehMemilihTipe ? $data['id_gedung'] : null,
                     'tanggal_masuk' => $start,
                     'rencana_keluar' => $end,

@@ -53,7 +53,7 @@ class RepairAndPaymentFlowTest extends TestCase
         $building = Gedung::create(['nama_gedung' => 'Gedung Pengujian', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 2]);
         $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
         $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
-        $this->record = PendaftaranHunian::create(['id_client' => $this->client->client->id_client, 'id_gedung' => $building->id_gedung, 'id_kamar' => $room->id_kamar, 'id_tipeKamar' => $type->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_pembayaran', 'tanggal_masuk' => today(), 'rencana_keluar' => today()->addYear()]);
+        $this->record = PendaftaranHunian::create(['id_client' => $this->client->client->id_client, 'id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_pembayaran', 'tanggal_masuk' => today(), 'rencana_keluar' => today()->addYear()]);
         PenempatanKamar::create(['id_pendaftaran' => $this->record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => today(), 'rencana_keluar' => today()->addYear(), 'status_penempatan' => 'aktif']);
         $this->facility = Fasilitas::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Lampu', 'kondisi' => 'Rusak', 'aktif' => true]);
         $this->techA = $this->user('Teknisi');

@@ -215,9 +215,9 @@ class RegistrationVerificationService
                 'id_pendaftaran' => $record->id_pendaftaran, 'id_admin' => $adminId, 'status_penempatan' => 'aktif',
             ]);
             $record->fill(Arr::only($assignment, self::SCHEDULE_FIELDS));
+            $record->unsetRelation('kamar');
             $record->id_gedung = $room->id_gedung;
             $record->id_tipeKamar = $room->id_tipeKamar;
-            $record->id_kamar = $room->id_kamar;
 
             // Simpan hasil verifikasi pendaftaran.
             $record->fill([

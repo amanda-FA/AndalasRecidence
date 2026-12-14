@@ -32,7 +32,7 @@ class KamarSeeder extends Seeder
                 }
                 $room->fill(['id_tipeKamar' => $typeId, 'lantai' => $row['lantai']])->save();
                 if ($repairLegacyPrice) {
-                    PendaftaranHunian::where('id_kamar', $room->id_kamar)->where('id_tipeKamar', $oldTypeId)
+                    PendaftaranHunian::where('id_gedung', $buildingId)->where('id_tipeKamar', $oldTypeId)
                         ->update(['id_tipeKamar' => $typeId, 'id_gedung' => $buildingId]);
                 }
                 $source->remember('kamar', $row['gedung_ref'].'|'.$row['nomor_kamar'], $room->id_kamar);
