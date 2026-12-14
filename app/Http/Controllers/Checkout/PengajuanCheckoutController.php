@@ -30,13 +30,15 @@ class PengajuanCheckoutController extends Controller
         $checkout?->loadMissing(['pengecekan.detailPengecekans.fasilitas', 'pengecekan.pengguna', 'fasilitator']);
         $checkoutLetters = $checkout ? app(CheckoutLetterService::class)->issue($checkout) : [];
 
-        return view('checkout.index', compact('client', 'kelayakan', 'penempatan', 'checkout', 'paymentRegistration', 'clearance', 'paymentLetter', 'checkoutLetters'));
+        $minimumCheckoutDate = $service->minimumCheckoutDate($penempatan)->toDateString();
+        return view('checkout.index', compact('minimumCheckoutDate', 'client', 'kelayakan', 'penempatan', 'checkout', 'paymentRegistration', 'clearance', 'paymentLetter', 'checkoutLetters'));
     }
 
     public function store(Request $request, CheckoutService $service)
     {
         $client = $this->client($request);
-        $data = $request->validate(['tanggal_rencanaKeluar' => ['required', 'date', 'after_or_equal:'.today('Asia/Jakarta')->addDays(2)->format('Y-m-d')],
+        $placement = $service->cekKelayakanCheckout($client)['penempatan'];
+        $data = $request->validate(['tanggal_rencanaKeluar' => ['required', 'date', 'after_or_equal:'.$service->minimumCheckoutDate($placement)->toDateString()],
             'alasan' => ['required', 'string', 'max:1000'], 'catatan' => ['nullable', 'string', 'max:1000'], 'bukti_pembayaran' => ['prohibited']]);
         $service->ajukanCheckout($client, $data);
 

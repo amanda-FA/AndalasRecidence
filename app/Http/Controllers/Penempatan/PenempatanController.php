@@ -57,8 +57,9 @@ class PenempatanController extends Controller
                 'tanggal_daftar' => $placement->pendaftaranHunian?->tanggal_daftar?->toIso8601String(),
                 'id_kamar' => $placement->id_kamar,
                 'nomor_bed' => $placement->nomor_bed,
-                'rencana_keluar' => $placement->rencana_keluar?->format('d M Y'),
-                'rencana_keluar_date' => $placement->rencana_keluar?->toDateString(),
+                'rencana_keluar' => $placement->batas_akhir_hunian?->format('d M Y'),
+                'rencana_keluar_date' => $placement->batas_akhir_hunian?->toDateString(),
+                'has_checkout' => $placement->pengajuanCheckout !== null,
                 'has_pending_checkout' => $placement->pengajuanCheckout !== null && ! $placement->pengajuanCheckout->isRejected(),
                 'jadwal_kunci' => $placement->jadwal_kunci_mulai?->format('d M Y H:i'),
                 'lokasi_kunci' => $placement->lokasi_kunci,
@@ -100,7 +101,7 @@ class PenempatanController extends Controller
                 'nama_tipe' => $registration->tipeKamar?->label, 'nomor_kamar' => null, 'lantai' => null,
                 'tahun_akademik' => $registration->periode?->tahun_akademik ?? '—',
                 'nama_periode' => $registration->periode?->nama_periode ?? 'Tanpa periode',
-                'tanggal_masuk' => $registration->tanggal_masuk?->toDateString(),
+                'tanggal_masuk' => $registration->rencana_masuk?->toDateString(),
                 'tanggal_keluar' => null, 'rencana_keluar' => $registration->rencana_keluar?->format('d M Y'),
                 'rencana_keluar_date' => $registration->rencana_keluar?->toDateString(),
                 'has_pending_checkout' => false,
@@ -110,6 +111,8 @@ class PenempatanController extends Controller
         }
         $riwayatHunian = $riwayatHunian->sortByDesc(fn ($row) => $row['tanggal_masuk'] ?? $row['tanggal_daftar'] ?? '')->values();
 
-        return view('penempatan.index', compact('riwayat', 'aktif', 'sebelumnya', 'riwayatHunian', 'today') + ['jumlahAktif' => $current->count()]);
+        $notices = $placements->filter(fn ($placement) => $placement->id_penempatan === $currentId || $placement->id_penempatan === $placements->first()?->id_penempatan)
+            ->map(fn ($placement) => app(\App\Services\CheckoutService::class)->housingNotice($placement))->filter()->values();
+        return view('penempatan.index', compact('notices', 'riwayat', 'aktif', 'sebelumnya', 'riwayatHunian', 'today') + ['jumlahAktif' => $current->count()]);
     }
 }

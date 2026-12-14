@@ -352,14 +352,14 @@
                     {{-- Perkiraan Tanggal Masuk & Durasi Harian --}}
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-surface-container">
                         <div>
-                            <label for="tanggal_masuk" class="block font-label-md text-label-md mb-2">
+                            <label for="rencana_masuk" class="block font-label-md text-label-md mb-2">
                                 {{ $bolehMemilihTipe ? 'Rencana / Perkiraan Tanggal Masuk' : 'Perkiraan Tanggal Masuk' }} <span class="text-error">*</span>
                             </label>
-                            <input id="tanggal_masuk"
-                                   name="tanggal_masuk"
+                            <input id="rencana_masuk"
+                                   name="rencana_masuk"
                                    type="date"
                                    min="{{ today()->toDateString() }}"
-                                   value="{{ old('tanggal_masuk', today()->toDateString()) }}"
+                                   value="{{ old('rencana_masuk', today()->toDateString()) }}"
                                    required
                                    class="{{ $inputClass }}">
                             <p class="text-caption-sm text-on-surface-variant mt-1">
@@ -739,7 +739,7 @@
         const periode = document.getElementById('id_periode');
         const tipe = document.getElementById('id_tipeKamar');
         const gedung = document.getElementById('id_gedung');
-        const tanggalMasuk = document.getElementById('tanggal_masuk');
+        const tanggalMasuk = document.getElementById('rencana_masuk');
         const durasiHariWrap = document.getElementById('durasi-hari-wrap');
         const durasiHariInput = document.getElementById('durasi_hari');
         const estimasiHarian = document.getElementById('estimasi-harian');

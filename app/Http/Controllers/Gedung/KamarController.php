@@ -39,10 +39,10 @@ class KamarController extends Controller
                 $query->where('status_kamar', 'perbaikan');
             } elseif ($status === 'penuh') {
                 $query->where('status_kamar', '!=', 'perbaikan')
-                    ->whereRaw('(select count(*) from penempatan_kamar where penempatan_kamar.id_kamar = kamar.id_kamar and penempatan_kamar.status_penempatan = ?) >= coalesce((select kapasitas from tipe_kamar where tipe_kamar.id_tipeKamar = kamar.id_tipeKamar), 0)', ['aktif']);
+                    ->whereRaw('(select count(*) from penempatan_kamar where penempatan_kamar.id_kamar = kamar.id_kamar and penempatan_kamar.status_penempatan = ? and penempatan_kamar.tanggal_keluar is null and penempatan_kamar.tanggal_masuk <= ?) >= coalesce((select kapasitas from tipe_kamar where tipe_kamar.id_tipeKamar = kamar.id_tipeKamar), 0)', ['aktif', today(config('app.timezone'))->toDateString()]);
             } elseif ($status === 'tersedia') {
                 $query->where('status_kamar', '!=', 'perbaikan')
-                    ->whereRaw('(select count(*) from penempatan_kamar where penempatan_kamar.id_kamar = kamar.id_kamar and penempatan_kamar.status_penempatan = ?) < coalesce((select kapasitas from tipe_kamar where tipe_kamar.id_tipeKamar = kamar.id_tipeKamar), 0)', ['aktif']);
+                    ->whereRaw('(select count(*) from penempatan_kamar where penempatan_kamar.id_kamar = kamar.id_kamar and penempatan_kamar.status_penempatan = ? and penempatan_kamar.tanggal_keluar is null and penempatan_kamar.tanggal_masuk <= ?) < coalesce((select kapasitas from tipe_kamar where tipe_kamar.id_tipeKamar = kamar.id_tipeKamar), 0)', ['aktif', today(config('app.timezone'))->toDateString()]);
             }
         }
 

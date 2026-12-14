@@ -193,7 +193,7 @@ class PembayaranService
         PendaftaranHunian $pendaftaran
     ): int {
         if (
-            ! $pendaftaran->tanggal_masuk ||
+            ! $pendaftaran->rencana_masuk ||
             ! $pendaftaran->rencana_keluar
         ) {
             throw new \DomainException(
@@ -203,7 +203,7 @@ class PembayaranService
         }
 
         $tanggalMasuk = Carbon::parse(
-            $pendaftaran->tanggal_masuk
+            $pendaftaran->rencana_masuk
         )->startOfDay();
 
         $tanggalKeluar = Carbon::parse(
@@ -251,7 +251,7 @@ class PembayaranService
         if (! $type) {
             throw new \DomainException('Tipe kamar belum dipilih.');
         }
-        $unit = $type->satuan_tarif ?? ($category === 'guest' ? 'hari' : 'tahun');
+        $unit = $pendaftaran->satuan_hunian ?? $type->satuan_tarif ?? ($category === 'guest' ? 'hari' : 'tahun');
         $legacyUnit = ['tahun' => 'tahun_orang', 'bulan' => 'bulan_orang', 'hari' => 'hari'][$unit];
         try {
             $rate = $this->getTarif($pendaftaran, $category === 'guest' ? 'umum' : 'mahasiswa', $legacyUnit)->nominal;
@@ -265,8 +265,8 @@ class PembayaranService
             throw new \DomainException('Harga per pendaftar belum ditetapkan pengelola.');
         }
         $duration = 1;
-        if ($pendaftaran->tanggal_masuk && $pendaftaran->rencana_keluar) {
-            $start = $pendaftaran->tanggal_masuk->startOfDay();
+        if ($pendaftaran->rencana_masuk && $pendaftaran->rencana_keluar) {
+            $start = $pendaftaran->rencana_masuk->startOfDay();
             $end = $pendaftaran->rencana_keluar->startOfDay();
             if ($end->lte($start)) {
                 throw new \DomainException('Tanggal keluar harus setelah tanggal masuk.');

@@ -126,12 +126,12 @@ class VerifikasiPendaftaranController extends Controller
             return redirect()->route('verifikasi-pendaftaran.show', $pendaftaran)->with('error', 'Pendaftaran sudah diproses.');
         }
         $input = $request->validate(['id_gedung' => ['nullable', 'integer', 'exists:gedung,id_gedung'], 'tanggal_masuk' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'], 'rencana_keluar' => ['nullable', 'date_format:Y-m-d', 'after:tanggal_masuk'], 'tersedia' => ['nullable', 'boolean']]);
-        $start = $input['tanggal_masuk'] ?? ($pendaftaran->tanggal_masuk?->isToday() || $pendaftaran->tanggal_masuk?->isFuture() ? $pendaftaran->tanggal_masuk->toDateString() : today()->toDateString());
-        $unit = $pendaftaran->tipeKamar?->satuan_tarif ?? 'tahun';
-        $bookedDays = ($pendaftaran->tanggal_masuk && $pendaftaran->rencana_keluar && $pendaftaran->rencana_keluar->gt($pendaftaran->tanggal_masuk))
-            ? max(1, (int) $pendaftaran->tanggal_masuk->startOfDay()->diffInDays($pendaftaran->rencana_keluar->startOfDay()))
+        $start = $input['tanggal_masuk'] ?? ($pendaftaran->rencana_masuk?->isToday() || $pendaftaran->rencana_masuk?->isFuture() ? $pendaftaran->rencana_masuk->toDateString() : today()->toDateString());
+        $unit = $pendaftaran->satuan_hunian ?? $pendaftaran->tipeKamar?->satuan_tarif ?? 'tahun';
+        $bookedDays = ($pendaftaran->rencana_masuk && $pendaftaran->rencana_keluar && $pendaftaran->rencana_keluar->gt($pendaftaran->rencana_masuk))
+            ? max(1, (int) $pendaftaran->rencana_masuk->startOfDay()->diffInDays($pendaftaran->rencana_keluar->startOfDay()))
             : 1;
-        $end = $input['rencana_keluar'] ?? ($start === $pendaftaran->tanggal_masuk?->toDateString() && $pendaftaran->rencana_keluar?->toDateString() > $start
+        $end = $input['rencana_keluar'] ?? ($start === $pendaftaran->rencana_masuk?->toDateString() && $pendaftaran->rencana_keluar?->toDateString() > $start
             ? $pendaftaran->rencana_keluar->toDateString() : app(HousingScheduleService::class)->endDate($start, $unit, $bookedDays));
         $buildings = Gedung::whereIn('jenis_penghuni', $service->allowedBuildingTypes($pendaftaran->client))
             ->where(function ($q) use ($pendaftaran) {
@@ -179,7 +179,7 @@ class VerifikasiPendaftaranController extends Controller
     private function validatedSchedule(Request $request, ?PendaftaranHunian $pendaftaran = null): array
     {
         $data = $request->validate([
-            'tanggal_masuk' => ['required', 'date_format:Y-m-d', ...($pendaftaran?->client->canChooseRoom() && $pendaftaran->tanggal_masuk ? [] : ['after_or_equal:today'])], 'rencana_keluar' => ['required', 'date_format:Y-m-d', 'after:tanggal_masuk'],
+            'tanggal_masuk' => ['required', 'date_format:Y-m-d', ...($pendaftaran?->client->canChooseRoom() && $pendaftaran->rencana_masuk ? [] : ['after_or_equal:today'])], 'rencana_keluar' => ['required', 'date_format:Y-m-d', 'after:tanggal_masuk'],
             'jadwal_kunci_mulai' => ['required', 'date_format:Y-m-d\TH:i', 'after_or_equal:today'], 'jadwal_kunci_selesai' => ['required', 'date_format:Y-m-d\TH:i', 'after:jadwal_kunci_mulai'],
             'lokasi_kunci' => ['nullable', 'string', 'max:255'], 'penanggung_jawab' => ['required', 'string', 'max:150'], 'kontak_penanggung_jawab' => ['required', 'string', 'regex:/\A[0-9]{11,13}\z/'],
         ]);

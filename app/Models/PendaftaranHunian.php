@@ -26,13 +26,9 @@ class PendaftaranHunian extends Model
         'status_pendaftaran',
         'tanggal_verifikasi',
         'catatan_verifikasi',
-        'tanggal_masuk',
+        'satuan_hunian',
+        'rencana_masuk',
         'rencana_keluar',
-        'jadwal_kunci_mulai',
-        'jadwal_kunci_selesai',
-        'lokasi_kunci',
-        'penanggung_jawab',
-        'kontak_penanggung_jawab',
     ];
 
     protected function casts(): array
@@ -40,10 +36,8 @@ class PendaftaranHunian extends Model
         return [
             'tanggal_daftar' => 'datetime',
             'tanggal_verifikasi' => 'datetime',
-            'tanggal_masuk' => 'date',
+            'rencana_masuk' => 'date',
             'rencana_keluar' => 'date',
-            'jadwal_kunci_mulai' => 'datetime',
-            'jadwal_kunci_selesai' => 'datetime',
         ];
     }
 

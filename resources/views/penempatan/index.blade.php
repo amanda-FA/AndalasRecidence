@@ -32,35 +32,18 @@
         </div>
     </header>
 
+    @foreach ($notices as $notice)
+    <div role="alert" class="rounded-2xl p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 {{ $notice['overdue'] ? 'bg-error-container text-on-error-container border-error/30' : 'bg-amber-50 text-amber-950 border-amber-300' }}">
+        <p class="text-body-md">{{ $notice['message'] }}</p>
+        <a href="{{ route('checkout.index') }}" class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-label-md font-semibold bg-secondary text-on-secondary">{{ $notice['action'] }}</a>
+    </div>
+    @endforeach
     @if ($aktif)
         @php
             $dueDate = $aktif['rencana_keluar_date'] ?? null;
-            $checkoutDue = $dueDate !== null && $dueDate <= ($today ?? today('Asia/Jakarta')->toDateString());
-            $checkoutOverdue = $dueDate !== null && $dueDate < ($today ?? today('Asia/Jakarta')->toDateString());
-            $hasPendingCheckout = (bool) ($aktif['has_pending_checkout'] ?? false);
+            $checkoutDue = $dueDate !== null && $dueDate <= $today;
+            $checkoutOverdue = $dueDate !== null && $dueDate < $today;
         @endphp
-        @if ($checkoutDue)
-            <div role="alert" class="rounded-2xl p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4 {{ $checkoutOverdue ? 'bg-error-container text-on-error-container border-error/30' : 'bg-amber-50 text-amber-950 border-amber-300' }}">
-                <div class="flex items-start gap-3">
-                    <span class="material-symbols-outlined text-[24px] shrink-0 mt-0.5 {{ $checkoutOverdue ? 'text-error' : 'text-amber-700' }}" aria-hidden="true">{{ $checkoutOverdue ? 'error' : 'warning' }}</span>
-                    <div>
-                        <p class="font-semibold text-title-sm">{{ $checkoutOverdue ? 'Masa Hunian Telah Berakhir — Harus Check-out' : 'Hari Ini Jadwal Check-out Anda' }}</p>
-                        <p class="text-body-md mt-1">
-                            @if ($hasPendingCheckout)
-                                Masa hunian berakhir pada {{ $tanggal($dueDate) }}. Pengajuan check-out Anda sedang diproses, pantau progresnya di menu Check-out Asrama.
-                            @elseif ($checkoutOverdue)
-                                Masa hunian Anda telah berakhir pada {{ $tanggal($dueDate) }}. Anda harus segera check-out, silakan ajukan pengajuan check-out.
-                            @else
-                                Hari ini ({{ $tanggal($dueDate) }}) adalah tanggal rencana keluar Anda. Anda harus check-out, silakan ajukan pengajuan check-out.
-                            @endif
-                        </p>
-                    </div>
-                </div>
-                <a href="{{ route('checkout.index') }}" class="inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-label-md font-semibold shrink-0 {{ $checkoutOverdue ? 'bg-error text-on-error' : 'bg-amber-700 text-white' }}">
-                    {{ $hasPendingCheckout ? 'Pantau Check-out' : 'Ajukan Check-out' }}
-                </a>
-            </div>
-        @endif
         <section data-current-placement="{{ $aktif['id_penempatan'] }}" aria-labelledby="current-placement-title" class="rounded-2xl bg-surface-container-lowest border border-outline-variant/10 shadow-sm overflow-hidden min-w-0">
             <div class="relative isolate overflow-hidden bg-primary-container p-space-lg sm:p-space-xl text-on-primary">
                 <span class="material-symbols-outlined absolute -right-4 -bottom-8 text-[180px] text-white/[0.045] -z-10 pointer-events-none" aria-hidden="true">apartment</span>
@@ -92,7 +75,7 @@
             <div class="p-space-lg sm:p-space-xl">
                 <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-6">
                     @if ($aktif['nomor_bed'])<div><dt class="text-caption-sm text-on-surface-variant">Bed</dt><dd class="text-label-md font-semibold text-primary">Bed {{ chr(64 + $aktif['nomor_bed']) }}</dd></div>@endif
-                    @if ($aktif['rencana_keluar'])<div><dt class="text-caption-sm text-on-surface-variant">Rencana keluar</dt><dd class="text-label-md font-semibold text-primary">{{ $aktif['rencana_keluar'] }}</dd></div>@endif
+                    @if ($aktif['rencana_keluar'])<div><dt class="text-caption-sm text-on-surface-variant">Batas akhir hunian</dt><dd class="text-label-md font-semibold text-primary">{{ $aktif['rencana_keluar'] }}</dd></div>@endif
                     @if ($aktif['jadwal_kunci'])<div class="sm:col-span-2"><dt class="text-caption-sm text-on-surface-variant">Pengambilan kunci</dt><dd class="text-label-md text-primary">{{ $aktif['jadwal_kunci'] }} WIB - {{ $aktif['lokasi_kunci'] }}<br>{{ $aktif['penanggung_jawab'] }} / {{ $aktif['kontak_penanggung_jawab'] }}</dd></div>@endif
                     <div><dt class="text-caption-sm text-on-surface-variant mb-1.5">Tipe kamar</dt><dd class="text-label-md font-semibold text-primary">{{ $aktif['nama_tipe'] }}</dd></div>
                     <div><dt class="text-caption-sm text-on-surface-variant mb-1.5">Kapasitas kamar</dt><dd class="text-label-md font-semibold text-primary">{{ $aktif['kapasitas'] }} orang / kamar</dd></div>

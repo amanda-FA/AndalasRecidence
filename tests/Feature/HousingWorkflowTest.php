@@ -119,7 +119,7 @@ class HousingWorkflowTest extends TestCase
         $payload = $this->application() + ['tanggal_masuk' => $start->toDateString(), 'durasi_hari' => 3];
         $this->actingAs($user)->post(route('pendaftaran.store'), $payload)->assertSessionHasNoErrors();
         $record = PendaftaranHunian::sole();
-        $this->assertSame($start->toDateString(), $record->tanggal_masuk->toDateString());
+        $this->assertSame($start->toDateString(), $record->rencana_masuk->toDateString());
         $this->assertSame($start->copy()->addDays(3)->toDateString(), $record->rencana_keluar->toDateString());
         $this->assertNull($record->kamar);
         $this->assertDatabaseCount('penempatan_kamar', 0);
@@ -139,7 +139,7 @@ class HousingWorkflowTest extends TestCase
     public function test_client_can_only_choose_building_and_type_matching_gender_and_category(): void
     {
         $user = $this->user();
-        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('name="id_tipeKamar"', false)->assertDontSee('name="id_kamar"', false)->assertDontSee('name="nomor_bed"', false)->assertSee('name="tanggal_masuk"', false)->assertDontSee('name="rencana_keluar"', false)->assertDontSee($this->male->nama_gedung);
+        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('name="id_tipeKamar"', false)->assertDontSee('name="id_kamar"', false)->assertDontSee('name="nomor_bed"', false)->assertSee('name="rencana_masuk"', false)->assertDontSee('name="rencana_keluar"', false)->assertDontSee($this->male->nama_gedung);
         $this->post(route('pendaftaran.store'), $this->application() + ['id_kamar' => Kamar::first()->id_kamar, 'nomor_bed' => 1, 'id_bed' => $this->female->kamars()->first()->beds()->first()->id_bed])->assertSessionHasErrors(['id_kamar', 'nomor_bed', 'id_bed']);
         $bad = $this->application();
         $bad['id_gedung'] = $this->male->id_gedung;
@@ -169,7 +169,7 @@ class HousingWorkflowTest extends TestCase
             $this->assertSame($room->id_kamar, $record->kamar?->id_kamar);
             $this->assertSame(1, $record->penempatanKamars()->sole()->nomor_bed);
             $this->assertSame($room->beds()->where('nomor_bed', 1)->value('id_bed'), $record->penempatanKamars()->sole()->id_bed);
-            $this->assertSame('Pos Gedung A', $record->lokasi_kunci);
+            $this->assertSame('Pos Gedung A', $record->penempatanKamars()->sole()->lokasi_kunci);
         }
     }
 
@@ -209,9 +209,10 @@ class HousingWorkflowTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2028-02-29 10:00:00'));
         $this->period->update(['tanggal_buka' => today()->subDay(), 'tanggal_tutup' => today()->addMonth()]);
         $record = $this->register();
-        $this->assertSame('2028-02-29', $record->tanggal_masuk->toDateString());
+        $this->assertSame('2028-02-29', $record->rencana_masuk->toDateString());
         $this->assertSame('2029-02-28', $record->rencana_keluar->toDateString());
         $this->pay($record);
+        $paidAmount = $record->pembayarans()->sum('jumlah');
         $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.penempatan', $record))
             ->assertOk()->assertViewHas('end', '2029-02-28')->assertSee('data-registration-schedule', false);
         $this->get(route('verifikasi-pendaftaran.penempatan', [$record, 'tanggal_masuk' => '2028-03-01', 'rencana_keluar' => '2029-03-10']))
@@ -223,9 +224,11 @@ class HousingWorkflowTest extends TestCase
         $assignment['jadwal_kunci_selesai'] = '2028-03-01T12:00';
         $this->post(route('verifikasi-pendaftaran.assign', $record), $assignment)->assertSessionHasNoErrors();
         $record->refresh();
-        $this->assertSame('2028-03-01', $record->tanggal_masuk->toDateString());
-        $this->assertSame('2029-03-10', $record->rencana_keluar->toDateString());
-        $this->assertSame('2029-03-10', $record->penempatanKamars()->sole()->rencana_keluar->toDateString());
+        $this->assertSame('2028-02-29', $record->rencana_masuk->toDateString());
+        $this->assertSame('2029-02-28', $record->rencana_keluar->toDateString());
+        $this->assertSame('2029-03-10', $record->penempatanKamars()->sole()->batas_akhir_hunian->toDateString());
+        $this->assertEquals($paidAmount, $record->pembayarans()->sum('jumlah'));
+        $this->assertSame('2028-03-01', $record->penempatanKamars()->sole()->tanggal_masuk->toDateString());
     }
 
     public function test_document_preview_download_and_correction_keep_ownership_and_history(): void
@@ -334,7 +337,7 @@ class HousingWorkflowTest extends TestCase
             $payload['rencana_keluar'] = $end->toDateString();
             $this->actingAs($user)->post(route('pendaftaran.store'), $payload)->assertSessionHasNoErrors();
             $record = $user->client->pendaftaranHunians()->sole();
-            $this->assertSame(today()->toDateString(), $record->tanggal_masuk->toDateString());
+            $this->assertSame(today()->toDateString(), $record->rencana_masuk->toDateString());
             $this->assertSame($unit === 'hari' ? today()->addDay()->toDateString() : today()->addMonthNoOverflow()->toDateString(), $record->rencana_keluar->toDateString());
             $record->update(['rencana_keluar' => $end]);
             $service = app(PembayaranService::class);

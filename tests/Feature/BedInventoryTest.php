@@ -42,7 +42,7 @@ class BedInventoryTest extends TestCase
         $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES['kipk'])->value('id_jenis_client'), 'jenis_kelamin' => 'perempuan', 'nomor_identitas' => '00123456789']);
         $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $this->room->id_gedung, 'id_tipeKamar' => $this->room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
 
-        return PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $this->room->id_kamar, 'nomor_bed' => $number, 'tanggal_masuk' => today()->subDay(), 'rencana_keluar' => today()->addMonth(), 'status_penempatan' => 'aktif']);
+        return PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $this->room->id_kamar, 'nomor_bed' => $number, 'tanggal_masuk' => today()->subDay(), 'batas_akhir_hunian' => today()->addMonth(), 'status_penempatan' => 'aktif']);
     }
 
     public function test_room_and_reconciliation_create_stable_beds_without_resetting_operational_status(): void

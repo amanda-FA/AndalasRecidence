@@ -35,17 +35,17 @@ class RegistrationVerificationService
 
     public function overlaps($query, string $start, string $end)
     {
-        return $query
-            ->where('status_penempatan', 'aktif')
-            ->whereDate('tanggal_masuk', '<=', $end)
-            ->where(function ($q) use ($start) {
-                $q->whereDate('tanggal_keluar', '>=', $start)
-                    ->orWhere(function ($open) use ($start) {
-                        $open->whereNull('tanggal_keluar')
-                            ->where(function ($planned) use ($start) {
-                                $planned->whereNull('rencana_keluar')
-                                    ->orWhereDate('rencana_keluar', '>=', $start);
-                            });
+        $today = today(config('app.timezone'))->toDateString();
+        return $query->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')
+            ->where(function ($allocation) use ($start, $end, $today) {
+                // Actual occupants block allocation until GO completes inspection,
+                // even after their approved end date. Future stays use projection.
+                $allocation->where(fn ($late) => $late->whereDate('tanggal_masuk', '<=', $today)
+                        ->where(fn ($limit) => $limit->whereNull('batas_akhir_hunian')->orWhereDate('batas_akhir_hunian', '<', $today)))
+                    ->orWhere(function ($future) use ($start, $end) {
+                        $future->whereDate('tanggal_masuk', '<=', $end)
+                            ->where(fn ($planned) => $planned->whereNull('batas_akhir_hunian')
+                                ->orWhereDate('batas_akhir_hunian', '>=', $start));
                     });
             });
     }
@@ -211,10 +211,10 @@ class RegistrationVerificationService
             }
             $assignment['lokasi_kunci'] = $room->gedung->lokasi_kunci;
             $assignment['id_bed'] = $bed->id_bed;
-            PenempatanKamar::create(Arr::except($assignment, ['id_gedung']) + [
+            PenempatanKamar::create(Arr::except($assignment, ['id_gedung', 'rencana_keluar']) + [
+                'batas_akhir_hunian' => $assignment['rencana_keluar'],
                 'id_pendaftaran' => $record->id_pendaftaran, 'id_admin' => $adminId, 'status_penempatan' => 'aktif',
             ]);
-            $record->fill(Arr::only($assignment, self::SCHEDULE_FIELDS));
             $record->unsetRelation('kamar');
             $record->id_gedung = $room->id_gedung;
             $record->id_tipeKamar = $room->id_tipeKamar;

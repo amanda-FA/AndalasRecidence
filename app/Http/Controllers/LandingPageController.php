@@ -18,8 +18,7 @@ class LandingPageController extends Controller
         $query = Gedung::with([
             'fasilitas', 'kamars.tipeKamar',
             'kamars' => fn ($rooms) => $rooms->withCount(['penempatanKamars as penghuni_aktif' => fn ($placements) => $placements
-                ->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->whereDate('tanggal_masuk', '<=', $today)
-                ->where(fn ($q) => $q->whereNull('rencana_keluar')->orWhereDate('rencana_keluar', '>=', $today))])
+                ->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->whereDate('tanggal_masuk', '<=', $today)])
                 ->orderBy('lantai')->orderBy('nomor_kamar'),
         ]);
         if ($building) $query->whereKey($building->id_gedung);

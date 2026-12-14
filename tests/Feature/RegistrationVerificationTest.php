@@ -305,8 +305,8 @@ class RegistrationVerificationTest extends TestCase
             $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.penempatan', $record))->assertOk()->assertSee('name="pilihan_bed"', false);
             $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasNoErrors();
             $this->assertSame('terverifikasi', $record->fresh()->status_pendaftaran);
-            $this->assertSame('Kantor Fasilitator', $record->fresh()->lokasi_kunci);
-            $this->assertSame('09:00', $record->fresh()->jadwal_kunci_mulai->format('H:i'));
+            $this->assertSame('Kantor Fasilitator', $record->penempatanKamars()->sole()->lokasi_kunci);
+            $this->assertSame('09:00', $record->penempatanKamars()->sole()->jadwal_kunci_mulai->format('H:i'));
             $this->assertSame(1, $record->penempatanKamars()->sole()->nomor_bed);
             $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment())->assertSessionHasErrors('verifikasi');
         }

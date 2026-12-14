@@ -245,6 +245,10 @@ class PengecekanKamarGOController extends Controller
         $newFiles = [];
         try {
             DB::transaction(function () use ($request, $id, $complete, &$newFiles) {
+                $reference = PengajuanCheckout::with('penempatanKamar')->findOrFail($id)->penempatanKamar;
+                \App\Models\PendaftaranHunian::whereKey($reference->id_pendaftaran)->lockForUpdate()->firstOrFail();
+                \App\Models\Kamar::whereKey($reference->id_kamar)->lockForUpdate()->firstOrFail();
+                \App\Models\PenempatanKamar::whereKey($reference->id_penempatan)->lockForUpdate()->firstOrFail();
                 PengajuanCheckout::whereKey($id)->lockForUpdate()->firstOrFail();
                 $checkout = $this->checkoutForInspection($id);
                 $inspection = $this->inspection($checkout);
@@ -270,7 +274,11 @@ class PengecekanKamarGOController extends Controller
                 $damaged = $inspection->detailPengecekans()->where('kondisi', 'rusak')->exists();
                 $inspection->update(['id_pengguna' => auth()->id(), 'tanggal_cek' => today('Asia/Jakarta'), 'catatan' => $request->validated('catatan'),
                     'kondisi_kamar' => $damaged ? 'rusak' : ($complete ? 'baik' : 'dalam_pengecekan'), 'status_verifikasi' => $complete ? 'selesai' : 'draft']);
-                $checkout->update(['status_pengajuan' => $complete ? PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN : PengajuanCheckout::STATUS_AUDIT_GO]);
+                if ($complete) {
+                    app(\App\Services\CheckoutService::class)->completeInspection($checkout);
+                } else {
+                    $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_AUDIT_GO]);
+                }
             }, 3);
         } catch (\Throwable $error) {
             foreach ($newFiles as $path) {

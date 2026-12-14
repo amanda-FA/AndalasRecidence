@@ -134,7 +134,7 @@ class PembayaranTest extends TestCase
             'id_kamar' => $this->kamar->id_kamar,
             'tanggal_daftar' => today(),
             'status_pendaftaran' => $status,
-            'tanggal_masuk' => today(),
+            'rencana_masuk' => today(),
             'rencana_keluar' => today()->addDays(5),
         ]);
     }

@@ -120,7 +120,7 @@ class MidtransWebhookTest extends TestCase
             'id_kamar' => $kamar->id_kamar,
             'tanggal_daftar' => today(),
             'status_pendaftaran' => 'terverifikasi',
-            'tanggal_masuk' => today(),
+            'rencana_masuk' => today(),
             'rencana_keluar' => today()->addDays(5),
         ]);
 

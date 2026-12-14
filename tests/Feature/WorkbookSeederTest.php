@@ -137,7 +137,7 @@ class WorkbookSeederTest extends TestCase
         $record = PendaftaranHunian::create(['id_client' => $user->client->id_client, 'id_gedung' => $room->id_gedung,
             'id_tipeKamar' => $room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
         $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar,
-            'nomor_bed' => 1, 'tanggal_masuk' => today()->subDay(), 'rencana_keluar' => today()->addMonth(), 'status_penempatan' => 'aktif']);
+            'nomor_bed' => 1, 'tanggal_masuk' => today()->subDay(), 'batas_akhir_hunian' => today()->addMonth(), 'status_penempatan' => 'aktif']);
         $room->update(['status_kamar' => 'perbaikan']);
         $placement->bed->update(['status_operasional' => 'perbaikan']);
         $facility = $room->fasilitas()->firstOrFail();
@@ -218,7 +218,7 @@ class WorkbookSeederTest extends TestCase
                 ->assertViewHas('roomChoices', fn ($choices) => $choices->first(fn ($choice) => $choice['building_id'] === $buildingId && $choice['type_id'] === $typeId)['rate'] === $expected);
             $record = PendaftaranHunian::create(['id_client' => $user->client->id_client, 'id_gedung' => $buildingId,
                 'id_tipeKamar' => $typeId, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_pembayaran',
-                'tanggal_masuk' => today(), 'rencana_keluar' => today()->addDays(2)]);
+                'rencana_masuk' => today(), 'rencana_keluar' => today()->addDays(2)]);
             $this->assertSame(number_format((float) $expected * 2, 2, '.', ''), app(PembayaranService::class)->hitungTarif($record));
             $record->update(['status_pendaftaran' => 'dibatalkan']);
         }
