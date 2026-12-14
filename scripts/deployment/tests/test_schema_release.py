@@ -82,6 +82,24 @@ recover_on_exit
         self.assertEqual(self.library('schema_data.php', '$a=[["id"=>1,"amount"=>"100.00","exit"=>null]];$b=[["exit"=>null,"amount"=>"100.00","id"=>1]];echo delivery_rows_hash($a)===delivery_rows_hash($b)?"same":"bad";'), 'same')
         self.assertEqual(self.library('schema_data.php', '$a=[["amount"=>"100.00"]];$b=[["amount"=>"100.01"]];echo delivery_rows_hash($a)!==delivery_rows_hash($b)?"different":"bad";'), 'different')
 
+    def test_table_order_does_not_change_the_snapshot_or_allow_wrong_tables(self):
+        setup = r'''$student = ["create" => "CREATE TABLE student (id INT)", "rows" => [["id" => 1]]];
+            $studentRoom = ["create" => "CREATE TABLE student_room (id INT)", "rows" => [["id" => 2]]];
+            $expected = ["student" => $student, "student_room" => $studentRoom];
+            $actual = array_reverse($expected, true);'''
+        self.assertEqual(self.library('schema_data.php', setup +
+            'echo delivery_snapshot_matches($expected, $actual) ? "match" : "different";'), 'match')
+        for modification in (
+            'unset($actual["student"]);',
+            '$actual["extra"] = $student;',
+            'unset($actual["student"]); $actual["replacement"] = $student;',
+            '$actual["student"]["rows"][0]["id"] = 3;',
+            '$actual["student"]["create"] = "CREATE TABLE student (id BIGINT)";',
+        ):
+            with self.subTest(modification=modification):
+                self.assertEqual(self.library('schema_data.php', setup + modification +
+                    'echo delivery_snapshot_matches($expected, $actual) ? "match" : "different";'), 'different')
+
     def test_index_order_is_not_reported_as_data_or_schema_loss(self):
         self.assertEqual(self.library('schema_data.php', '$a="CREATE TABLE t (\n id int,\n KEY a (id),\n KEY b (id)\n)";$b="CREATE TABLE t (\n id int,\n KEY b (id),\n KEY a (id)\n)";echo delivery_canonical_schema($a)===delivery_canonical_schema($b)?"same":"bad";'), 'same')
 

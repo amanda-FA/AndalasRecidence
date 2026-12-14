@@ -146,7 +146,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
             $expected = unserialize(base64_decode($original['expected_serialized'], true), ['allowed_classes'=>false]);
             $after = delivery_snapshot($pdo);
             if (count($after) !== 37 || (int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() AND CONSTRAINT_TYPE='FOREIGN KEY'")->fetchColumn() !== 41) throw new RuntimeException('Unexpected final schema.');
-            if (array_keys($expected) !== array_keys($after)) throw new RuntimeException('Unexpected table set.');
+            if (!delivery_same_table_names($expected, $after)) throw new RuntimeException('Unexpected table set.');
             foreach ($expected as $table=>$rows) if (delivery_rows_hash($rows) !== delivery_rows_hash($after[$table]['rows'])) throw new RuntimeException('Historical data preservation check failed.');
             file_put_contents($stage.'/DATABASE_VERIFIED', hash_file('sha256',$dir.'/snapshot.json'));
             echo "Approved migrations completed; 37 tables, 41 FK and all historical row transforms verified.\n";
