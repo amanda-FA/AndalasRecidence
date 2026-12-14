@@ -174,3 +174,35 @@ printf '%s %s' "$result" "$LIVE_STARTED"
         self.assertNotIn('/up?delivery_drain=',source)
         self.assertIn('"$SITE_URL/") || return 1',source)
         self.assertIn("printf '/up\\n/build/manifest.json",source)
+
+    def test_bare_idle_lsphp_is_not_exempt_without_verified_parent_proof(self):
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true]];echo delivery_drained($x,$x,[])?"unsafe":"blocked";'),'blocked')
+
+    def test_verified_native_parent_does_not_need_to_serve_requests(self):
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true]];echo delivery_drained($x,$x,[],[123=>true])?"ok":"bad";'),'ok')
+
+    def test_parent_proof_never_exempts_an_unacknowledged_old_child(self):
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true],124=>["ticks"=>"43","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>true])?"unsafe":"blocked";'),'blocked')
+
+    def test_parent_header_cannot_exempt_unknown_or_request_worker_role(self):
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>true])?"unsafe":"blocked";'),'blocked')
+
+    def test_native_manager_requires_complete_processgroup_identity(self):
+        code='$x=["ppid"=>1,"pid"=>123,"sid"=>123,"threads"=>1,"args"=>"lsphp","exe"=>"/opt/alt/php83/usr/bin/lsphp","cwd"=>"/opt/alt/php83/usr/bin","children"=>"180"];'
+        self.assertEqual(self.library('writer_drain.php',code+'echo delivery_lsapi_manager($x)?"ok":"bad";'),'ok')
+        for mutation in ('$x["children"]="1";','$x["ppid"]=999;','$x["threads"]=2;','$x["args"]="lsphp:index.php";','$x["cwd"]="/home/site";','$x["exe"]="/tmp/lsphp";'):
+            with self.subTest(mutation=mutation):
+                self.assertEqual(self.library('writer_drain.php',code+mutation+'echo delivery_lsapi_manager($x)?"unsafe":"blocked";'),'blocked')
+
+    def test_parent_receipt_requires_real_503_correct_nonce_lsapi_and_distinct_parent(self):
+        source=(SCRIPTS/'schema.sh').read_text()
+        body=source.split("            $dir=$argv[1];",1)[1].split("\n            ' \"$STAGE\"",1)[0]
+        code='$dir=$argv[1];'+body
+        for status,nonce,sapi,parent,expected in [('503','a'*64,'litespeed',100,True),('200','a'*64,'litespeed',100,False),('503','b'*64,'litespeed',100,False),('503','a'*64,'cli',100,False),('503','a'*64,'litespeed',101,False)]:
+            with self.subTest(status=status,nonce_valid=nonce=='a'*64,sapi=sapi,parent=parent),tempfile.TemporaryDirectory() as folder:
+                root=Path(folder);(root/'drain-proof').mkdir();(root/'writer-nonce').write_text('a'*64);(root/'writer-acks.json').write_text('[]');(root/'writer-parents.json').write_text('{}')
+                for i in range(1,5):
+                    (root/f'drain-proof/status-{i}').write_text(status)
+                    (root/f'drain-proof/header-{i}').write_text(f'HTTP/1.1 {status}\r\nX-Delivery-Proof: {nonce}\r\nX-Delivery-Worker: 101\r\nX-Delivery-Parent: {parent}\r\nX-Delivery-SAPI: {sapi}\r\n')
+                result=self.php(code,root);self.assertEqual(result.returncode,0,result.stderr)
+                self.assertEqual(bool(json.loads((root/'writer-parents.json').read_text())),expected)

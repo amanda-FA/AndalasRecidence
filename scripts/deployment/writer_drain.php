@@ -1,6 +1,15 @@
 <?php
 
 // Writer drain proof: never infers completion merely from an elapsed timeout.
+function delivery_lsapi_manager(array $data): bool
+{
+    return ($data['ppid'] ?? 0) === 1 && ($data['sid'] ?? 0) === ($data['pid'] ?? -1)
+        && ($data['threads'] ?? 0) === 1 && ($data['args'] ?? '') === 'lsphp'
+        && preg_match('~^/opt/alt/php8[23]/usr/bin/lsphp$~', $data['exe'] ?? '') === 1
+        && ($data['cwd'] ?? '') === dirname($data['exe'])
+        && ctype_digit((string)($data['children'] ?? '')) && (int)$data['children'] > 1;
+}
+
 function delivery_processes(string $control = ""): array
 {
     $process = proc_open(['ps', '-ww', '-u', (string) posix_geteuid(), '-o', 'pid=,comm=,args='],
@@ -27,16 +36,27 @@ function delivery_processes(string $control = ""): array
         if (!str_contains(strtolower($m[2]), 'lsphp')) {
             throw new RuntimeException('Unexpected PHP CLI/background process; drain is not proven.');
         }
-        $out[$m[1]] = ['ticks' => $fields[19] ?? '', 'state' => $fields[0] ?? ''];
+        $environment = @file_get_contents('/proc/'.$m[1].'/environ'); $children = '';
+        if ($environment !== false) foreach (explode("\0", $environment) as $item) {
+            if (preg_match('/^(?:PHP_)?LSAPI_CHILDREN=([0-9]+)$/', $item, $value)) $children = $value[1];
+        }
+        $manager = delivery_lsapi_manager(['pid'=>(int)$m[1], 'ppid'=>(int)($fields[1] ?? 0),
+            'sid'=>(int)($fields[3] ?? 0), 'threads'=>(int)$threads[1], 'args'=>trim($m[3]),
+            'exe'=>@readlink('/proc/'.$m[1].'/exe') ?: '', 'cwd'=>@readlink('/proc/'.$m[1].'/cwd') ?: '',
+            'children'=>$children]);
+        $out[$m[1]] = ['ticks' => $fields[19] ?? '', 'state' => $fields[0] ?? '', 'manager'=>$manager];
     }
     return $out;
 }
 
-function delivery_drained(array $initial, array $current, array $acknowledged): bool
+function delivery_drained(array $initial, array $current, array $acknowledged, array $parentProofs = []): bool
 {
     foreach ($initial as $pid => $process) {
         if (!isset($current[$pid]) || $current[$pid]['ticks'] !== $process['ticks']
             || in_array($current[$pid]['state'], ['Z', 'X'], true)) continue;
+        // Only a native ProcessGroup manager, proven as parent by our nonce-gated
+        // pre-bootstrap litespeed request, is exempt. Every old child is still checked.
+        if (($current[$pid]['manager'] ?? false) === true && !empty($parentProofs[$pid])) continue;
         // The same single-thread PHP worker served our new maintenance request.
         // Consequently its preceding request has ended; mere idle titles are insufficient.
         if (!in_array((int)$pid, $acknowledged, true)) return false;
@@ -55,7 +75,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
             $file = $app.'/storage/framework/maintenance.php';
             if (!is_file($file) || is_link($file)) throw new RuntimeException('Rendered maintenance missing.');
             $original = file_get_contents($file);
-            $prefix = '<?php if (hash_equals('.var_export($nonce, true).', $_SERVER["HTTP_X_DELIVERY_DRAIN"] ?? "")) { header("X-Delivery-Worker: ".getmypid()); header("X-Delivery-Proof: ".'.var_export($nonce, true).'); header("Cache-Control: no-store, private"); usleep(200000); } ?>';
+            $prefix = '<?php if (hash_equals('.var_export($nonce, true).', $_SERVER["HTTP_X_DELIVERY_DRAIN"] ?? "")) { header("X-Delivery-Worker: ".getmypid()); header("X-Delivery-Parent: ".(function_exists("posix_getppid") ? posix_getppid() : 0)); header("X-Delivery-SAPI: ".PHP_SAPI); header("X-Delivery-Proof: ".'.var_export($nonce, true).'); header("Cache-Control: no-store, private"); usleep(200000); } ?>';
             usleep(1100000);
             file_put_contents($file.'.delivery-next', $prefix.$original);
             rename($file.'.delivery-next', $file);
@@ -63,10 +83,12 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
             file_put_contents($stage.'/writer-nonce', $nonce);
             file_put_contents($stage.'/writer-initial.json', json_encode(delivery_processes($stage.'/control'), JSON_THROW_ON_ERROR));
             file_put_contents($stage.'/writer-acks.json', '[]');
+            file_put_contents($stage.'/writer-parents.json', '{}');
         } elseif ($mode === 'check') {
             $initial = json_decode(file_get_contents($stage.'/writer-initial.json'), true, 512, JSON_THROW_ON_ERROR);
             $acks = json_decode(file_get_contents($stage.'/writer-acks.json'), true, 512, JSON_THROW_ON_ERROR);
-            exit(delivery_drained($initial, delivery_processes($stage.'/control'), $acks) ? 0 : 2);
+            $parents = json_decode(file_get_contents($stage.'/writer-parents.json'), true, 512, JSON_THROW_ON_ERROR);
+            exit(delivery_drained($initial, delivery_processes($stage.'/control'), $acks, $parents) ? 0 : 2);
         } else throw new RuntimeException('Unknown writer action.');
     } catch (Throwable) {
         fwrite(STDERR, "Writer visibility/proof is incomplete; no database changes allowed.\n"); exit(3);
