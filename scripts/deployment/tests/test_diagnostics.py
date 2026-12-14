@@ -57,13 +57,12 @@ def real_backup(root, stage):
 source "$1/common.sh"
 source "$1/backup.sh"
 BASE=$(cd "$2" && pwd -P); APP=$BASE/laravel; WEB=$BASE/public_html; STATE=$BASE/.delivery
-STAGE=$STATE/staging/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-1-1
-SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; RELEASE_ID=1-1
+STAGE=$3; SHA=$4; RELEASE_ID=$5
 PHP_BIN=$(command -v php); METADATA_B64=$(base64 -w0 "$STAGE/metadata.json")
 make_backup
 printf 'BACKUP=%s\n' "$BACKUP"
 '''
-    result = subprocess.run([BASH, "-s", "--", str(SCRIPTS), str(root)], input=program, text=True, capture_output=True)
+    result = subprocess.run([BASH, "-s", "--", str(SCRIPTS), str(root), str(stage), stage.name[:40], stage.name[41:]], input=program, text=True, capture_output=True)
     if result.returncode:
         raise AssertionError(result.stdout + result.stderr)
     return next(line[7:] for line in result.stdout.splitlines() if line.startswith("BACKUP="))
@@ -71,6 +70,67 @@ printf 'BACKUP=%s\n' "$BACKUP"
 
 @unittest.skipIf(os.name == "nt", "Real POSIX symlinks/flock are tested in the Linux container")
 class DiagnosticTests(unittest.TestCase):
+    @contextmanager
+    def legacy_drain(self):
+        with server() as (root, app, web, stage):
+            sha = '7c71850308fa744ae809f02bca96027727d4e974'
+            stage = stage.rename(stage.parent / (sha + '-49276725948-1'))
+            meta = json.loads((stage / 'metadata.json').read_text())
+            meta.update(sha=sha, database_plan={'id': 'housing-20261214'})
+            write(stage / 'metadata.json', json.dumps(meta))
+            backup = real_backup(root, stage)
+            for name in ('deploy.sh', 'rollback.sh'):
+                source = subprocess.check_output(['git', 'show', sha + ':scripts/deployment/' + name], cwd=SCRIPTS)
+                (stage / 'control').mkdir(exist_ok=True)
+                (stage / 'control' / name).write_bytes(source)
+            record(stage, 'rolled_back', 'writer_drain', backup=backup, exit_code=1)
+            phases = ['acquiring_lock', 'lock_acquired', 'previous_release_check', 'worker_preflight',
+                      'preflight_verified', 'backing_up', 'backup_verified', 'maintenance', 'writer_drain']
+            write(stage / 'worker.log', ''.join('Delivery phase: ' + p + ' (running).\n' for p in phases))
+            write(stage / 'DATABASE_PUBLISHED', 'publication requested\n')
+            yield root, app, stage, Path(backup)
+
+    def test_historical_drain_rollback_requires_exact_control_and_no_mutation_evidence(self):
+        with self.legacy_drain() as (root, app, stage, backup):
+            before = {str(p): (p.read_bytes(), p.stat().st_mtime_ns) for p in root.rglob('*') if p.is_file() and not p.is_symlink()}
+            result, report = diagnostic(root)
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(report['releases'][0]['phase'], 'writer_drain')
+            self.assertEqual(report['releases'][0]['legacy_rollback_evidence'], 'VERIFIED_PRE_MIGRATION')
+            after = {str(p): (p.read_bytes(), p.stat().st_mtime_ns) for p in root.rglob('*') if p.is_file() and not p.is_symlink()}
+            self.assertEqual(before, after)
+            result, report = diagnostic(root, purpose='recover', target=stage.name)
+            self.assertNotEqual(report['recovery_readiness'], 'GO')
+
+    def test_legacy_exception_never_accepts_mutation_tampering_or_unknown_history(self):
+        for case in ['DATABASE_CHANGED', 'database-validation.json', 'DATABASE_VALIDATION_FAILED',
+                     'schema-backup-path', 'displaced', 'database', 'control', 'backup', 'history', 'result', 'exit', 'identity']:
+            with self.subTest(case=case), self.legacy_drain() as (root, app, stage, backup):
+                if case in ['DATABASE_CHANGED', 'database-validation.json', 'DATABASE_VALIDATION_FAILED', 'schema-backup-path', 'displaced']:
+                    write(stage / case, 'unexpected')
+                elif case == 'database': (backup / 'database').mkdir()
+                elif case == 'control': write(stage / 'control/rollback.sh', '# tampered')
+                elif case == 'backup': write(backup / 'laravel/app/version', 'tampered')
+                elif case == 'history':
+                    with (stage / 'worker.log').open('a') as log: log.write('Delivery phase: migrating_database (running).\n')
+                else:
+                    data = json.loads((stage / 'status.json').read_text())
+                    if case == 'result': data['result'] = 'running'
+                    elif case == 'exit': data['exit_code'] = 0
+                    elif case == 'identity': data['sha'] = 'b' * 40
+                    write(stage / 'status.json', json.dumps(data))
+                result, report = diagnostic(root)
+                self.assertNotEqual(report['verdict'], 'GO', result.stdout)
+
+    def test_schema_phases_are_observable_but_unresolved_releases_still_block(self):
+        for phase in ['writer_drain', 'database_backup', 'database_restore_validation', 'migrating_database', 'database_verified']:
+            with self.subTest(phase=phase), server() as (root, _, _, stage):
+                record(stage, 'running', phase)
+                result, report = diagnostic(root)
+                self.assertEqual(report['releases'][0]['phase'], phase)
+                self.assertIn('PREVIOUS_JOURNAL_UNRESOLVED', report['reasons'])
+                self.assertNotEqual(report['verdict'], 'GO')
+
     def test_missing_history_and_unverified_tools_are_unknown(self):
         with server() as (root, _, _, stage):
             record(stage)

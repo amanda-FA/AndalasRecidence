@@ -21,6 +21,21 @@ class SchemaReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout.strip()
 
+    def test_pre_migration_rollback_records_canonical_terminal_phase(self):
+        for rollback_status, expected in [(0, 'rolled_back recovered'), (1, 'rollback_failed manual_recovery_required')]:
+            with self.subTest(rollback_status=rollback_status), tempfile.TemporaryDirectory() as folder:
+                script = r'''source "$SOURCE/deploy.sh"
+set +e
+STAGE=$CASE; SCHEMA_ACTIVE=true; MAINTENANCE_STARTED=true; LIVE_STARTED=false
+rollback_release() { return "$ROLLBACK_STATUS"; }
+journal() { printf '%s %s' "$1" "$PHASE" > "$CASE/journal"; }
+false
+recover_on_exit
+'''
+                result = subprocess.run(['bash', '-c', script], env=os.environ | {'SOURCE': str(SCRIPTS), 'CASE': folder, 'ROLLBACK_STATUS': str(rollback_status)}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual((Path(folder) / 'journal').read_text(), expected)
+
     def test_exact_plan_validates_and_rejects_tampering_stale_or_missing_evidence(self):
         source = (SCRIPTS / 'migration_plan.php').read_text()
         pairs = re.findall(r"'(2026_[^']+)' => '([a-f0-9]{64})'", source)
