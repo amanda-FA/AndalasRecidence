@@ -42,9 +42,15 @@ function delivery_snapshot(PDO $pdo): array
     } finally { $pdo->rollBack(); }
 }
 
+function delivery_same_table_names(array $expected, array $actual): bool
+{
+    // MariaDB ORDER BY can collate names differently from PHP ksort.
+    return count($expected) === count($actual) && array_diff_key($expected, $actual) === [];
+}
+
 function delivery_snapshot_matches(array $expected, array $actual): bool
 {
-    if (array_keys($expected) !== array_keys($actual)) return false;
+    if (!delivery_same_table_names($expected, $actual)) return false;
     foreach ($expected as $name => $table) {
         if (delivery_canonical_schema($table['create']) !== delivery_canonical_schema($actual[$name]['create'])
             || delivery_rows_hash($table['rows']) !== delivery_rows_hash($actual[$name]['rows'])) return false;
