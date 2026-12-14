@@ -45,11 +45,12 @@ run_recovery_operation() {
     # SSH waits for the supervised job; nohup also protects recovery if the
     # observing connection disappears. Raw recovery output remains private.
     if timeout --signal=TERM --kill-after=5s 2450s "${SSH[@]}" "$DEST" \
-        "bash -s -- '$DEPLOY_PATH' '$control_id' '$RECOVERY_TARGET' '$target_sha' '$target_release' '$WEB_PHP_VERSION' '$ACCOUNT_FREE_BYTES' '$ACCOUNT_FREE_INODES' '$ACCOUNT_QUOTA_CHECKED_AT'" <<'RECOVERY_BASH'
+        "bash -s -- '$DEPLOY_PATH' '$control_id' '$RECOVERY_TARGET' '$target_sha' '$target_release' '$WEB_PHP_VERSION' '$ACCOUNT_FREE_BYTES' '$ACCOUNT_FREE_INODES' '$ACCOUNT_QUOTA_CHECKED_AT' '${SCHEMA_RECOVERY_PLAN:-none}' '${SCHEMA_RECOVERY_WRITERS_CONFIRMED:-false}' '${SCHEMA_RECOVERY_WRITERS_AT:-0}'" <<'RECOVERY_BASH'
 set -Eeuo pipefail
 base=$1; control=$base/.delivery/recovery-control/$2; stage=$base/.delivery/staging/$3
 [[ -d $stage && ! -L $stage && ! -L $control && ! -L $control/supervisor.pid && ! -L $control/recovery.log ]]
 export RECOVERY_ACCOUNT_FREE_BYTES=$7 RECOVERY_ACCOUNT_FREE_INODES=$8 RECOVERY_QUOTA_CHECKED_AT=$9
+export SCHEMA_RECOVERY_PLAN=${10} SCHEMA_RECOVERY_WRITERS_CONFIRMED=${11} SCHEMA_RECOVERY_WRITERS_AT=${12}
 nohup timeout --signal=TERM --kill-after=600s 1800s bash "$control/deploy.sh" --recover "$base" "$4" "$5" "$6" > "$control/recovery.log" 2>&1 < /dev/null &
 supervisor=$!
 printf '%s\n' "$supervisor" > "$control/supervisor.pid"

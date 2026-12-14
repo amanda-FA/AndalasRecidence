@@ -7,7 +7,24 @@ rollback_release() {
     # Health may fail AFTER up. Restore maintenance BEFORE restoring any unit.
     ensure_maintenance || return 1
     verify_backup || return 1
+    if [[ -d $BACKUP/database ]]; then
+        [[ ${SCHEMA_ACTIVE:-false} == true && ! -e $STAGE/DATABASE_PUBLISHED ]] || return 1
+    fi
     [[ -f $BACKUP/COMPLETE ]] || return 1
+    if [[ ${SCHEMA_ACTIVE:-false} == true && ${LIVE_STARTED:-false} != true && ! -e $STAGE/DATABASE_CHANGED ]]; then
+        [[ $(protected_fingerprint) == "$(cat -- "$BACKUP/protected.sha256")" ]] || return 1
+        for unit in "${UNITS[@]}"; do diff -qr -- "$BACKUP/laravel/$unit" "$APP/$unit" > /dev/null || return 1; done
+    METADATA_B64=$("$PHP_BIN" -r '
+        $m=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);
+        $m["migration_hashes"]=[];
+        unset($m["database_plan"]);
+        foreach(glob($argv[2]."/database/migrations/*.php") as $p) $m["migration_hashes"][pathinfo($p,PATHINFO_FILENAME)]=hash_file("sha256",$p);
+        echo base64_encode(json_encode($m,JSON_THROW_ON_ERROR));' "$BACKUP/target.json" "$APP") || return 1
+        schema_health_in_maintenance || return 1
+        schema_publish || return 1
+        health_check || { ensure_maintenance; return 1; }
+        return 0
+    fi
     recovery=$(mktemp -d "$STAGE/recovery.XXXXXXXX") || return 1
     failed=$(mktemp -d "$STAGE/failed.XXXXXXXX") || return 1
     mkdir -p -- "$recovery/laravel" "$failed/laravel" || return 1
@@ -45,15 +62,24 @@ rollback_release() {
         fi
     done
     [[ $(protected_fingerprint) == "$(cat -- "$BACKUP/protected.sha256")" ]] || return 1
+    if [[ ${SCHEMA_ACTIVE:-false} == true && -e $STAGE/DATABASE_CHANGED ]]; then
+        schema_command restore || return 1
+    fi
     # Use the restored release's migration inventory for its read-only health probe.
     METADATA_B64=$("$PHP_BIN" -r '
         $m=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR);
         $m["migration_hashes"]=[];
+        unset($m["database_plan"]);
         foreach(glob($argv[2]."/database/migrations/*.php") as $p) $m["migration_hashes"][pathinfo($p,PATHINFO_FILENAME)]=hash_file("sha256",$p);
         echo base64_encode(json_encode($m,JSON_THROW_ON_ERROR));' "$BACKUP/target.json" "$APP") || return 1
     cache_release || return 1
     read_only_probe health || return 1
-    (cd -- "$APP" && "$PHP_BIN" artisan up --no-interaction) || return 1
+    if [[ ${SCHEMA_ACTIVE:-false} == true ]]; then
+        schema_health_in_maintenance || return 1
+        schema_publish || return 1
+    else
+        (cd -- "$APP" && "$PHP_BIN" artisan up --no-interaction) || return 1
+    fi
     if ! health_check; then
         ensure_maintenance || return 1
         return 1

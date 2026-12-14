@@ -89,8 +89,23 @@ try {
         $pdo->rollBack();
     }
     $pending = array_values(array_diff(array_keys($metadata['migration_hashes']), $applied));
-    if ($pending) {
-        throw new RuntimeException('Pending migrations require separate approval: '.implode(', ', $pending));
+    if ($pending || (in_array($mode, ['inspect','estimate'], true) && isset($metadata['database_plan']))) {
+        $approved = [];
+        if (in_array($mode, ['inspect','estimate'], true) && isset($metadata['database_plan'])) {
+            if (is_file(__DIR__.'/migration_plan.php')) require_once __DIR__.'/migration_plan.php';
+            elseif (getenv('DELIVERY_PLAN_PHP')) eval('?>'.base64_decode(getenv('DELIVERY_PLAN_PHP'), true));
+            else throw new RuntimeException('Trusted migration plan validator unavailable.');
+            $approved = array_keys(delivery_schema_plan($metadata));
+            if (!str_starts_with($pdo->query('SELECT VERSION()')->fetchColumn(), '12.3.4-MariaDB')
+                || !is_executable('/usr/bin/mariadb') || !is_executable('/usr/bin/mariadb-dump')
+                || !function_exists('posix_geteuid') || !is_readable('/proc/self/stat')) {
+                throw new RuntimeException('Reviewed MariaDB utilities/process visibility unavailable.');
+            }
+        }
+        sort($approved); $actualPending = $pending; sort($actualPending);
+        if (!$approved || $actualPending !== $approved) {
+            throw new RuntimeException('Pending migrations require separate approval: '.implode(', ', $pending));
+        }
     }
     foreach (glob($root.'/database/migrations/*.php') as $file) {
         $name = pathinfo($file, PATHINFO_FILENAME);
@@ -98,6 +113,11 @@ try {
             || ! hash_equals($metadata['migration_hashes'][$name], hash_file('sha256', $file))) {
             throw new RuntimeException('Existing migration was changed or removed; separate approval required: '.$name);
         }
+    }
+    if ($mode === 'estimate') {
+        $bytes = (int)$pdo->query('SELECT COALESCE(SUM(DATA_LENGTH+INDEX_LENGTH),0) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')->fetchColumn();
+        echo (8 * $bytes + 67108864).PHP_EOL;
+        exit;
     }
     if ($mode === 'health') {
         $app = require $root.'/bootstrap/app.php';
@@ -123,7 +143,7 @@ try {
             $connection->rollBack();
         }
     }
-    echo 'Verified PHP '.$actualPhp.', read-only database connectivity and no pending/changed migrations.'.PHP_EOL;
+    echo 'Verified PHP '.$actualPhp.', read-only database connectivity and reviewed migration inventory.'.PHP_EOL;
     if ($session === 'database') {
         echo "Database session driver retained. Default /up checks do not invoke web/session middleware.\n";
     }

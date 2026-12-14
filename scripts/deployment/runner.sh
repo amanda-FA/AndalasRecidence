@@ -14,8 +14,20 @@ OPERATION=${OPERATION:-delivery}
 if [[ $OPERATION == delivery ]]; then [[ ${CI_RUN_ID:-} =~ ^[0-9]+$ ]] || fail 'Missing verified CI identity.'; fi
 [[ ${GITHUB_RUN_ID:-} =~ ^[0-9]+$ && ${GITHUB_RUN_ATTEMPT:-} =~ ^[0-9]+$ ]] || fail 'Missing workflow run identity.'
 [[ ${DRY_RUN:-} == true || ${DRY_RUN:-} == false ]] || fail 'dry_run must be explicitly true or false.'
+SCHEMA_RECOVERY_PLAN=${SCHEMA_RECOVERY_PLAN:-none}
+SCHEMA_RECOVERY_WRITERS_CONFIRMED=${SCHEMA_RECOVERY_WRITERS_CONFIRMED:-false}
+SCHEMA_RECOVERY_WRITERS_AT=${SCHEMA_RECOVERY_WRITERS_AT:-0}
+[[ $SCHEMA_RECOVERY_PLAN == none || $SCHEMA_RECOVERY_PLAN == housing-20261214 ]] || fail 'Invalid schema release plan.'
+if [[ $OPERATION == recovery && $SCHEMA_RECOVERY_PLAN != none ]]; then
+    [[ $SCHEMA_RECOVERY_WRITERS_CONFIRMED == true && $SCHEMA_RECOVERY_WRITERS_AT =~ ^[0-9]{10}$ ]] || fail 'Fresh writer evidence required for database recovery.'
+    schema_age=$(($(date -u +%s) - SCHEMA_RECOVERY_WRITERS_AT))
+    [[ $schema_age -ge 0 && $schema_age -le 900 ]] || fail 'Recovery writer confirmation expired.'
+fi
 CHECK_SESSION_PAGES=${CHECK_SESSION_PAGES:-false}
 [[ $CHECK_SESSION_PAGES == true || $CHECK_SESSION_PAGES == false ]] || fail 'Invalid optional HTTP session-check flag.'
+if [[ $SCHEMA_RECOVERY_PLAN != none ]]; then
+    [[ $CHECK_SESSION_PAGES == false ]] || fail 'Schema operations require stateless health checks.'
+fi
 if [[ $OPERATION == diagnostics ]]; then
     [[ $DRY_RUN == true && $CHECK_SESSION_PAGES == false ]] || fail 'Diagnostics requires dry_run=true and stateless checks.'
 elif [[ $OPERATION == recovery ]]; then
@@ -94,6 +106,7 @@ read_only_probe() {
     "$PHP_BIN" -r 'eval("?>".base64_decode(getenv("DELIVERY_PROBE_PHP"), true));' "$BASE" "$METADATA_B64" "$WEB_PHP_VERSION" "${1:-inspect}"
 }
 DELIVERY_BASH
+    printf '\nexport DELIVERY_PLAN_PHP=%s\n' "$(base64 -w0 -- "$SCRIPT_DIR/migration_plan.php")"
     cat -- "$SCRIPT_DIR/preflight.sh"
     printf '\npreflight "$@"\n'
 }
@@ -132,5 +145,6 @@ python3 "$SCRIPT_DIR/ci_gate.py" --run-id "$CI_RUN_ID"
 LAUNCH_REQUESTED=true
 timeout --signal=TERM --kill-after=5s 45s "${SSH[@]}" "$DEST" "bash '$REMOTE_STAGE/control/deploy.sh' --launch $ARGS"
 # shellcheck source=monitor.sh
+source "$SCRIPT_DIR/schema_verify.sh"
 source "$SCRIPT_DIR/monitor.sh"
 monitor_delivery

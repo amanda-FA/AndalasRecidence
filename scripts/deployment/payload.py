@@ -9,6 +9,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -118,6 +119,17 @@ def build_payload(workspace, artifact, destination, sha):
                 "required_extensions": sorted(extensions | {"pdo_mysql"}),
                 "midtrans_config_hash": hashlib.sha256((app / "config/midtrans.php").read_bytes()).hexdigest(),
                 "files_digest": hashlib.sha256(checksums.encode("utf-8")).hexdigest()}
+    database_plan = os.environ.get("DELIVERY_DATABASE_PLAN", "none")
+    if database_plan != "none":
+        approved = {'2026_12_13_000002_remove_period_category_json': '5eba0665eb47825a5967833066e18789998514eeac519c4b69523eca40a131c5', '2026_12_14_000001_remove_registration_room_allocation': '6e66a5cf9b30b957e23b7e819cc6c5fe22a350f6ba2478dd3ae4fe0bcbeae859', '2026_12_14_000002_separate_housing_plans_and_handover': '3a2403db8e30a94ce9ed7fb30099d5dc34dc70fbf7ca4415f3c836875c10c680', '2026_12_14_000003_add_housing_unit_snapshot': '74a5dd62ddaafb4115db39b14c750be3799e9f05ba1a61ab1028742d091eb4f8', '2026_12_14_000004_separate_facility_types_and_inventory': '5796a8cb9fd7450ad0df302767d648bfca5766b37a6ed4db5656d6be2ff3736e', '2026_12_14_000005_remove_room_type_price': '3f560adcc5b5faeccf2ef74f8a2a437f5bf3bdd1dd6ad9afdbebd199325c7d9c'}
+        checked = os.environ.get("DELIVERY_WRITERS_CHECKED_AT", "")
+        if (database_plan != "housing-20261214" or os.environ.get("DELIVERY_WRITERS_CONFIRMED") != "true"
+                or not re.fullmatch(r"[0-9]{10}", checked) or not 0 <= time.time() - int(checked) <= 900
+                or any(migration_hashes.get(k) != v for k, v in approved.items())):
+            raise ValueError("Exact migration plan and fresh writer confirmation required")
+        metadata["database_plan"] = {"id": database_plan, "migration_hashes": approved,
+            "writers_confirmed": True, "writers_checked_at": int(checked),
+            "web_max_execution_time": 300, "web_max_input_time": 240}
     (destination / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
     print(f"Release assembled: {len(files)} managed files, {total} bytes; no environment or uploads.")
 

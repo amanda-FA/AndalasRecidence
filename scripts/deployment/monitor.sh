@@ -20,6 +20,9 @@ monitor_delivery() {
                 last_phase=$phase
                 heartbeat=$SECONDS
             fi
+            if [[ $result == running && $phase == database_restore_validation ]]; then
+                validate_schema_backup || return 1
+            fi
             case "$result" in
                 succeeded)
                     [[ $phase == complete ]] || { fail 'Inconsistent success journal; inspect the server without relaunching.'; return 1; }

@@ -1,0 +1,159 @@
+"""Schema release regressions: no hosting, credentials, or application data."""
+import base64
+import json
+import re
+import subprocess
+import time
+import tempfile
+import os
+import unittest
+from pathlib import Path
+from test_delivery import SCRIPTS
+
+
+class SchemaReleaseTests(unittest.TestCase):
+    def php(self, code, *args):
+        return subprocess.run(['php', '-r', code, *map(str, args)], capture_output=True, text=True)
+
+    def library(self, name, body):
+        result = self.php('require $argv[1]; '+body, SCRIPTS / name)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout.strip()
+
+    def test_exact_plan_validates_and_rejects_tampering_stale_or_missing_evidence(self):
+        source = (SCRIPTS / 'migration_plan.php').read_text()
+        pairs = re.findall(r"'(2026_[^']+)' => '([a-f0-9]{64})'", source)
+        self.assertEqual(len(pairs), 6)
+        hashes = dict(pairs)
+        now = int(time.time())
+        plan = {'id':'housing-20261214','migration_hashes':hashes,'writers_confirmed':True,
+                'writers_checked_at':now,'web_max_execution_time':300,'web_max_input_time':240}
+        metadata = {'database_plan':plan,'migration_hashes':hashes}
+        script = 'require $argv[1];try{$x=delivery_schema_plan(json_decode(base64_decode($argv[2]),true),(int)$argv[3]);echo count($x);}catch(Throwable){exit(7);}'
+        def run(m):
+            return self.php(script, SCRIPTS / 'migration_plan.php', base64.b64encode(json.dumps(m).encode()).decode(), now)
+        self.assertEqual(run(metadata).stdout, '6')
+        for key, value in [('writers_confirmed',False),('writers_checked_at',now-901),
+                           ('writers_checked_at',now+1),('web_max_execution_time',0),
+                           ('web_max_input_time',241),('id','arbitrary-sql')]:
+            with self.subTest(key=key,value=value):
+                m=json.loads(json.dumps(metadata));m['database_plan'][key]=value
+                self.assertEqual(run(m).returncode,7)
+        for target in ('migration_hashes','database_plan'):
+            m=json.loads(json.dumps(metadata))
+            if target=='migration_hashes':m[target][pairs[0][0]]='0'*64
+            else:m[target]['migration_hashes'][pairs[0][0]]='0'*64
+            self.assertEqual(run(m).returncode,7)
+
+    def test_ordinary_release_has_no_schema_plan(self):
+        self.assertEqual(self.library('migration_plan.php', 'echo count(delivery_schema_plan([]));'), '0')
+
+    def test_elapsed_time_or_idle_pid_without_challenge_is_not_drain_proof(self):
+        self.assertEqual(self.library('writer_drain.php', '$x=[123=>["ticks"=>"42","state"=>"S"]];echo delivery_drained($x,$x,[])?"unsafe":"blocked";'), 'blocked')
+
+    def test_single_thread_worker_acknowledgement_proves_preceding_request_ended(self):
+        self.assertEqual(self.library('writer_drain.php', '$x=[123=>["ticks"=>"42","state"=>"S"]];echo delivery_drained($x,$x,[123])?"ok":"bad";'), 'ok')
+
+    def test_partial_or_other_pid_acknowledgements_do_not_prove_completion(self):
+        self.assertEqual(self.library('writer_drain.php', '$x=[123=>["ticks"=>"42","state"=>"S"],124=>["ticks"=>"43","state"=>"S"]];echo delivery_drained($x,$x,[123,999])?"unsafe":"blocked";'), 'blocked')
+
+    def test_exited_reused_or_zombie_process_cannot_continue_its_old_request(self):
+        for current in ('[]','[123=>["ticks"=>"99","state"=>"S"]]','[123=>["ticks"=>"42","state"=>"Z"]]'):
+            with self.subTest(current=current):
+                self.assertEqual(self.library('writer_drain.php', '$x=[123=>["ticks"=>"42","state"=>"S"]];echo delivery_drained($x,'+current+',[])?"ok":"bad";'), 'ok')
+
+    def test_snapshot_hash_preserves_null_numeric_string_and_money(self):
+        self.assertEqual(self.library('schema_data.php', '$a=[["id"=>1,"amount"=>"100.00","exit"=>null]];$b=[["exit"=>null,"amount"=>"100.00","id"=>1]];echo delivery_rows_hash($a)===delivery_rows_hash($b)?"same":"bad";'), 'same')
+        self.assertEqual(self.library('schema_data.php', '$a=[["amount"=>"100.00"]];$b=[["amount"=>"100.01"]];echo delivery_rows_hash($a)!==delivery_rows_hash($b)?"different":"bad";'), 'different')
+
+    def test_index_order_is_not_reported_as_data_or_schema_loss(self):
+        self.assertEqual(self.library('schema_data.php', '$a="CREATE TABLE t (\n id int,\n KEY a (id),\n KEY b (id)\n)";$b="CREATE TABLE t (\n id int,\n KEY b (id),\n KEY a (id)\n)";echo delivery_canonical_schema($a)===delivery_canonical_schema($b)?"same":"bad";'), 'same')
+
+    def drift(self, current, resuming=False):
+        code='$b=["p"=>["create"=>"CREATE TABLE p (PRIMARY KEY (`id`))","rows"=>[["id"=>1,"amount"=>"100.00","key"=>null]]]];$e=["p"=>[["id"=>1,"amount"=>"100.00","key"=>"PIC"]]];echo delivery_restore_safe($b,$e,'+current+','+('true' if resuming else 'false')+')?"safe":"blocked";'
+        return self.library('schema_data.php', code)
+
+    def test_new_transaction_or_changed_payment_prevents_snapshot_restore(self):
+        for rows in ('[["id"=>1,"amount"=>"100.01","key"=>null]]',
+                     '[["id"=>1,"amount"=>"100.00","key"=>null],["id"=>2,"amount"=>"200.00","key"=>null]]',
+                     '[["id"=>1,"amount"=>"100.00","key"=>"UNEXPLAINED"]]'):
+            with self.subTest(rows=rows):
+                self.assertEqual(self.drift('["p"=>["create"=>"CREATE TABLE p (PRIMARY KEY (`id`))","rows"=>'+rows+']]'),'blocked')
+
+    def test_missing_original_row_or_table_blocks_first_restore(self):
+        self.assertEqual(self.drift('[]'),'blocked')
+        self.assertEqual(self.drift('["p"=>["create"=>"CREATE TABLE p (PRIMARY KEY (`id`))","rows"=>[]]]'),'blocked')
+
+    def test_approved_transform_and_interrupted_restore_can_recover(self):
+        self.assertEqual(self.drift('["p"=>["create"=>"CREATE TABLE p (PRIMARY KEY (`id`))","rows"=>[["id"=>1,"amount"=>"100.00","key"=>"PIC"]]]]'),'safe')
+        self.assertEqual(self.drift('[]', True),'safe')
+
+    def test_database_restore_is_never_automatic_after_publication(self):
+        release=(SCRIPTS/'schema_release.php').read_text()
+        self.assertLess(release.index("if (file_exists($stage.'/DATABASE_PUBLISHED'))"),release.index("$pdo->exec('SET FOREIGN_KEY_CHECKS=0')"))
+        worker=(SCRIPTS/'deploy.sh').read_text()
+        self.assertLess(worker.index('if [[ $SCHEMA_ACTIVE == true && -e $STAGE/DATABASE_PUBLISHED ]]'),worker.index('elif [[ $LIVE_STARTED == true ]]'))
+
+    def test_schema_mutation_is_after_backup_restore_verification_and_before_activation(self):
+        worker=(SCRIPTS/'deploy.sh').read_text();body=worker[worker.index('deployment_main()'):worker.index('launch_worker()')]
+        self.assertLess(body.index('make_backup'),body.index('ensure_maintenance'))
+        self.assertLess(body.index('schema_drain'),body.index('schema_capture_and_migrate'))
+        self.assertLess(body.index('schema_capture_and_migrate'),body.index('activate_release'))
+        self.assertLess(body.index('schema_health_in_maintenance'),body.index('schema_publish'))
+        lifecycle=(SCRIPTS/'schema.sh').read_text()
+        self.assertLess(lifecycle.index('schema_command capture'),lifecycle.index('RESTORE_VERIFIED.json'))
+        self.assertLess(lifecycle.index('RESTORE_VERIFIED.json'),lifecycle.index('schema_command migrate'))
+
+    def test_credentials_and_env_are_not_rotated_or_uploaded_by_schema_mode(self):
+        for name in ('schema.sh','schema_release.php','schema_verify.sh','writer_drain.php'):
+            text=(SCRIPTS/name).read_text()
+            for forbidden in ('SET PASSWORD','ALTER USER','CREATE USER','GRANT ALL','--insecure'):
+                self.assertNotIn(forbidden,text)
+        self.assertIn('snapshot_sha256',(SCRIPTS/'schema_release.php').read_text())
+        self.assertIn('DATABASE_PUBLISHED',(SCRIPTS/'diagnostics.php').read_text())
+
+    def test_validator_is_digest_pinned_and_no_backup_is_a_workflow_artifact(self):
+        text=(SCRIPTS/'schema_verify.sh').read_text()
+        self.assertIn('mariadb@sha256:c4186ae3f2e420e9e378fdea6b641a17f353174bfc2f13317bb8c2adcc3164e5',text)
+        self.assertIn('verify-restored',text)
+        workflow=(SCRIPTS.parents[1]/'.github/workflows/deploy.yml').read_text()
+        self.assertNotIn('upload-artifact',workflow)
+        self.assertIn('workflow_dispatch:',workflow)
+        self.assertNotIn('  push:',workflow)
+
+    def schema_flow(self, bad_receipt=False, migration_failure=False):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder); (root/'database').mkdir()
+            digest={'sql_sha256':'a'*64,'snapshot_sha256':'b'*64}
+            (root/'database/digest.json').write_text(json.dumps(digest))
+            if bad_receipt: digest['sql_sha256']='c'*64
+            (root/'database-validation.json').write_text(json.dumps(digest))
+            script=r'''
+set -u
+source "$SOURCE/schema.sh"
+STAGE=$CASE; BACKUP=$CASE; PHP_BIN=php; LIVE_STARTED=false
+progress() { :; }
+schema_seal_backup() { return 0; }
+schema_command() { printf '%s\n' "$1" >> "$CASE/commands"; if [[ $1 == migrate && $MIGRATE_FAIL == yes ]]; then return 9; fi; }
+if schema_capture_and_migrate; then result=0; else result=$?; fi
+printf '%s %s' "$result" "$LIVE_STARTED"
+'''
+            result=subprocess.run(['bash','-c',script],env=os.environ|{'SOURCE':str(SCRIPTS),'CASE':str(root),'MIGRATE_FAIL':'yes' if migration_failure else 'no'},capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            commands=(root/'commands').read_text().splitlines()
+            return result.stdout,commands
+
+    def test_valid_restore_receipt_is_required_before_schema_commands(self):
+        result,commands=self.schema_flow()
+        self.assertEqual(result,'0 true')
+        self.assertEqual(commands,['capture','writers','migrate'])
+
+    def test_mismatched_restore_receipt_never_starts_migration(self):
+        result,commands=self.schema_flow(bad_receipt=True)
+        self.assertEqual(result,'1 false')
+        self.assertEqual(commands,['capture'])
+
+    def test_failed_migration_marks_live_mutation_for_coordinated_rollback(self):
+        result,commands=self.schema_flow(migration_failure=True)
+        self.assertEqual(result,'1 true')
+        self.assertEqual(commands,['capture','writers','migrate'])
