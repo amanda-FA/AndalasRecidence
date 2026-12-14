@@ -191,23 +191,48 @@ printf '%s %s' "$result" "$LIVE_STARTED"
         self.assertIn("printf '/up\\n/build/manifest.json",source)
 
     def test_bare_idle_lsphp_is_not_exempt_without_verified_parent_proof(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true]];echo delivery_drained($x,$x,[])?"unsafe":"blocked";'),'blocked')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true,"ppid"=>1]];echo delivery_drained($x,$x,[])?"unsafe":"blocked";'),'blocked')
 
     def test_verified_native_parent_does_not_need_to_serve_requests(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true]];echo delivery_drained($x,$x,[],[123=>true])?"ok":"bad";'),'ok')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true,"ppid"=>1]];echo delivery_drained($x,$x,[],[123=>[125=>true]])?"ok":"bad";'),'ok')
 
     def test_parent_proof_never_exempts_an_unacknowledged_old_child(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true],124=>["ticks"=>"43","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>true])?"unsafe":"blocked";'),'blocked')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true,"ppid"=>1],124=>["ticks"=>"43","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>[125=>true]])?"unsafe":"blocked";'),'blocked')
 
     def test_parent_header_cannot_exempt_unknown_or_request_worker_role(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>true])?"unsafe":"blocked";'),'blocked')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>[125=>true]])?"unsafe":"blocked";'),'blocked')
 
     def test_native_manager_requires_complete_processgroup_identity(self):
         code='$x=["ppid"=>1,"pid"=>123,"sid"=>123,"threads"=>1,"args"=>"lsphp","exe"=>"/opt/alt/php83/usr/bin/lsphp","cwd"=>"/opt/alt/php83/usr/bin","children"=>"180"];'
         self.assertEqual(self.library('writer_drain.php',code+'echo delivery_lsapi_manager($x)?"ok":"bad";'),'ok')
-        for mutation in ('$x["children"]="1";','$x["ppid"]=999;','$x["threads"]=2;','$x["args"]="lsphp:index.php";','$x["cwd"]="/home/site";','$x["exe"]="/tmp/lsphp";'):
+        for mutation in ('$x["children"]="1";','$x["sid"]=999;','$x["threads"]=2;','$x["args"]="lsphp:index.php";','$x["cwd"]="/home/site";','$x["exe"]="/tmp/lsphp";'):
             with self.subTest(mutation=mutation):
                 self.assertEqual(self.library('writer_drain.php',code+mutation+'echo delivery_lsapi_manager($x)?"unsafe":"blocked";'),'blocked')
+
+    def test_manager_with_hidden_upstream_requires_live_nonce_proven_child(self):
+        setup = r'''$binary = "/opt/alt/php83/usr/bin/lsphp";
+            $parent = ["ticks" => "42", "state" => "S", "manager" => true,
+                "ppid" => 70, "upstream_hidden" => true, "exe" => $binary];
+            $child = ["ticks" => "50", "state" => "S", "manager" => false,
+                "ppid" => 123, "exe" => $binary];
+            $initial = [123 => $parent];
+            $current = [123 => $parent, 125 => $child];
+            $proofs = [123 => [125 => true]];'''
+        verify = 'echo delivery_drained($initial, $current, [], $proofs) ? "drained" : "blocked";'
+        self.assertEqual(self.library('writer_drain.php', setup + verify), 'drained')
+        rejected = {
+            'visible upstream': '$current[123]["upstream_hidden"] = false;',
+            'missing child': 'unset($current[125]);',
+            'nonce received by other worker': '$proofs = [123 => [126 => true]];',
+            'child is unrelated': '$current[125]["ppid"] = 124;',
+            'child uses other executable': '$current[125]["exe"] = "/bin/php";',
+            'child predates manager': '$current[125]["ticks"] = "41";',
+            'child is zombie': '$current[125]["state"] = "Z";',
+            'unacknowledged old child': '$initial[126] = $current[126] = $child;',
+        }
+        for case, mutation in rejected.items():
+            with self.subTest(case=case):
+                self.assertEqual(self.library('writer_drain.php', setup + mutation + verify), 'blocked')
 
     def test_parent_receipt_requires_real_503_correct_nonce_lsapi_and_distinct_parent(self):
         source=(SCRIPTS/'schema.sh').read_text()
@@ -220,4 +245,4 @@ printf '%s %s' "$result" "$LIVE_STARTED"
                     (root/f'drain-proof/status-{i}').write_text(status)
                     (root/f'drain-proof/header-{i}').write_text(f'HTTP/1.1 {status}\r\nX-Delivery-Proof: {nonce}\r\nX-Delivery-Worker: 101\r\nX-Delivery-Parent: {parent}\r\nX-Delivery-SAPI: {sapi}\r\n')
                 result=self.php(code,root);self.assertEqual(result.returncode,0,result.stderr)
-                self.assertEqual(bool(json.loads((root/'writer-parents.json').read_text())),expected)
+                self.assertEqual(json.loads((root/'writer-parents.json').read_text()), {str(parent): {'101': True}} if expected else [])
