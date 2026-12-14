@@ -4,7 +4,7 @@
 // All public output is constructed from enums/numbers/validated release IDs.
 final class DeliveryDiagnostics
 {
-    private const PHASES = ['starting', 'acquiring_lock', 'lock_acquired', 'previous_release_check', 'worker_preflight', 'preflight_verified', 'backing_up', 'backup_verified', 'maintenance', 'activating', 'rebuilding_cache', 'health_check', 'complete', 'rolling_back', 'recovered', 'manual_recovery', 'manual_recovery_required', 'manual_recovery_interrupted'];
+    private const PHASES = ['starting', 'acquiring_lock', 'lock_acquired', 'previous_release_check', 'worker_preflight', 'preflight_verified', 'backing_up', 'backup_verified', 'maintenance', 'writer_drain', 'database_backup', 'database_restore_validation', 'migrating_database', 'database_verified', 'activating', 'rebuilding_cache', 'health_check', 'complete', 'rolling_back', 'recovered', 'manual_recovery', 'manual_recovery_required', 'manual_recovery_interrupted'];
     private const EARLY = ['starting', 'acquiring_lock', 'lock_acquired', 'previous_release_check', 'worker_preflight', 'preflight_verified', 'backing_up', 'backup_verified'];
     private array $report = ['verdict' => 'GO', 'reasons' => [], 'processes' => [], 'releases' => [], 'recovery_readiness' => 'NOT_REQUESTED'];
     private array $processes = [];
@@ -161,6 +161,34 @@ final class DeliveryDiagnostics
         return array_values(array_unique($history));
     }
 
+    private function legacyDrainRollback(string $stage, array $s, string $backup, array $history): bool
+    {
+        // One historical producer recorded its successful pre-migration rollback
+        // under writer_drain. Preserve that journal; recognize only its exact,
+        // independently checked control revision and absence of mutation evidence.
+        if (basename($stage) !== '7c71850308fa744ae809f02bca96027727d4e974-49276725948-1'
+            || $s['result'] !== 'rolled_back' || $s['phase'] !== 'writer_drain'
+            || ($s['exit_code'] ?? null) !== 1 || $backup !== 'VERIFIED') { return false; }
+        try {
+            foreach (['deploy.sh' => 'e72104ad9da3d89ccaaaae889f3c9961504ff6f921a0d61022526d9be8ae164f',
+                      'rollback.sh' => '9fdc5b2eedcfc9b7b8055ffe6e4a2b566d15df81cbdc6396edea7f4e9f4c370a'] as $file => $digest) {
+                if (! hash_equals($digest, hash_file('sha256', $this->file($stage, 'control/'.$file)))) { return false; }
+            }
+            $meta = $this->json($stage.'/metadata.json');
+            if (($meta['sha'] ?? '') !== $s['sha'] || ($meta['database_plan']['id'] ?? '') !== 'housing-20261214') { return false; }
+            foreach (['DATABASE_CHANGED', 'database-validation.json', 'DATABASE_VALIDATION_FAILED', 'schema-backup-path', 'displaced'] as $name) {
+                if (file_exists($stage.'/'.$name) || is_link($stage.'/'.$name)) { return false; }
+            }
+            if (file_exists($s['backup'].'/database') || is_link($s['backup'].'/database')) { return false; }
+            if ($history !== ['acquiring_lock', 'lock_acquired', 'previous_release_check', 'worker_preflight',
+                'preflight_verified', 'backing_up', 'backup_verified', 'maintenance', 'writer_drain']) { return false; }
+            // This producer writes rolled_back only after backup/live comparisons
+            // and stateless health succeed. DATABASE_PUBLISHED here opens the old
+            // application during rollback; no database capture or migration began.
+            return true;
+        } catch (Throwable) { return false; }
+    }
+
     private function releases(): void
     {
         $root = $this->base.'/.delivery/staging';
@@ -211,7 +239,11 @@ final class DeliveryDiagnostics
                 if ($s['result'] === 'running') { if (! $isTarget) { $this->reason('UNKNOWN', 'PREVIOUS_JOURNAL_UNRESOLVED'); } }
                 elseif ($s['result'] === 'rollback_failed' || ($s['result'] === 'failed' && ! in_array($s['phase'], self::EARLY, true))) { if (! $isTarget) { $this->reason('NO-GO', 'PREVIOUS_RELEASE_REQUIRES_RECOVERY'); } }
                 elseif ($s['result'] === 'succeeded' && $s['phase'] !== 'complete') { $this->reason('UNKNOWN', 'INCONSISTENT_SUCCESS_JOURNAL'); }
-                elseif ($s['result'] === 'rolled_back' && ($s['phase'] !== 'recovered' || $backup !== 'VERIFIED')) { $this->reason('UNKNOWN', 'ROLLBACK_EVIDENCE_UNVERIFIED'); }
+                elseif ($s['result'] === 'rolled_back' && ($s['phase'] !== 'recovered' || $backup !== 'VERIFIED')) {
+                    if ($this->legacyDrainRollback($stage, $s, $backup, $history)) {
+                        $this->report['releases'][array_key_last($this->report['releases'])]['legacy_rollback_evidence'] = 'VERIFIED_PRE_MIGRATION';
+                    } else { $this->reason('UNKNOWN', 'ROLLBACK_EVIDENCE_UNVERIFIED'); }
+                }
                 if (! in_array($s['result'], ['succeeded', 'rolled_back'], true) && (is_dir($stage.'/displaced') || in_array('activating', $history, true))) {
                     if (! $isTarget) { $this->reason('NO-GO', 'POSSIBLE_PARTIAL_ACTIVATION'); }
                 }

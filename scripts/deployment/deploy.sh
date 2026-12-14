@@ -51,7 +51,13 @@ recover_on_exit() {
             printf '%s\n' 'ROLLBACK FAILED. Maintenance is retained. Use the documented --recover command with the verified private backup; do not start another deployment.' >&2
         fi
     elif [[ $MAINTENANCE_STARTED == true && $SCHEMA_ACTIVE == true ]]; then
-        if rollback_release; then journal rolled_back; else PHASE=manual_recovery_required; journal rollback_failed; fi
+        if rollback_release; then
+            PHASE=recovered
+            journal rolled_back
+        else
+            PHASE=manual_recovery_required
+            journal rollback_failed
+        fi
     elif [[ $MAINTENANCE_STARTED == true ]]; then
         if (cd -- "$APP" && "$PHP_BIN" artisan up --no-interaction); then
             journal failed
