@@ -18,7 +18,7 @@
             <h2 class="font-title-md text-primary mb-5">1. Atur Periode Hunian</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div><label for="tanggal_masuk" class="block text-caption-sm mb-2">Tanggal Masuk (Check-in) *</label><input id="tanggal_masuk" name="tanggal_masuk" type="date" value="{{ old('tanggal_masuk',$start) }}" min="{{ today()->toDateString() }}" required class="w-full rounded-xl border border-outline-variant/40 p-3">@error('tanggal_masuk')<p class="text-error text-caption-sm mt-1">{{ $message }}</p>@enderror</div>
-                <div><label for="rencana_keluar" class="block text-caption-sm mb-2">Tanggal Keluar (Check-out) *</label><input id="rencana_keluar" name="rencana_keluar" type="date" value="{{ old('rencana_keluar',$end) }}" required class="w-full rounded-xl border border-outline-variant/40 p-3">@error('rencana_keluar')<p class="text-error text-caption-sm mt-1">{{ $message }}</p>@enderror</div>
+                <div><label for="rencana_keluar" class="block text-caption-sm mb-2">Batas Akhir Hunian *</label><input id="rencana_keluar" name="rencana_keluar" type="date" value="{{ old('rencana_keluar',$end) }}" required class="w-full rounded-xl border border-outline-variant/40 p-3">@error('rencana_keluar')<p class="text-error text-caption-sm mt-1">{{ $message }}</p>@enderror</div>
             </div>
         </section>
         @include('verifikasi-pendaftaran._jadwal-kunci', ['scheduleRecord' => $registration])

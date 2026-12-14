@@ -74,7 +74,7 @@ class PaymentClearanceService
                     'kategori' => $record->client->jenisClient?->jenis, 'gedung' => $record->gedung?->nama_gedung ?? $record->kamar?->gedung?->nama_gedung,
                     'tipe' => $record->tipeKamar?->label, 'kamar' => $record->kamar?->nomor_kamar,
                     'total' => $summary['total'], 'tagihan' => $summary['bills']->pluck('id_pembayaran')->all(),
-                    'tanggal_masuk' => $record->tanggal_masuk?->format('d/m/Y'), 'tanggal_keluar' => $record->rencana_keluar?->format('d/m/Y'),
+                    'tanggal_masuk' => $record->rencana_masuk?->format('d/m/Y'), 'tanggal_keluar' => $record->rencana_keluar?->format('d/m/Y'),
                     'checkout_disetujui' => (bool) $checkout,
                 ];
                 $letter = SuratPembayaran::create(['id_pendaftaran' => $record->id_pendaftaran, 'fingerprint' => $fingerprint,

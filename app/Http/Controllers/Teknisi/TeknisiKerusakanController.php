@@ -282,11 +282,12 @@ class TeknisiKerusakanController extends Controller
         $penugasan = $report->penugasanPerbaikans->firstWhere('aktif', true);
         $riwayats = $report->riwayatPerbaikans ?? collect();
 
-        [$urgensi, $slaJam, $urgensiColor] = self::classifyUrgencyAndSla($report->deskripsi, $fasilitas?->nama_fasilitas);
+        $jenisFasilitas = $fasilitas?->jenisFasilitas?->nama_fasilitas ?? 'Fasilitas Asrama';
+        [$urgensi, $slaJam, $urgensiColor] = self::classifyUrgencyAndSla($report->deskripsi, $jenisFasilitas);
 
         $namaFasilitas = $fasilitas?->nama_fasilitas ?? 'Fasilitas Asrama';
         $kategoriFasilitas = $kamar ? 'Fasilitas Kamar' : 'Fasilitas Bersama';
-        $subkomponen = self::inferSubcomponent($namaFasilitas);
+        $subkomponen = self::inferSubcomponent($jenisFasilitas);
 
         $lokasiGedung = $gedung?->nama_gedung ?? 'Gedung Asrama';
         $lokasiKamar = $kamar ? 'Kamar '.$kamar->nomor_kamar : 'Fasilitas Bersama';
@@ -454,7 +455,7 @@ class TeknisiKerusakanController extends Controller
             'bukti_is_pdf' => $buktiIsPdf,
             'catatan_teknisi' => $catatanTeknisi,
             'alasan_tertunda' => $alasanTertunda,
-            'suku_cadang' => self::inferSpareParts($namaFasilitas, $alasanTertunda, $statusNormalized),
+            'suku_cadang' => self::inferSpareParts($jenisFasilitas, $alasanTertunda, $statusNormalized),
             'linimasa' => $linimasa,
         ];
     }

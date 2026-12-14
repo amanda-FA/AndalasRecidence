@@ -162,7 +162,7 @@ class LaporanKerusakanController extends Controller
                 if (! $placement) {
                     throw ValidationException::withMessages(['id_fasilitas' => 'Laporan baru memerlukan penempatan kamar aktif.']);
                 }
-                $facility = $this->availableFacilities($placement)->whereKey($data['id_fasilitas'])->first();
+                $facility = $this->availableFacilities($placement)->whereKey($data['id_fasilitas'])->lockForUpdate()->first();
                 if (! $facility) {
                     throw ValidationException::withMessages(['id_fasilitas' => 'Pilih fasilitas kamar atau fasilitas bersama di gedung tempat kamu tinggal.']);
                 }

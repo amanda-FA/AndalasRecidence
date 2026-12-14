@@ -62,8 +62,11 @@ class SessionFreshnessTest extends TestCase
         $form = ['nama_fasilitas' => 'Lampu lobi', 'lingkup' => 'gedung'];
         $this->actingAs($user)->withSession(['_token' => $currentToken])
             ->postJson(route('pilihan-fasilitas.store'), $form + ['_token' => str_repeat('c', 40)])->assertStatus(419);
+        $this->assertDatabaseCount('jenis_fasilitas', 0);
         $this->assertDatabaseCount('fasilitas', 0);
         $this->postJson(route('pilihan-fasilitas.store'), $form + ['_token' => $currentToken])->assertCreated();
-        $this->assertDatabaseCount('fasilitas', 1);
+        $this->assertDatabaseCount('jenis_fasilitas', 1);
+        $this->assertDatabaseHas('jenis_fasilitas', ['nama_fasilitas' => 'Lampu lobi', 'lingkup' => 'gedung']);
+        $this->assertDatabaseCount('fasilitas', 0);
     }
 }

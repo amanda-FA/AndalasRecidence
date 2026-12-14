@@ -14,6 +14,41 @@ use Illuminate\Validation\ValidationException;
 
 class CheckoutService
 {
+    public function minimumCheckoutDate(?PenempatanKamar $placement): Carbon
+    {
+        $today = today(config('app.timezone'));
+        // Unknown legacy unit retains the previous H+2 rule, without asserting
+        // that the historical transaction was monthly or annual.
+        return $placement?->pendaftaranHunian?->satuan_hunian === 'hari' ? $today : $today->addDays(2);
+    }
+
+    public function housingNotice(PenempatanKamar $placement): ?array
+    {
+        $checkout = $placement->pengajuanCheckout;
+        if ($checkout) {
+            $message = match (true) {
+                $checkout->isApproved() => 'Verifikasi check-out selesai. Lihat hasil verifikasi dan surat yang tersedia.',
+                $checkout->isRejected() => 'Pengajuan check-out ditolak. Masa hunian telah selesai; hubungi Fasilitator untuk penyelesaian administrasi.',
+                $checkout->status_pengajuan === PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN => 'Masa hunian telah selesai. Administrasi check-out sedang diproses oleh Fasilitator.',
+                default => 'Pengajuan check-out sedang diproses oleh GO. Bed tetap ditempati sampai pemeriksaan selesai.',
+            };
+            return ['message' => $message, 'action' => 'Pantau Check-out', 'overdue' => false];
+        }
+        if ($placement->status_penempatan !== 'aktif' || $placement->tanggal_keluar || ! $placement->batas_akhir_hunian) return null;
+        $days = (int) today(config('app.timezone'))->diffInDays($placement->batas_akhir_hunian->startOfDay(), false);
+        $unit = $placement->pendaftaranHunian->satuan_hunian;
+        $message = match (true) {
+            $days < 0 => 'Masa hunian Anda telah berakhir. Silakan segera menyelesaikan proses check-out.',
+            $days === 0 => $unit === 'hari' ? 'Masa hunian Anda berakhir hari ini. Silakan mengajukan check-out.' : 'Masa hunian Anda berakhir hari ini.',
+            in_array($unit, ['bulan', 'tahun'], true) && $days === 1 => 'Masa hunian Anda akan berakhir besok.',
+            in_array($unit, ['bulan', 'tahun'], true) && $days === 2 => 'Masa hunian Anda akan berakhir dalam 2 hari. Silakan segera mengajukan check-out.',
+            default => null,
+        };
+        if (! $message) return null;
+        $eligible = $this->cekStatusFinansial($placement->pendaftaranHunian->client, $placement)['bebas_tunggakan'];
+        return ['message' => $message, 'action' => $eligible ? 'Ajukan Check-out' : 'Lihat Persyaratan Check-out', 'overdue' => $days < 0];
+    }
+
     public function cekStatusFinansial(Client $client, ?PenempatanKamar $penempatan = null): array
     {
         $record = $penempatan?->pendaftaranHunian ?? $client->pendaftaranHunians()->latest('id_pendaftaran')->first();
@@ -56,15 +91,16 @@ class CheckoutService
         if (! $placement) {
             throw ValidationException::withMessages(['checkout' => 'Hanya penghuni dengan penempatan aktif yang dapat mengajukan check-out.']);
         }
-        if (Carbon::parse($data['tanggal_rencanaKeluar'])->startOfDay()->lt(today('Asia/Jakarta')->addDays(2))) {
-            throw ValidationException::withMessages(['tanggal_rencanaKeluar' => 'Rencana tanggal keluar minimal H+2 dari hari ini.']);
-        }
-
         return DB::transaction(function () use ($placement, $client, $data) {
             PendaftaranHunian::whereKey($placement->id_pendaftaran)->lockForUpdate()->firstOrFail();
             $locked = PenempatanKamar::whereKey($placement->id_penempatan)->lockForUpdate()->firstOrFail();
             if ($locked->status_penempatan !== 'aktif' || $locked->tanggal_keluar) {
                 throw ValidationException::withMessages(['checkout' => 'Penempatan sudah tidak aktif.']);
+            }
+            if (Carbon::parse($data['tanggal_rencanaKeluar'], config('app.timezone'))->startOfDay()
+                ->lt($this->minimumCheckoutDate($locked))) {
+                throw ValidationException::withMessages(['tanggal_rencanaKeluar' => $locked->pendaftaranHunian->satuan_hunian === 'hari'
+                    ? 'Rencana tanggal keluar minimal hari ini.' : 'Rencana tanggal keluar minimal H+2 dari hari ini.']);
             }
             $previous = PengajuanCheckout::where('id_penempatan', $locked->id_penempatan)->latest('id_pengajuan')->lockForUpdate()->first();
             if ($previous) {
@@ -81,6 +117,27 @@ class CheckoutService
         }, 3);
     }
 
+    public function completeInspection(PengajuanCheckout $checkout): void
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new \LogicException('Inspection completion requires a transaction.');
+        }
+        $placement = $checkout->penempatanKamar;
+        PendaftaranHunian::whereKey($placement->id_pendaftaran)->lockForUpdate()->firstOrFail();
+        $room = Kamar::whereKey($placement->id_kamar)->lockForUpdate()->firstOrFail();
+        $placement = PenempatanKamar::whereKey($placement->id_penempatan)->lockForUpdate()->firstOrFail();
+        if ($placement->status_penempatan !== 'aktif' || $placement->tanggal_keluar) {
+            throw ValidationException::withMessages(['checkout' => 'Penempatan sudah diakhiri.']);
+        }
+        $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today(config('app.timezone'))]);
+        $damaged = str_starts_with((string) $checkout->pengecekan()->firstOrFail()->kondisi_kamar, 'rusak')
+            || LaporanKerusakan::whereHas('fasilitas', fn ($q) => $q->where('id_kamar', $room->id_kamar))
+                ->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])->exists();
+        $count = $room->penempatanKamars()->current()->count();
+        $room->update(['status_kamar' => $damaged ? 'dalam_perbaikan' : ($count >= $room->kapasitas_bed ? 'penuh' : 'tersedia')]);
+        $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN]);
+    }
+
     public function setujuiCheckout(PengajuanCheckout $checkout, ?int $idFasilitator = null): array
     {
         return DB::transaction(function () use ($checkout, $idFasilitator) {
@@ -95,8 +152,8 @@ class CheckoutService
             if ($checkout->status_pengajuan !== PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN || $checkout->pengecekan?->status_verifikasi !== 'selesai') {
                 throw ValidationException::withMessages(['checkout' => 'Pemeriksaan GO pada pengajuan ini harus selesai sebelum verifikasi akhir.']);
             }
-            if ($placement->status_penempatan !== 'aktif' || $placement->tanggal_keluar) {
-                throw ValidationException::withMessages(['checkout' => 'Penempatan sudah tidak aktif.']);
+            if ($placement->status_penempatan !== 'selesai' || ! $placement->tanggal_keluar) {
+                throw ValidationException::withMessages(['checkout' => 'Pengosongan kamar harus diselesaikan GO terlebih dahulu.']);
             }
             $record->pembayarans()->lockForUpdate()->get();
             if (! app(PaymentClearanceService::class)->summary($record)['ready']) {
@@ -104,10 +161,9 @@ class CheckoutService
             }
             $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_DISETUJUI, 'id_fasilitator' => $idFasilitator ?? auth()->id(),
                 'tangal_verifikasi' => today('Asia/Jakarta'), 'alasan_penolakan' => null]);
-            $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today('Asia/Jakarta')]);
             $damaged = str_starts_with((string) $checkout->pengecekan->kondisi_kamar, 'rusak')
                 || LaporanKerusakan::whereHas('fasilitas', fn ($q) => $q->where('id_kamar', $room->id_kamar))->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])->exists();
-            $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->count();
+            $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->current()->count();
             $room->update(['status_kamar' => $damaged ? 'dalam_perbaikan' : ($count >= $room->kapasitas_bed ? 'penuh' : 'tersedia')]);
             app(PaymentClearanceService::class)->sync($record);
 
@@ -127,10 +183,10 @@ class CheckoutService
             }
             $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_DITOLAK, 'alasan_penolakan' => $reason,
                 'id_fasilitator' => $idFasilitator ?? auth()->id(), 'tangal_verifikasi' => today('Asia/Jakarta')]);
-            if ($placement->status_penempatan === 'aktif' || ! $placement->tanggal_keluar) {
-                $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today('Asia/Jakarta')]);
+            if ($placement->status_penempatan !== 'selesai' || ! $placement->tanggal_keluar) {
+                throw ValidationException::withMessages(['checkout' => 'Pengosongan kamar harus diselesaikan GO terlebih dahulu.']);
             }
-            $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->count();
+            $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->current()->count();
             $damaged = str_starts_with((string) $checkout->pengecekan->kondisi_kamar, 'rusak')
                 || LaporanKerusakan::whereHas('fasilitas', fn ($q) => $q->where('id_kamar', $room->id_kamar))->whereNotIn('status_perbaikan', ['selesai', 'dibatalkan'])->exists();
             $room->update(['status_kamar' => $damaged ? 'dalam_perbaikan' : ($count >= $room->kapasitas_bed ? 'penuh' : 'tersedia')]);
@@ -155,10 +211,8 @@ class CheckoutService
             if (! app(PaymentClearanceService::class)->summary($record)['ready']) {
                 throw ValidationException::withMessages(['pembayaran' => 'Seluruh tagihan harus diselesaikan sebelum surat check-out diterbitkan.']);
             }
-            if ($placement->status_penempatan === 'aktif' || ! $placement->tanggal_keluar) {
-                $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today('Asia/Jakarta')]);
-                $count = PenempatanKamar::where('id_kamar', $room->id_kamar)->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->count();
-                $room->update(['status_kamar' => $count >= $room->kapasitas_bed ? 'penuh' : 'tersedia']);
+            if ($placement->status_penempatan !== 'selesai' || ! $placement->tanggal_keluar) {
+                throw ValidationException::withMessages(['checkout' => 'Pengosongan kamar harus diselesaikan GO terlebih dahulu.']);
             }
             $checkout->update(['status_pengajuan' => PengajuanCheckout::STATUS_DISETUJUI, 'id_fasilitator' => $idFasilitator ?? auth()->id(),
                 'tangal_verifikasi' => today('Asia/Jakarta'), 'alasan_penolakan' => null]);

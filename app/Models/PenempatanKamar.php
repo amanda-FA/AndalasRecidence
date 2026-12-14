@@ -28,7 +28,7 @@ class PenempatanKamar extends Model
         'tanggal_masuk',
         'tanggal_keluar',
         'status_penempatan',
-        'nomor_bed', 'rencana_keluar', 'jadwal_kunci_mulai', 'jadwal_kunci_selesai', 'lokasi_kunci', 'penanggung_jawab', 'kontak_penanggung_jawab',
+        'nomor_bed', 'batas_akhir_hunian', 'jadwal_kunci_mulai', 'jadwal_kunci_selesai', 'lokasi_kunci', 'penanggung_jawab', 'kontak_penanggung_jawab',
     ];
 
     protected function casts(): array
@@ -36,7 +36,7 @@ class PenempatanKamar extends Model
         return [
             'tanggal_masuk' => 'date',
             'tanggal_keluar' => 'date',
-            'nomor_bed' => 'integer', 'rencana_keluar' => 'date',
+            'nomor_bed' => 'integer', 'batas_akhir_hunian' => 'date',
             'jadwal_kunci_mulai' => 'datetime', 'jadwal_kunci_selesai' => 'datetime',
         ];
     }
@@ -76,7 +76,6 @@ class PenempatanKamar extends Model
     public function scopeCurrent(Builder $query): Builder
     {
         return $query->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')
-            ->where(fn ($q) => $q->whereNull('rencana_keluar')->orWhereDate('rencana_keluar', '>=', today('Asia/Jakarta')->toDateString()))
             ->whereDate('tanggal_masuk', '<=', now('Asia/Jakarta')->toDateString())
             ->orderByDesc('tanggal_masuk')->orderByDesc('id_penempatan');
     }

@@ -4,53 +4,56 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 class Fasilitas extends Model
 {
     use HasFactory;
 
-    public const DEFAULT_CHOICES = [
-        'gedung' => [
-            'Dapur / Pantry', 'Musholla Terpadu', 'Ruang Belajar / Cowork', 'Parkir Berkanopi',
-            'CCTV 24 Jam Aktif', 'WiFi Eduroam / IdREN', 'Sistem Hydrant & Tanggap Darurat',
-        ],
-        'kamar' => [
-            'AC Pendingin Ruangan', 'Kamar Mandi Dalam', 'Pemanas Air Listrik', 'Meja & Kursi Belajar',
-            'Lemari Pakaian 2 Pintu', 'Kasur Springbed Single', 'WiFi Eduroam High-Speed', 'Balkon Pribadi',
-        ],
-    ];
-
     protected $table = 'fasilitas';
+
     protected $primaryKey = 'id_fasilitas';
+
     public $timestamps = false;
 
-    protected $fillable = [
-        'id_gedung',
-        'id_kamar',
-        'nama_fasilitas',
-        'kondisi',
-        'id_fasilitas_acuan',
-        'aktif',
-        'lingkup',
-    ];
+    protected $with = ['jenisFasilitas'];
+
+    protected $appends = ['nama_fasilitas'];
+
+    protected $fillable = ['id_jenis_fasilitas', 'id_gedung', 'id_kamar', 'kondisi', 'aktif', 'label_unit'];
 
     protected function casts(): array
     {
         return ['aktif' => 'boolean'];
     }
 
-    public function scopePilihan(Builder $query, ?string $scope = null): Builder
+    protected static function booted(): void
     {
-        $query->whereNull('id_gedung')->whereNull('id_kamar')->whereNull('id_fasilitas_acuan')->where('aktif', true);
-        return $scope === null ? $query : $query->where('lingkup', $scope);
+        static::saving(function (self $facility) {
+            if (($facility->id_gedung !== null) === ($facility->id_kamar !== null)) {
+                throw ValidationException::withMessages(['fasilitas' => 'Inventaris harus memiliki tepat satu lokasi.']);
+            }
+            $kind = JenisFasilitas::findOrFail($facility->id_jenis_fasilitas);
+            $scope = $facility->id_kamar !== null ? 'kamar' : 'gedung';
+            if (! in_array($kind->lingkup, [$scope, 'keduanya'], true)) {
+                throw ValidationException::withMessages(['fasilitas' => 'Jenis fasilitas tidak sesuai lokasi.']);
+            }
+            if ((! $facility->exists || $facility->isDirty('id_jenis_fasilitas')) && ! $kind->aktif) {
+                throw ValidationException::withMessages(['fasilitas' => 'Jenis fasilitas sudah nonaktif.']);
+            }
+        });
     }
 
-    public function acuan(): BelongsTo
+    public function getNamaFasilitasAttribute(): string
     {
-        return $this->belongsTo(self::class, 'id_fasilitas_acuan', 'id_fasilitas');
+        return $this->label_unit ?: ($this->jenisFasilitas?->nama_fasilitas ?? 'Fasilitas');
+    }
+
+    public function jenisFasilitas(): BelongsTo
+    {
+        return $this->belongsTo(JenisFasilitas::class, 'id_jenis_fasilitas', 'id_jenis_fasilitas');
     }
 
     public function gedung(): BelongsTo

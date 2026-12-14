@@ -60,7 +60,7 @@ class MidtransWebhookTest extends TestCase
             'jumlah_lantai' => 2,
         ]);
 
-        $tipe = TipeKamar::create([
+        $tipe = \Tests\Support\HousingPriceFixture::type([
             'nama_tipe' => 'Standar Dua',
             'kapasitas' => 2,
             'tarif' => 1500000,
@@ -117,10 +117,10 @@ class MidtransWebhookTest extends TestCase
             'id_client' => $client->id_client,
             'id_periode' => $periode->id_periode,
             'id_tipeKamar' => $kamar->id_tipeKamar,
-            'id_kamar' => $kamar->id_kamar,
+            'id_gedung' => $kamar->id_gedung,
             'tanggal_daftar' => today(),
             'status_pendaftaran' => 'terverifikasi',
-            'tanggal_masuk' => today(),
+            'rencana_masuk' => today(),
             'rencana_keluar' => today()->addDays(5),
         ]);
 

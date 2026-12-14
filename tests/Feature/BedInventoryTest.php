@@ -31,8 +31,8 @@ class BedInventoryTest extends TestCase
         parent::setUp();
         $this->seed(JenisClientSeeder::class);
         $building = Gedung::create(['nama_gedung' => 'Gedung Bed', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 1]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
-        $this->room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
+        $this->room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
     }
 
     private function placement(?int $number = 1): PenempatanKamar
@@ -40,9 +40,9 @@ class BedInventoryTest extends TestCase
         $n = Pengguna::count() + 1;
         $user = Pengguna::create(['id_role' => Role::firstOrCreate(['nama_role' => 'Client'])->id_role, 'nama_lengkap' => 'Penghuni '.$n, 'username' => 'bed'.$n, 'email' => 'bed'.$n.'@example.test', 'password' => 'Password123!', 'status_aktif' => true]);
         $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES['kipk'])->value('id_jenis_client'), 'jenis_kelamin' => 'perempuan', 'nomor_identitas' => '00123456789']);
-        $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_kamar' => $this->room->id_kamar, 'id_gedung' => $this->room->id_gedung, 'id_tipeKamar' => $this->room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
+        $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $this->room->id_gedung, 'id_tipeKamar' => $this->room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
 
-        return PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $this->room->id_kamar, 'nomor_bed' => $number, 'tanggal_masuk' => today()->subDay(), 'rencana_keluar' => today()->addMonth(), 'status_penempatan' => 'aktif']);
+        return PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $this->room->id_kamar, 'nomor_bed' => $number, 'tanggal_masuk' => today()->subDay(), 'batas_akhir_hunian' => today()->addMonth(), 'status_penempatan' => 'aktif']);
     }
 
     public function test_room_and_reconciliation_create_stable_beds_without_resetting_operational_status(): void
@@ -98,12 +98,12 @@ class BedInventoryTest extends TestCase
         $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today()]);
         $bed = $placement->bed;
         $bed->update(['status_operasional' => 'perbaikan']);
-        $small = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 1, 'tarif' => 1000000]);
+        $small = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 1, 'tarif' => 1000000]);
         $this->room->update(['id_tipeKamar' => $small->id_tipeKamar]);
 
         $this->assertSame([$this->room->beds()->first()->id_bed], $this->room->beds()->operasional()->pluck('id_bed')->all());
         $this->assertSame($bed->id_bed, $placement->fresh()->id_bed);
-        $large = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 3, 'tarif' => 1000000]);
+        $large = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 3, 'tarif' => 1000000]);
         $this->room->update(['id_tipeKamar' => $large->id_tipeKamar]);
 
         $this->assertSame([1, 2, 3], $this->room->beds()->pluck('nomor_bed')->all());

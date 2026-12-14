@@ -20,11 +20,11 @@ class RegistrationRevisionTest extends TestCase
             'phone' => '081234567890', 'password' => 'Password123!', 'password_confirmation' => 'Password123!'];
     }
 
-    private function period(array $categories = ['reguler', 'kipk']): PeriodePendaftaran
+    private function period(): PeriodePendaftaran
     {
         return PeriodePendaftaran::create(['nama_periode' => 'Periode Revisi', 'tahun_akademik' => '2026/2027',
             'tanggal_buka' => today()->subDay(), 'tanggal_tutup' => today()->addMonth(),
-            'status' => 'dibuka', 'kategori_client' => $categories]);
+            'status' => 'dibuka']);
     }
 
     private function user(string $role): Pengguna
@@ -35,14 +35,15 @@ class RegistrationRevisionTest extends TestCase
             'password' => 'Password123!', 'status_aktif' => true]);
     }
 
-    public function test_maba_requires_an_open_period_for_its_own_category(): void
+    public function test_maba_requires_an_open_shared_period(): void
     {
         foreach (JenisClient::PERIOD_REQUIRED_CATEGORIES as $category) {
             $this->postJson(route('register'), $this->payload($category))->assertUnprocessable()->assertJsonValidationErrors('applicant_category');
         }
         $this->assertDatabaseCount('pengguna', 0);
-        $period = $this->period(['reguler']);
-        $this->postJson(route('register'), $this->payload('kipk'))->assertUnprocessable()->assertJsonValidationErrors('applicant_category');
+        $period = $this->period();
+        $this->assertTrue($period->acceptsCategory('kipk'));
+        $this->assertTrue($period->acceptsCategory('reguler'));
         $period->update(['status' => 'ditutup']);
         $this->postJson(route('register'), $this->payload('reguler'))->assertUnprocessable()->assertJsonValidationErrors('applicant_category');
         $period->update(['status' => 'dibuka', 'tanggal_tutup' => today()->subDay()]);
@@ -78,7 +79,7 @@ class RegistrationRevisionTest extends TestCase
         $this->actingAs($admin)->postJson(route('periode.store'), [
             'nama_periode' => 'Daftar KIP-K', 'tahun_akademik' => '2026/2027',
             'tanggal_buka' => today()->subDay()->toDateString(), 'tanggal_tutup' => today()->addMonth()->toDateString(),
-            'status' => 'dibuka', 'kategori_client' => ['kipk'],
+            'status' => 'dibuka',
             'dokumen_kipk' => UploadedFile::fake()->createWithContent('penerima.csv', "nim,nama\n2612345678,Peserta Satu\n2612345679,Peserta Dua\n"),
         ])->assertCreated();
         $this->assertDatabaseCount('penerima_kipk_periode', 2);

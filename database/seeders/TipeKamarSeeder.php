@@ -14,7 +14,7 @@ class TipeKamarSeeder extends Seeder
         $used = [];
         foreach ($source->rows('tipe_kamar') as $row) {
             $type = $source->findType($row, $used) ?? new TipeKamar;
-            $type->fill(Arr::only($row, ['nama_tipe', 'kapasitas', 'tarif', 'satuan_tarif', 'deskripsi']))->save();
+            $type->fill(Arr::only($row, ['nama_tipe', 'kapasitas', 'satuan_tarif', 'deskripsi']))->save();
             $used[] = $type->id_tipeKamar;
             $source->remember('tipe_kamar', $row['konfigurasi_ref'], $type->id_tipeKamar);
         }

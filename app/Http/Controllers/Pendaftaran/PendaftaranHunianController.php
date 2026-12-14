@@ -214,7 +214,6 @@ class PendaftaranHunianController extends Controller
         $rateCategory = $category === 'guest' ? 'umum' : 'mahasiswa';
         $roomChoices = $bolehMemilihTipe ? Kamar::with(['gedung', 'tipeKamar.tarifHunians'])->withAvailableBeds()
             ->where('status_kamar', 'tersedia')
-            ->whereHas('tipeKamar', fn ($q) => $q->where('tarif', '>', 0))
             ->whereHas('gedung', fn ($q) => $q->whereIn('gedung.id_gedung', $gedungDiizinkan)->when($client->jenis_kelamin, fn ($q) => $q->whereIn('jenis_penghuni', app(RegistrationVerificationService::class)->allowedBuildingTypes($client))))
             ->withCount(['penempatanKamars as occupied' => fn ($q) => $q->current()])
             ->orderBy('nomor_kamar')->get()->filter(fn ($room) => $room->occupied < ($room->getRelation('tipeKamar')?->kapasitas ?? 0))
@@ -228,10 +227,10 @@ class PendaftaranHunianController extends Controller
                 return [
                 'id' => $room->id_tipeKamar, 'building_id' => $room->id_gedung, 'building' => $room->gedung->nama_gedung,
                 'type_id' => $room->id_tipeKamar, 'type' => $room->getRelation('tipeKamar')->label,
-                'capacity' => $type->kapasitas, 'rate' => $specificRate?->nominal ?? $type->tarif, 'unit' => $unit, 'gender' => $room->gedung->jenis_penghuni,
+                'capacity' => $type->kapasitas, 'rate' => $specificRate?->nominal, 'unit' => $unit, 'gender' => $room->gedung->jenis_penghuni,
                 'available' => $room->getRelation('tipeKamar')->kapasitas - $room->occupied,
                 ];
-            })->unique(fn ($choice) => $choice['building_id'].'-'.$choice['type_id'])->values() : collect();
+            })->filter(fn ($choice) => $choice['rate'] !== null && $choice['rate'] > 0)->unique(fn ($choice) => $choice['building_id'].'-'.$choice['type_id'])->values() : collect();
 
         $jenisBerkas = JenisBerkas::orderBy('id_jenis_berkas')->get(['id_jenis_berkas', 'nama_berkas']);
         $riwayatPendaftaran = PendaftaranHunian::where('id_client', $client->id_client)
@@ -275,6 +274,7 @@ class PendaftaranHunianController extends Controller
         $wajibPeriode = $client->jenisClient->requiresRegistrationPeriod();
 
         $request->merge(['nomor_identitas' => $client->nomor_identitas]);
+        $request->mergeIfMissing(['rencana_masuk' => $request->input('tanggal_masuk')]);
         $data = $request->validate([
             'id_periode' => [
                 Rule::excludeIf(! $wajibPeriode),
@@ -293,7 +293,7 @@ class PendaftaranHunianController extends Controller
             'id_bed' => ['prohibited'],
             'nomor_bed' => ['prohibited'],
             'pilihan_bed' => ['prohibited'],
-            'tanggal_masuk' => ['nullable', 'date', 'after_or_equal:today'],
+            'rencana_masuk' => ['nullable', 'date', 'after_or_equal:today'],
             'durasi_hari' => ['nullable', 'integer', 'min:1', 'max:365'],
             'rencana_keluar' => ['exclude'],
             'id_gedung' => [Rule::requiredIf($bolehMemilihTipe), Rule::prohibitedIf(! $bolehMemilihTipe), 'nullable', 'integer', 'exists:gedung,id_gedung'],
@@ -319,12 +319,11 @@ class PendaftaranHunianController extends Controller
             'nomor_identitas.required' => 'Lengkapi NIM / nomor identitas pada Pengaturan Profil sebelum mendaftar.',
             'nomor_identitas.max' => 'Perbaiki NIM / nomor KTP pada Pengaturan Profil agar tidak lebih dari 16 digit.',
             'nomor_identitas.regex' => 'Perbaiki NIM / nomor identitas pada Pengaturan Profil agar hanya berisi angka (0–9).',
-            'id_kamar.required' => 'Pilih kamar yang akan didaftarkan.',
             'id_gedung.required' => 'Pilih gedung hunian.',
             'id_tipeKamar.required' => 'Pilih tipe kamar.',
             'id_tipeKamar.prohibited' => 'Tipe kamar kategori ini ditentukan Admin Layanan.',
-            'tanggal_masuk.date' => 'Format perkiraan tanggal masuk tidak valid.',
-            'tanggal_masuk.after_or_equal' => 'Perkiraan tanggal masuk minimal hari ini.',
+            'rencana_masuk.date' => 'Format perkiraan tanggal masuk tidak valid.',
+            'rencana_masuk.after_or_equal' => 'Perkiraan tanggal masuk minimal hari ini.',
             'durasi_hari.integer' => 'Durasi menginap harus berupa angka bulat.',
             'durasi_hari.min' => 'Durasi menginap minimal 1 hari.',
             'durasi_hari.max' => 'Durasi menginap maksimal 365 hari.',
@@ -410,7 +409,7 @@ class PendaftaranHunianController extends Controller
                     $availableRooms = Kamar::with('tipeKamar')->withAvailableBeds()->where('id_gedung', $selectedBuilding->id_gedung)->where('id_tipeKamar', $data['id_tipeKamar'])->where('status_kamar', 'tersedia')->get();
                     if (! in_array((int) $selectedBuilding->id_gedung, $this->gedungDiizinkan($profil), true)
                         || ! in_array($selectedBuilding->jenis_penghuni, $allowedGender, true)
-                        || ! $availableRooms->contains(fn ($room) => $room->getRelation('tipeKamar')->tarif > 0 && $room->penempatanKamars()->current()->count() < $room->getRelation('tipeKamar')->kapasitas)) {
+                        || ! $availableRooms->contains(fn ($room) => app(\App\Services\HousingRateService::class)->find($selectedBuilding->id_gedung, $room->id_tipeKamar, \App\Services\HousingRateService::forClient(app(\App\Services\PembayaranService::class)->getKategori($profil)), $room->getRelation('tipeKamar')->satuan_tarif)?->nominal > 0 && $room->penempatanKamars()->current()->count() < $room->getRelation('tipeKamar')->kapasitas)) {
                         throw ValidationException::withMessages(['id_tipeKamar' => 'Gedung atau tipe kamar tidak sesuai kategori, jenis kelamin, atau ketersediaan hunian.']);
                     }
                 }
@@ -421,7 +420,7 @@ class PendaftaranHunianController extends Controller
                     'alamat_asal' => $data['alamat_asal'],
                 ]);
 
-                $start = $data['tanggal_masuk'] ?? today()->toDateString();
+                $start = $data['rencana_masuk'] ?? today()->toDateString();
                 $unit = $bolehMemilihTipe ? TipeKamar::findOrFail($data['id_tipeKamar'])->satuan_tarif : 'tahun';
                 $days = $unit === 'hari' ? max(1, (int) ($data['durasi_hari'] ?? 1)) : 1;
                 $end = app(HousingScheduleService::class)->endDate($start, $unit, $days);
@@ -432,9 +431,9 @@ class PendaftaranHunianController extends Controller
                     'id_tipeKamar' => $bolehMemilihTipe
                         ? $data['id_tipeKamar']
                         : null,
-                    'id_kamar' => null,
                     'id_gedung' => $bolehMemilihTipe ? $data['id_gedung'] : null,
-                    'tanggal_masuk' => $start,
+                    'satuan_hunian' => $unit,
+                    'rencana_masuk' => $start,
                     'rencana_keluar' => $end,
                     'id_admin' => null,
                     'tanggal_daftar' => now(),

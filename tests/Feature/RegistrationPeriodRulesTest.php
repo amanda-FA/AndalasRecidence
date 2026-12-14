@@ -29,10 +29,10 @@ class RegistrationPeriodRulesTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         $this->seed([JenisClientSeeder::class, JenisBerkasSeeder::class]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 10, 'tarif' => 1000000]);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 10, 'tarif' => 1000000]);
         $building = Gedung::create(['nama_gedung' => 'Gedung Pengujian', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2]);
         $building->eligibleJenisClients()->sync(JenisClient::pluck('id_jenis_client'));
-        $this->room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $this->room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
     }
 
     private function user(string $role = 'Client', string $category = 'reguler'): Pengguna
@@ -48,7 +48,7 @@ class RegistrationPeriodRulesTest extends TestCase
 
     private function periodData(array $overrides = []): array
     {
-        return array_replace(['nama_periode' => 'Penerimaan Maba', 'tahun_akademik' => '2026/2027', 'tanggal_buka' => today()->subDay()->toDateString(), 'tanggal_tutup' => today()->addMonth()->toDateString(), 'status' => 'dibuka', 'kategori_client' => ['kipk', 'reguler']], $overrides);
+        return array_replace(['nama_periode' => 'Penerimaan Maba', 'tahun_akademik' => '2026/2027', 'tanggal_buka' => today()->subDay()->toDateString(), 'tanggal_tutup' => today()->addMonth()->toDateString(), 'status' => 'dibuka'], $overrides);
     }
 
     private function application(string $category): array
@@ -71,13 +71,15 @@ class RegistrationPeriodRulesTest extends TestCase
         foreach (['2026', '2026-2027', '2026/2028', '2026/2025'] as $year) {
             $this->postJson(route('periode.store'), $this->periodData(['tahun_akademik' => $year]))->assertUnprocessable()->assertJsonValidationErrors('tahun_akademik');
         }
-        $this->postJson(route('periode.store'), $this->periodData(['kategori_client' => ['guest']]))->assertUnprocessable()->assertJsonValidationErrors('kategori_client.0');
+        $this->postJson(route('periode.store'), $this->periodData(['kategori_client' => ['guest']]))->assertUnprocessable()->assertJsonValidationErrors('kategori_client');
         $this->postJson(route('periode.store'), $this->periodData(['tanggal_tutup' => today()->subDays(2)->toDateString()]))->assertUnprocessable()->assertJsonValidationErrors('tanggal_tutup');
         $this->postJson(route('periode.store'), $this->periodData())->assertCreated();
         $period = PeriodePendaftaran::sole();
-        $this->putJson(route('periode.update', $period), $this->periodData(['nama_periode' => 'Periode Diperbarui', 'status' => 'ditutup', 'tahun_akademik' => '2027/2028', 'kategori_client' => ['reguler']]))->assertOk();
+        $this->putJson(route('periode.update', $period), $this->periodData(['nama_periode' => 'Periode Diperbarui', 'status' => 'ditutup', 'tahun_akademik' => '2027/2028']))->assertOk();
         $this->assertSame('ditutup', $period->fresh()->status);
-        $this->assertSame(['reguler'], $period->fresh()->kategori_client);
+        $this->assertTrue($period->fresh()->acceptsCategory('kipk'));
+        $this->assertTrue($period->fresh()->acceptsCategory('reguler'));
+        $this->get(route('periode.index'))->assertOk()->assertDontSee('name="kategori_client[]"', false);
         $this->getJson(route('periode.index', ['q' => 'Diperbarui']))->assertOk()->assertJsonPath('html', fn ($html) => str_contains($html, 'Periode Diperbarui') && str_contains($html, '2027/2028'));
         $this->getJson(route('periode.index', ['q' => 'Tidak Cocok']))->assertOk()->assertJsonPath('html', fn ($html) => str_contains($html, 'Tidak ada periode'));
         foreach (['Client', 'Teknisi', 'GO', 'Fasilitator', 'Pimpinan'] as $role) {
@@ -85,17 +87,17 @@ class RegistrationPeriodRulesTest extends TestCase
         }
     }
 
-    public function test_both_maba_categories_require_an_open_period_in_range_for_their_category(): void
+    public function test_both_maba_categories_require_an_open_shared_period_in_range(): void
     {
         foreach (JenisClient::PERIOD_REQUIRED_CATEGORIES as $category) {
             $user = $this->user(category: $category);
             $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('Saat ini belum terdapat periode pendaftaran yang dibuka untuk kategori Anda.')->assertSee('name="id_periode"', false);
             $this->post(route('pendaftaran.store'), $this->application($category))->assertSessionHasErrors('id_periode');
-            foreach ([['status' => 'ditutup'], ['tanggal_buka' => today()->addDay()->toDateString()], ['tanggal_buka' => today()->subMonth()->toDateString(), 'tanggal_tutup' => today()->subDay()->toDateString()], ['kategori_client' => [$category === 'kipk' ? 'reguler' : 'kipk']]] as $overrides) {
+            foreach ([['status' => 'ditutup'], ['tanggal_buka' => today()->addDay()->toDateString()], ['tanggal_buka' => today()->subMonth()->toDateString(), 'tanggal_tutup' => today()->subDay()->toDateString()]] as $overrides) {
                 $period = PeriodePendaftaran::create($this->periodData($overrides));
                 $this->post(route('pendaftaran.store'), $this->application($category) + ['id_periode' => $period->id_periode])->assertSessionHasErrors('id_periode');
             }
-            $period = PeriodePendaftaran::create($this->periodData(['kategori_client' => [$category]]));
+            $period = PeriodePendaftaran::create($this->periodData());
             $this->post(route('pendaftaran.store'), $this->application($category) + ['id_periode' => $period->id_periode])->assertSessionHasNoErrors();
             $this->assertDatabaseHas('pendaftaran_hunian', ['id_client' => $user->client->id_client, 'id_periode' => $period->id_periode]);
             $this->post(route('pendaftaran.store'), $this->application($category) + ['id_periode' => $period->id_periode])->assertSessionHasErrors('id_periode');
@@ -112,7 +114,7 @@ class RegistrationPeriodRulesTest extends TestCase
             if ($index === 2) {
                 $closed->delete();
             }
-            $this->room = Kamar::create(['id_gedung' => $this->room->id_gedung, 'id_tipeKamar' => $this->room->id_tipeKamar, 'nomor_kamar' => 'Kamar-'.$index, 'lantai' => 1, 'status_kamar' => 'tersedia']);
+            $this->room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $this->room->id_gedung, 'id_tipeKamar' => $this->room->id_tipeKamar, 'nomor_kamar' => 'Kamar-'.$index, 'lantai' => 1, 'status_kamar' => 'tersedia']);
             $user = $this->user(category: $category);
             $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertDontSee('name="id_periode"', false)->assertDontSee('Saat ini belum terdapat periode');
             $payload = $this->application($category);
@@ -140,6 +142,43 @@ class RegistrationPeriodRulesTest extends TestCase
             $this->post(route('verifikasi-pendaftaran.assign', $record), $schedule + ['id_kamar' => $this->room->id_kamar, 'id_gedung' => $this->room->id_gedung, 'nomor_bed' => $index + 1])->assertSessionHasNoErrors();
             $this->assertSame('terverifikasi', $record->fresh()->status_pendaftaran);
         }
+    }
+
+    public function test_the_same_period_accepts_both_maba_categories_including_opening_and_closing_day(): void
+    {
+        $period = PeriodePendaftaran::create($this->periodData(['tanggal_buka' => today()->toDateString(), 'tanggal_tutup' => today()->toDateString()]));
+        foreach (JenisClient::PERIOD_REQUIRED_CATEGORIES as $category) {
+            $user = $this->user(category: $category);
+            $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee($period->nama_periode);
+            $this->post(route('pendaftaran.store'), $this->application($category) + ['id_periode' => $period->id_periode])->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('pendaftaran_hunian', ['id_client' => $user->client->id_client, 'id_periode' => $period->id_periode]);
+        }
+        $this->assertDatabaseCount('periode_pendaftaran', 1);
+        $this->assertDatabaseCount('pendaftaran_hunian', 2);
+    }
+
+    public function test_category_override_cannot_change_the_fixed_period_audience(): void
+    {
+        $this->actingAs($this->user('Admin Layanan'));
+        foreach ([[], ['kipk'], ['reguler'], ['guest'], ['kipk', 'reguler']] as $categories) {
+            $this->postJson(route('periode.store'), $this->periodData(['kategori_client' => $categories]))->assertUnprocessable()->assertJsonValidationErrors('kategori_client');
+        }
+        $this->assertDatabaseCount('periode_pendaftaran', 0);
+        $this->postJson(route('periode.store'), $this->periodData())->assertCreated();
+        $period = PeriodePendaftaran::sole();
+        $this->putJson(route('periode.update', $period), $this->periodData(['kategori_client' => ['guest']]))->assertUnprocessable()->assertJsonValidationErrors('kategori_client');
+        $this->assertTrue($period->fresh()->acceptsCategory('kipk'));
+        $this->assertTrue($period->fresh()->acceptsCategory('reguler'));
+        $this->assertFalse($period->fresh()->acceptsCategory('guest'));
+        $this->assertSame(0, PeriodePendaftaran::forCategory('guest')->count());
+    }
+
+    public function test_maba_cannot_bypass_required_period_by_forging_a_category_in_the_request(): void
+    {
+        $user = $this->user(category: 'reguler');
+        $this->actingAs($user)->post(route('pendaftaran.store'), $this->application('reguler') + ['applicant_category' => 'guest', 'kategori' => 'guest'])->assertSessionHasErrors('id_periode');
+        $this->assertDatabaseCount('pendaftaran_hunian', 0);
+        $this->assertSame('Maba Lokal NON KIP-K', $user->client->fresh()->jenisClient->jenis);
     }
 
     public function test_closing_period_immediately_blocks_an_application_from_an_already_open_form(): void

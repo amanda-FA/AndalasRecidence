@@ -14,7 +14,7 @@ class SimpanPengecekanRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['catatan' => ['nullable', 'string', 'max:2000'], 'fasilitas' => ['required', 'array'],
+        return ['kamar_dikosongkan' => [$this->routeIs('go.pengecekan-kamar.selesai') ? 'accepted' : 'nullable'], 'catatan' => ['nullable', 'string', 'max:2000'], 'fasilitas' => ['required', 'array'],
             'fasilitas.*.kondisi' => [$this->routeIs('go.pengecekan-kamar.selesai') ? 'required' : 'nullable', 'in:baik,rusak'], 'fasilitas.*.catatan' => ['nullable', 'string', 'max:1000'],
             'fasilitas.*.foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'rfid_valid' => ['prohibited'], 'kunci_fisik' => ['prohibited'], 'checklist_a' => ['prohibited'], 'checklist_b' => ['prohibited'], 'checklist_c' => ['prohibited']];

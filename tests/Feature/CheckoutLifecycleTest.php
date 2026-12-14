@@ -56,11 +56,11 @@ class CheckoutLifecycleTest extends TestCase
         $user = $this->user('Client');
         $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES[$category])->value('id_jenis_client'), 'nomor_identitas' => '00123456789', 'jenis_kelamin' => 'perempuan']);
         $building = Gedung::create(['nama_gedung' => 'Gedung Pengujian '.$user->id_pengguna, 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 2]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
-        $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'A'.$user->id_pengguna, 'lantai' => 1, 'status_kamar' => 'tersedia']);
-        $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $building->id_gedung, 'id_kamar' => $room->id_kamar, 'id_tipeKamar' => $type->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
-        $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => today()->subMonth(), 'rencana_keluar' => today()->addMonth(), 'status_penempatan' => 'aktif']);
-        $facilities = collect(['Lampu', 'Lemari'])->map(fn ($name) => Fasilitas::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => $name, 'kondisi' => 'Baik', 'aktif' => true]));
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
+        $room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'A'.$user->id_pengguna, 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'satuan_hunian' => 'tahun', 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
+        $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => today()->subMonth(), 'batas_akhir_hunian' => today()->addMonth(), 'status_penempatan' => 'aktif']);
+        $facilities = collect(['Lampu', 'Lemari'])->map(fn ($name) => \Tests\Support\FacilityFixture::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => $name, 'kondisi' => 'Baik', 'aktif' => true]));
         if (! in_array($category, ['kipk', 'international_funded', 'summer_course'])) {
             Pembayaran::create(['id_pendaftaran' => $record->id_pendaftaran, 'jumlah' => 1000000, 'status_pembayaran' => 'lunas', 'tanggal_bayar' => today(), 'metode_bayar' => 'transfer']);
         }
@@ -86,7 +86,7 @@ class CheckoutLifecycleTest extends TestCase
         foreach ($resident['facilities'] as $facility) {
             $items[$facility->id_fasilitas] = ['kondisi' => 'baik', 'catatan' => 'Diperiksa dan berfungsi.', 'foto' => $this->photo()];
         }
-        $this->actingAs($this->go)->post(route('go.pengecekan-kamar.selesai', $checkout), ['fasilitas' => $items, 'catatan' => 'Seluruh fasilitas telah diperiksa.'])->assertSessionHasNoErrors();
+        $this->actingAs($this->go)->post(route('go.pengecekan-kamar.selesai', $checkout), ['kamar_dikosongkan' => true, 'fasilitas' => $items, 'catatan' => 'Seluruh fasilitas telah diperiksa.'])->assertSessionHasNoErrors();
 
         return $checkout->fresh()->pengecekan;
     }
@@ -97,8 +97,8 @@ class CheckoutLifecycleTest extends TestCase
         $other = $this->resident();
         $checkout = $this->requestCheckout($resident);
         $this->actingAs($this->go)->get(route('go.pengecekan-kamar.show', $checkout))->assertOk()->assertSee('Lampu')->assertSee('Lemari')->assertDontSee('RFID')->assertDontSee('name="kunci_fisik"', false);
-        $this->post(route('go.pengecekan-kamar.selesai', $checkout), ['fasilitas' => [$other['facilities'][0]->id_fasilitas => ['kondisi' => 'baik']]])->assertSessionHasErrors('fasilitas');
-        $this->post(route('go.pengecekan-kamar.selesai', $checkout), ['fasilitas' => [$resident['facilities'][0]->id_fasilitas => ['kondisi' => 'rusak_ringan']]])->assertSessionHasErrors();
+        $this->post(route('go.pengecekan-kamar.selesai', $checkout), ['kamar_dikosongkan' => true, 'fasilitas' => [$other['facilities'][0]->id_fasilitas => ['kondisi' => 'baik']]])->assertSessionHasErrors('fasilitas');
+        $this->post(route('go.pengecekan-kamar.selesai', $checkout), ['kamar_dikosongkan' => true, 'fasilitas' => [$resident['facilities'][0]->id_fasilitas => ['kondisi' => 'rusak_ringan']]])->assertSessionHasErrors();
         $inspection = $this->inspect($resident, $checkout);
         $this->assertCount(2, $inspection->detailPengecekans);
         $this->assertSame($this->go->id_pengguna, $inspection->id_pengguna);
@@ -317,5 +317,120 @@ class CheckoutLifecycleTest extends TestCase
         $this->get(route('dashboard.keuangan'))->assertOk()->assertSee('1.000.000')->assertSee('200.000')->assertSee('300.000');
         $this->actingAs($resident['user'])->get(route('dashboard.keuangan'))->assertForbidden();
         $this->get(route('pembayaran.index'))->assertOk()->assertSee('data-payment-paid="false"',false);
+    }
+
+    public function test_overdue_occupant_keeps_bed_and_blocks_future_allocation_until_go_completion(): void
+    {
+        $resident = $this->resident();
+        $placement = $resident['placement'];
+        $placement->update(['batas_akhir_hunian' => today()->subDay()]);
+        $this->assertTrue($placement->bed->fresh()->penempatanAktif()->exists());
+        $busy = app(RegistrationVerificationService::class)->occupiedBeds($resident['room'], today()->addMonth()->toDateString(), today()->addMonths(2)->toDateString());
+        $this->assertContains(1, $busy);
+        $checkout = $this->requestCheckout($resident);
+        $this->assertSame('aktif', $placement->fresh()->status_penempatan);
+        $this->inspect($resident, $checkout);
+        $exit = $placement->fresh()->tanggal_keluar->toDateString();
+        $this->assertSame('selesai', $placement->fresh()->status_penempatan);
+        $this->assertFalse($placement->bed->fresh()->penempatanAktif()->exists());
+        $this->assertSame(PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN, $checkout->fresh()->status_pengajuan);
+        $this->assertNotContains(1, app(RegistrationVerificationService::class)->occupiedBeds($resident['room'], today()->toDateString(), today()->addMonth()->toDateString()));
+        $this->travel(1)->days();
+        app(\App\Services\CheckoutService::class)->tolakCheckout($checkout->fresh(), 'Administrasi belum lengkap', $this->facilitator->id_pengguna);
+        $this->assertSame($exit, $placement->fresh()->tanggal_keluar->toDateString());
+        $this->assertSame('selesai', $placement->fresh()->status_penempatan);
+        $this->actingAs($resident['user'])->get(route('penempatan.index'))->assertOk()->assertSee('Pengajuan check-out ditolak')->assertDontSee('Ajukan Check-out');
+    }
+
+    public function test_daily_checkout_uses_transaction_unit_despite_master_change_and_allows_today(): void
+    {
+        $resident = $this->resident();
+        $resident['record']->update(['satuan_hunian' => 'hari']);
+        $resident['placement']->update(['batas_akhir_hunian' => today()]);
+        $service = app(\App\Services\CheckoutService::class);
+        $this->assertSame(today()->toDateString(), $service->minimumCheckoutDate($resident['placement']->fresh())->toDateString());
+        $this->actingAs($resident['user'])->get(route('penempatan.index'))->assertOk()->assertSee('Masa hunian Anda berakhir hari ini. Silakan mengajukan check-out.');
+        $resident['placement']->update(['batas_akhir_hunian' => today()->addDay()]);
+        $this->assertNull($service->housingNotice($resident['placement']->fresh()));
+        $resident['placement']->update(['batas_akhir_hunian' => today()->subDay()]);
+        $this->post(route('checkout.store'), ['tanggal_rencanaKeluar' => today()->toDateString(), 'alasan' => 'Hunian harian selesai'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('pengajuan_checkout', ['id_penempatan' => $resident['placement']->id_penempatan, 'tanggal_rencanaKeluar' => today()->toDateString()]);
+    }
+
+    public function test_monthly_and_annual_notices_and_h2_validation_follow_snapshot(): void
+    {
+        foreach (['bulan', 'tahun'] as $unit) {
+            $resident = $this->resident();
+            $resident['record']->update(['satuan_hunian' => $unit]);
+            $service = app(\App\Services\CheckoutService::class);
+            foreach ([2 => 'dalam 2 hari', 1 => 'besok', 0 => 'hari ini', -1 => 'telah berakhir'] as $days => $text) {
+                $resident['placement']->update(['batas_akhir_hunian' => today()->addDays($days)]);
+                $this->assertStringContainsString($text, $service->housingNotice($resident['placement']->fresh())['message']);
+            }
+            $this->actingAs($resident['user'])->post(route('checkout.store'), ['tanggal_rencanaKeluar' => today()->toDateString(), 'alasan' => 'Selesai'])->assertSessionHasErrors('tanggal_rencanaKeluar');
+            $this->post(route('checkout.store'), ['tanggal_rencanaKeluar' => today()->addDays(2)->toDateString(), 'alasan' => 'Selesai'])->assertSessionHasNoErrors();
+        }
+    }
+
+    public function test_go_cannot_release_bed_without_confirmation_and_failed_forward_rolls_back(): void
+    {
+        $resident = $this->resident();
+        $checkout = $this->requestCheckout($resident);
+        $items = $resident['facilities']->mapWithKeys(fn ($facility) => [$facility->id_fasilitas => ['kondisi' => 'baik']])->all();
+        $this->actingAs($this->go)->post(route('go.pengecekan-kamar.selesai', $checkout), ['fasilitas' => $items])->assertSessionHasErrors('kamar_dikosongkan');
+        $this->assertSame('aktif', $resident['placement']->fresh()->status_penempatan);
+        $dispatcher = PengajuanCheckout::getEventDispatcher();
+        PengajuanCheckout::setEventDispatcher(clone $dispatcher);
+        PengajuanCheckout::updating(function ($row) {
+            if ($row->status_pengajuan === PengajuanCheckout::STATUS_MENUNGGU_PERSETUJUAN) {
+                throw new \RuntimeException('test-only forwarding failure');
+            }
+        });
+        try {
+            $this->withoutExceptionHandling();
+            try {
+                $this->post(route('go.pengecekan-kamar.selesai', $checkout), ['kamar_dikosongkan' => true, 'fasilitas' => $items]);
+                $this->fail('Forwarding must fail and rollback.');
+            } catch (\RuntimeException $exception) {
+                $this->assertStringContainsString('test-only forwarding failure', $exception->getMessage());
+            }
+            $this->assertSame('aktif', $resident['placement']->fresh()->status_penempatan);
+            $this->assertNull($resident['placement']->fresh()->tanggal_keluar);
+            $this->assertSame(PengajuanCheckout::STATUS_DIAJUKAN, $checkout->fresh()->status_pengajuan);
+            $this->assertDatabaseCount('pengecekan', 0);
+        } finally {
+            PengajuanCheckout::setEventDispatcher($dispatcher);
+        }
+    }
+
+    public function test_facility_retirement_waits_for_go_and_does_not_remove_inspection_history(): void
+    {
+        $resident=$this->resident();$checkout=$this->requestCheckout($resident);$unit=$resident['facilities'][0];
+        $remaining=$resident['facilities']->skip(1)->pluck('id_jenis_fasilitas')->all();
+        $sync=function()use($resident,$remaining,$unit){
+            \Illuminate\Support\Facades\DB::transaction(function()use($resident,$remaining,$unit){
+                $room=Kamar::whereKey($resident['room']->id_kamar)->lockForUpdate()->firstOrFail();
+                app(\App\Services\FacilitySelectionService::class)->sync($room,$remaining,['nonaktifkan_fasilitas'=>[$unit->id_fasilitas]]);
+            });
+        };
+        try{$sync();$this->fail('An incomplete inspection must protect its inventory.');}
+        catch(\Illuminate\Validation\ValidationException $e){$this->assertArrayHasKey('nonaktifkan_fasilitas',$e->errors());}
+        $this->assertTrue($unit->fresh()->aktif);
+        $this->inspect($resident,$checkout);$sync();
+        $this->assertFalse($unit->fresh()->aktif);
+        $this->assertDatabaseHas('detail_pengecekan',['id_fasilitas'=>$unit->id_fasilitas]);
+        $this->assertSame('selesai',$resident['placement']->fresh()->status_penempatan);
+    }
+    public function test_go_requires_specific_inventory_when_free_name_matches_multiple_units(): void
+    {
+        $resident=$this->resident();$first=$resident['facilities'][0];
+        $second=Fasilitas::create(['id_jenis_fasilitas'=>$first->id_jenis_fasilitas,'id_kamar'=>$resident['room']->id_kamar,'label_unit'=>'Lampu B','kondisi'=>'Baik','aktif'=>true]);
+        $fields=['id_gedung'=>$resident['room']->id_gedung,'id_kamar'=>$resident['room']->id_kamar,'judul_kerusakan'=>'Lampu bermasalah','deskripsi'=>'Lampu tidak menyala dan perlu diperiksa.'];
+        $this->actingAs($this->go)->postJson(route('go.laporan-kerusakan.store'),$fields+['nama_komponen'=>$first->jenisFasilitas->nama_fasilitas])->assertUnprocessable()->assertJsonValidationErrors('id_fasilitas');
+        $this->assertDatabaseCount('laporan_kerusakan',0);
+        $this->postJson(route('go.laporan-kerusakan.store'),$fields+['id_fasilitas'=>$second->id_fasilitas])->assertCreated();
+        $this->assertDatabaseHas('laporan_kerusakan',['id_fasilitas'=>$second->id_fasilitas]);
+        $this->assertSame('Baik',$second->fresh()->kondisi);
+        $this->assertDatabaseCount('fasilitas',3);
     }
 }

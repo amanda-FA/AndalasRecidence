@@ -23,7 +23,7 @@ class SimpanLaporanKerusakanRequest extends FormRequest
             'id_kamar' => 'nullable|exists:kamar,id_kamar',
             'penghuni_terkait' => 'nullable|string|max:255',
             'kategori_kerusakan' => 'nullable|string|max:50',
-            'nama_komponen' => 'nullable|required_without:id_fasilitas|string|max:150',
+            'nama_komponen' => 'nullable|required_without:id_fasilitas|string|max:100',
             'judul_kerusakan' => 'required|string|max:255',
             'deskripsi' => 'required|string|min:10|max:3000',
             'tingkat_urgensi' => 'nullable|in:reguler,mendesak,darurat',

@@ -18,7 +18,6 @@ class TipeKamar extends Model
     protected $fillable = [
         'nama_tipe',
         'kapasitas',
-        'tarif',
         'deskripsi',
         'satuan_tarif',
     ];
@@ -27,7 +26,6 @@ class TipeKamar extends Model
     {
         return [
             'kapasitas' => 'integer',
-            'tarif' => 'decimal:2',
         ];
     }
 

@@ -233,7 +233,6 @@
                 <div><label for="status" class="block mb-2">Status Periode</label><select id="status" name="status" required class="{{ $input }}"><option value="ditutup">Ditutup</option><option value="dibuka">Dibuka</option></select></div>
                 <div><label for="tanggal_buka" class="block mb-2">Tanggal Buka</label><input id="tanggal_buka" name="tanggal_buka" type="date" required class="{{ $input }}"></div>
                 <div><label for="tanggal_tutup" class="block mb-2">Tanggal Tutup</label><input id="tanggal_tutup" name="tanggal_tutup" type="date" required class="{{ $input }}"></div>
-                <fieldset class="sm:col-span-2"><legend class="font-label-md mb-3">Kategori Client</legend><div class="flex flex-wrap gap-4">@foreach (\App\Models\JenisClient::PERIOD_REQUIRED_CATEGORIES as $category)<label class="inline-flex items-center gap-2"><input type="checkbox" name="kategori_client[]" value="{{ $category }}" checked class="w-4 h-4 accent-secondary">{{ \App\Models\JenisClient::CATEGORIES[$category] }}</label>@endforeach</div></fieldset>
                 <div class="sm:col-span-2">
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <label for="dokumen_kipk" class="font-label-md">Daftar NIM Penerima KIP-K (CSV)</label>
@@ -243,7 +242,7 @@
                     <p class="text-caption-sm text-on-surface-variant mt-1.5">Format kolom: <code>nim,nama</code>. Jika diunggah, sistem otomatis menolak pendaftar KIP-K yang NIM-nya tidak ada dalam daftar ini.</p>
                 </div>
             </div>
-            <p class="bg-surface-container-low rounded-xl p-4 text-caption-sm text-on-surface-variant">Status Dibuka hanya menerima pendaftaran kategori yang dipilih selama rentang tanggal pendaftaran. Kategori lain dapat mendaftar tanpa periode.</p>
+            <p class="bg-surface-container-low rounded-xl p-4 text-caption-sm text-on-surface-variant">Setiap periode berlaku bersama untuk Maba Lokal KIP-K dan Maba Lokal NON KIP-K (Reguler). Status Dibuka menerima pendaftaran kedua kategori selama rentang tanggal pendaftaran. Kategori lain dapat mendaftar tanpa periode.</p>
             </div>
             <footer class="flex justify-end gap-3 p-space-lg border-t border-surface-container bg-white shrink-0"><button type="button" data-close-editor class="rounded-xl bg-surface-container-low text-on-surface-variant px-4 py-2.5 text-label-md cursor-pointer">Batal</button><button type="submit" class="rounded-xl bg-secondary text-on-secondary px-5 py-2.5 text-label-md font-semibold hover:bg-on-secondary-fixed-variant cursor-pointer disabled:opacity-50">Simpan Periode</button></footer>
         </form>

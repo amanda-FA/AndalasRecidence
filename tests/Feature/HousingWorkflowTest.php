@@ -9,6 +9,7 @@ use App\Models\JenisClient;
 use App\Models\Kamar;
 use App\Models\Pembayaran;
 use App\Models\PendaftaranHunian;
+use App\Models\PenempatanKamar;
 use App\Models\Pengguna;
 use App\Models\PeriodePendaftaran;
 use App\Models\Role;
@@ -45,7 +46,7 @@ class HousingWorkflowTest extends TestCase
         $this->seed([JenisClientSeeder::class, JenisBerkasSeeder::class]);
         $this->admin = $this->user('Admin Layanan');
         $this->facilitator = $this->user('Fasilitator');
-        $this->type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
+        $this->type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
         $this->female = Gedung::create(['nama_gedung' => 'Gedung (A)', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 2, 'lokasi_pengambilan_kunci' => 'Pos Gedung A']);
         $this->male = Gedung::create(['nama_gedung' => 'Gedung (F)', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 3]);
         foreach ([$this->female, $this->male] as $building) {
@@ -69,7 +70,7 @@ class HousingWorkflowTest extends TestCase
 
     private function room(Gedung $building): Kamar
     {
-        return Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $this->type->id_tipeKamar, 'nomor_kamar' => 'ROOM-'.(Kamar::count() + 1), 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        return \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $this->type->id_tipeKamar, 'nomor_kamar' => 'ROOM-'.(Kamar::count() + 1), 'lantai' => 1, 'status_kamar' => 'tersedia']);
     }
 
     private function application(string $category = 'reguler'): array
@@ -114,13 +115,14 @@ class HousingWorkflowTest extends TestCase
     {
         $user = $this->user();
         $this->type->update(['satuan_tarif' => 'hari']);
+        $this->type->tarifHunians()->update(['satuan_tarif' => 'hari']);
         $start = today()->addDays(2);
         $payload = $this->application() + ['tanggal_masuk' => $start->toDateString(), 'durasi_hari' => 3];
         $this->actingAs($user)->post(route('pendaftaran.store'), $payload)->assertSessionHasNoErrors();
         $record = PendaftaranHunian::sole();
-        $this->assertSame($start->toDateString(), $record->tanggal_masuk->toDateString());
+        $this->assertSame($start->toDateString(), $record->rencana_masuk->toDateString());
         $this->assertSame($start->copy()->addDays(3)->toDateString(), $record->rencana_keluar->toDateString());
-        $this->assertNull($record->id_kamar);
+        $this->assertNull($record->kamar);
         $this->assertDatabaseCount('penempatan_kamar', 0);
     }
 
@@ -128,8 +130,9 @@ class HousingWorkflowTest extends TestCase
     {
         $user = $this->user();
         $this->type->update(['satuan_tarif' => 'hari']);
+        $this->type->tarifHunians()->update(['satuan_tarif' => 'hari']);
         $this->actingAs($user);
-        foreach ([['tanggal_masuk' => today()->subDay()->toDateString()], ['durasi_hari' => 0], ['durasi_hari' => 366], ['durasi_hari' => 'abc']] as $invalid) {
+        foreach ([['rencana_masuk' => today()->subDay()->toDateString()], ['durasi_hari' => 0], ['durasi_hari' => 366], ['durasi_hari' => 'abc']] as $invalid) {
             $this->post(route('pendaftaran.store'), array_replace($this->application(), $invalid))->assertSessionHasErrors(array_keys($invalid));
         }
         $this->assertDatabaseCount('pendaftaran_hunian', 0);
@@ -138,7 +141,7 @@ class HousingWorkflowTest extends TestCase
     public function test_client_can_only_choose_building_and_type_matching_gender_and_category(): void
     {
         $user = $this->user();
-        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('name="id_tipeKamar"', false)->assertDontSee('name="id_kamar"', false)->assertDontSee('name="nomor_bed"', false)->assertSee('name="tanggal_masuk"', false)->assertDontSee('name="rencana_keluar"', false)->assertDontSee($this->male->nama_gedung);
+        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertSee('name="id_tipeKamar"', false)->assertDontSee('name="id_kamar"', false)->assertDontSee('name="nomor_bed"', false)->assertSee('name="rencana_masuk"', false)->assertDontSee('name="rencana_keluar"', false)->assertDontSee($this->male->nama_gedung);
         $this->post(route('pendaftaran.store'), $this->application() + ['id_kamar' => Kamar::first()->id_kamar, 'nomor_bed' => 1, 'id_bed' => $this->female->kamars()->first()->beds()->first()->id_bed])->assertSessionHasErrors(['id_kamar', 'nomor_bed', 'id_bed']);
         $bad = $this->application();
         $bad['id_gedung'] = $this->male->id_gedung;
@@ -155,7 +158,7 @@ class HousingWorkflowTest extends TestCase
     {
         foreach (array_keys(JenisClient::CATEGORIES) as $category) {
             $record = $this->register($category);
-            $this->assertNull($record->id_kamar);
+            $this->assertNull($record->kamar);
             if ($record->client->canChooseRoom()) {
                 $this->pay($record);
             }
@@ -165,10 +168,10 @@ class HousingWorkflowTest extends TestCase
             $this->post(route('verifikasi-pendaftaran.assign', $record), $this->assignment($room))->assertSessionHasNoErrors();
             $record->refresh();
             $this->assertSame('terverifikasi', $record->status_pendaftaran);
-            $this->assertSame($room->id_kamar, $record->id_kamar);
+            $this->assertSame($room->id_kamar, $record->kamar?->id_kamar);
             $this->assertSame(1, $record->penempatanKamars()->sole()->nomor_bed);
             $this->assertSame($room->beds()->where('nomor_bed', 1)->value('id_bed'), $record->penempatanKamars()->sole()->id_bed);
-            $this->assertSame('Pos Gedung A', $record->lokasi_kunci);
+            $this->assertSame('Pos Gedung A', $record->penempatanKamars()->sole()->lokasi_kunci);
         }
     }
 
@@ -208,9 +211,10 @@ class HousingWorkflowTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2028-02-29 10:00:00'));
         $this->period->update(['tanggal_buka' => today()->subDay(), 'tanggal_tutup' => today()->addMonth()]);
         $record = $this->register();
-        $this->assertSame('2028-02-29', $record->tanggal_masuk->toDateString());
+        $this->assertSame('2028-02-29', $record->rencana_masuk->toDateString());
         $this->assertSame('2029-02-28', $record->rencana_keluar->toDateString());
         $this->pay($record);
+        $paidAmount = $record->pembayarans()->sum('jumlah');
         $this->actingAs($this->admin)->get(route('verifikasi-pendaftaran.penempatan', $record))
             ->assertOk()->assertViewHas('end', '2029-02-28')->assertSee('data-registration-schedule', false);
         $this->get(route('verifikasi-pendaftaran.penempatan', [$record, 'tanggal_masuk' => '2028-03-01', 'rencana_keluar' => '2029-03-10']))
@@ -222,9 +226,11 @@ class HousingWorkflowTest extends TestCase
         $assignment['jadwal_kunci_selesai'] = '2028-03-01T12:00';
         $this->post(route('verifikasi-pendaftaran.assign', $record), $assignment)->assertSessionHasNoErrors();
         $record->refresh();
-        $this->assertSame('2028-03-01', $record->tanggal_masuk->toDateString());
-        $this->assertSame('2029-03-10', $record->rencana_keluar->toDateString());
-        $this->assertSame('2029-03-10', $record->penempatanKamars()->sole()->rencana_keluar->toDateString());
+        $this->assertSame('2028-02-29', $record->rencana_masuk->toDateString());
+        $this->assertSame('2029-02-28', $record->rencana_keluar->toDateString());
+        $this->assertSame('2029-03-10', $record->penempatanKamars()->sole()->batas_akhir_hunian->toDateString());
+        $this->assertEquals($paidAmount, $record->pembayarans()->sum('jumlah'));
+        $this->assertSame('2028-03-01', $record->penempatanKamars()->sole()->tanggal_masuk->toDateString());
     }
 
     public function test_document_preview_download_and_correction_keep_ownership_and_history(): void
@@ -325,21 +331,21 @@ class HousingWorkflowTest extends TestCase
     public function test_daily_and_monthly_prices_use_stay_duration_and_keep_issued_invoice_amounts(): void
     {
         foreach (['hari' => ['Umum', 100000, today()->addDays(5), '500000.00'], 'bulan' => ['Medium', 300000, today()->addMonth()->addDays(3), '600000.00']] as $unit => [$name, $rate, $end, $expected]) {
-            $type = TipeKamar::create(['nama_tipe' => $name, 'kapasitas' => 2, 'tarif' => $rate, 'satuan_tarif' => $unit]);
-            Kamar::create(['id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'PRICE-'.$unit, 'lantai' => 1, 'status_kamar' => 'tersedia']);
+            $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => $name, 'kapasitas' => 2, 'tarif' => $rate, 'satuan_tarif' => $unit]);
+            \Tests\Support\HousingPriceFixture::room(['id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'PRICE-'.$unit, 'lantai' => 1, 'status_kamar' => 'tersedia']);
             $user = $this->user(category: 'guest');
             $payload = $this->application('guest');
             $payload['id_tipeKamar'] = $type->id_tipeKamar;
             $payload['rencana_keluar'] = $end->toDateString();
             $this->actingAs($user)->post(route('pendaftaran.store'), $payload)->assertSessionHasNoErrors();
             $record = $user->client->pendaftaranHunians()->sole();
-            $this->assertSame(today()->toDateString(), $record->tanggal_masuk->toDateString());
+            $this->assertSame(today()->toDateString(), $record->rencana_masuk->toDateString());
             $this->assertSame($unit === 'hari' ? today()->addDay()->toDateString() : today()->addMonthNoOverflow()->toDateString(), $record->rencana_keluar->toDateString());
             $record->update(['rencana_keluar' => $end]);
             $service = app(PembayaranService::class);
             $payment = $service->terbitkanTagihan($record);
             $this->assertSame($expected, $payment->jumlah);
-            $type->update(['tarif' => $rate * 2]);
+            $type->tarifHunians()->update(['nominal' => $rate * 2]);
             $this->assertSame($expected, $service->terbitkanTagihan($record)->jumlah);
         }
     }
@@ -347,18 +353,29 @@ class HousingWorkflowTest extends TestCase
     public function test_repairing_legacy_zero_price_rooms_preserves_registration_and_payment_history(): void
     {
         $this->female->update(['nama_gedung' => 'Gedung Asrama RPX (A)', 'jumlah_lantai' => 4]);
-        $legacyType = TipeKamar::create(['nama_tipe' => 'Reguler', 'kapasitas' => 4, 'tarif' => 0]);
+        $legacyType = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Reguler', 'kapasitas' => 4, 'tarif' => 0]);
         $room = $this->female->kamars()->first();
         $room->update(['nomor_kamar' => '1A.01', 'id_tipeKamar' => $legacyType->id_tipeKamar, 'status_kamar' => 'perbaikan']);
         $owner = $this->user();
-        $record = PendaftaranHunian::create(['id_client' => $owner->client->id_client, 'id_periode' => $this->period->id_periode, 'id_kamar' => $room->id_kamar, 'id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $legacyType->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_verifikasi']);
+        $record = PendaftaranHunian::create(['id_client' => $owner->client->id_client, 'id_periode' => $this->period->id_periode, 'id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $legacyType->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_verifikasi']);
+        PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar,
+            'nomor_bed' => 1, 'tanggal_masuk' => today()->subDay(), 'status_penempatan' => 'aktif']);
         $payment = Pembayaran::create(['id_pendaftaran' => $record->id_pendaftaran, 'jumlah' => 123000, 'status_pembayaran' => 'menunggu', 'metode_bayar' => 'belum_dipilih']);
         $this->seed(DataAsramaSeeder::class);
         $this->assertGreaterThan(0, $room->fresh()->tarif);
         $this->assertSame('perbaikan', $room->fresh()->status_kamar);
-        $this->assertSame($room->fresh()->id_tipeKamar, $record->fresh()->id_tipeKamar);
-        $this->assertSame($room->id_kamar, $record->fresh()->id_kamar);
+        $this->assertSame($legacyType->id_tipeKamar, $record->fresh()->id_tipeKamar);
+        $this->assertSame($room->id_kamar, $record->fresh()->kamar?->id_kamar);
         $this->assertSame('123000.00', $payment->fresh()->jumlah);
         $this->assertSame(1, PendaftaranHunian::count());
+    }
+
+    public function test_missing_official_rate_is_not_offered_or_bookable_without_fallback(): void
+    {
+        $this->type->tarifHunians()->delete();
+        $user=$this->user();
+        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertViewHas('roomChoices',fn($choices)=>$choices->isEmpty());
+        $this->post(route('pendaftaran.store'),$this->application())->assertSessionHasErrors('id_tipeKamar');
+        $this->assertDatabaseCount('pendaftaran_hunian',0);
     }
 }

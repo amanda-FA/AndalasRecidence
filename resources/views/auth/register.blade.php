@@ -69,7 +69,7 @@
                                         <span class="font-title-md text-[14px] text-primary font-semibold">{{ $name }}</span>
                                         <input @checked(! $isDisabled && $selectedCategory === $code) @disabled($isDisabled) class="h-4 w-4 shrink-0 text-secondary focus:ring-secondary disabled:cursor-not-allowed" name="applicant_category" type="radio" value="{{ $code }}" required>
                                     </div>
-                                    <p class="font-caption-sm text-caption-sm {{ $isDisabled ? 'text-error' : 'text-on-surface-variant' }}">{{ $isDisabled ? 'Periode pendaftaran belum dibuka' : ($adminPlacement ? 'Ditempatkan Admin Layanan' : 'Dapat memilih gedung dan kamar') }}</p>
+                                    <p class="font-caption-sm text-caption-sm {{ $isDisabled ? 'text-error' : 'text-on-surface-variant' }}">{{ $isDisabled ? 'Periode pendaftaran belum dibuka' : ($adminPlacement ? 'Ditempatkan Admin Layanan' : 'Dapat memilih gedung dan tipe kamar') }}</p>
                                 </label>
                             @endforeach
                         </div>

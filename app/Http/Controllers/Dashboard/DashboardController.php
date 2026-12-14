@@ -94,7 +94,7 @@ class DashboardController extends Controller
             'kamar:id_kamar,id_gedung',
             'pendaftaranHunian.client.jenisClient',
         ])
-            ->where('status_penempatan', 'aktif')
+            ->current()
             ->whereHas('kamar', fn ($q) => $q->whereIn('id_gedung', $gedungIds));
 
         if ($selectedPeriode) {

@@ -120,7 +120,8 @@ class AccountSettingsTest extends TestCase
     {
         $admin = $this->user('Admin Layanan');
         $employee = $this->user('GO');
-        $facility = Fasilitas::create(['nama_fasilitas' => 'Lampu', 'kondisi' => 'Rusak Ringan']);
+        $building = \App\Models\Gedung::create(['nama_gedung' => 'Activity History', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 1]);
+        $facility = \Tests\Support\FacilityFixture::create(['nama_fasilitas' => 'Lampu', 'kondisi' => 'Rusak Ringan', 'id_gedung' => $building->id_gedung]);
         $report = LaporanKerusakan::create(['id_pengguna' => $employee->id_pengguna, 'id_fasilitas' => $facility->id_fasilitas, 'deskripsi' => 'Lampu perlu diperbaiki', 'tanggal_lapor' => today(), 'status_perbaikan' => 'menunggu']);
         $this->actingAs($admin)->deleteJson(route('accounts.destroy', $employee))->assertOk();
         $this->assertSame($employee->id_pengguna, $report->fresh()->id_pengguna);

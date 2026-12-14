@@ -25,7 +25,7 @@ class PimpinanPerformanceTest extends TestCase
                 'password' => 'Password123!', 'status_aktif' => true]);
         }
         $building = Gedung::create(['nama_gedung' => 'Gedung Uji Kinerja', 'jenis_penghuni' => 'campuran', 'jumlah_lantai' => 1]);
-        $facility = Fasilitas::create(['id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Lampu Koridor', 'kondisi' => 'Baik', 'aktif' => true]);
+        $facility = \Tests\Support\FacilityFixture::create(['id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Lampu Koridor', 'kondisi' => 'Baik', 'aktif' => true]);
         $report = LaporanKerusakan::create(['id_pengguna' => $users['Pimpinan']->id_pengguna, 'id_fasilitas' => $facility->id_fasilitas,
             'deskripsi' => 'Lampu koridor sudah diperbaiki.', 'tanggal_lapor' => today(), 'tanggal_selesai' => today(), 'status_perbaikan' => 'selesai']);
         PenugasanPerbaikan::create(['id_laporan' => $report->id_laporan, 'id_pengguna' => $users['Teknisi']->id_pengguna,

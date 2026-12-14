@@ -53,7 +53,7 @@ class PembayaranController extends Controller
 
         $skema = $service->getSkemaPembayaran($kategori);
         if ($pendaftaran?->tipeKamar) {
-            $skema['satuan'] = 'Per '.($pendaftaran->tipeKamar->satuan_tarif ?? 'tahun').' / orang';
+            $skema['satuan'] = 'Per '.($pendaftaran->satuan_hunian ?? $pendaftaran->tipeKamar->satuan_tarif ?? 'tahun').' / orang';
         }
 
         $tarif = null;

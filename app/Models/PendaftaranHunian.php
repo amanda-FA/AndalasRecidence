@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 
 class PendaftaranHunian extends Model
 {
@@ -20,19 +21,14 @@ class PendaftaranHunian extends Model
         'id_gedung',
         'id_periode',
         'id_tipeKamar',
-        'id_kamar',
         'id_admin',
         'tanggal_daftar',
         'status_pendaftaran',
         'tanggal_verifikasi',
         'catatan_verifikasi',
-        'tanggal_masuk',
+        'satuan_hunian',
+        'rencana_masuk',
         'rencana_keluar',
-        'jadwal_kunci_mulai',
-        'jadwal_kunci_selesai',
-        'lokasi_kunci',
-        'penanggung_jawab',
-        'kontak_penanggung_jawab',
     ];
 
     protected function casts(): array
@@ -40,10 +36,8 @@ class PendaftaranHunian extends Model
         return [
             'tanggal_daftar' => 'datetime',
             'tanggal_verifikasi' => 'datetime',
-            'tanggal_masuk' => 'date',
+            'rencana_masuk' => 'date',
             'rencana_keluar' => 'date',
-            'jadwal_kunci_mulai' => 'datetime',
-            'jadwal_kunci_selesai' => 'datetime',
         ];
     }
 
@@ -67,9 +61,17 @@ class PendaftaranHunian extends Model
         return $this->belongsTo(TipeKamar::class, 'id_tipeKamar', 'id_tipeKamar');
     }
 
-    public function kamar(): BelongsTo
+    // Actual room comes exclusively from the most recent placement, including
+    // completed placements for historical invoices and clearance letters.
+    public function kamar(): HasOneThrough
     {
-        return $this->belongsTo(Kamar::class, 'id_kamar', 'id_kamar');
+        return $this->hasOneThrough(Kamar::class, PenempatanKamar::class,
+            'id_pendaftaran', 'id_kamar', 'id_pendaftaran', 'id_kamar')
+            ->where('penempatan_kamar.id_penempatan', function ($query) {
+                $query->select('latest.id_penempatan')->from('penempatan_kamar as latest')
+                    ->whereColumn('latest.id_pendaftaran', 'penempatan_kamar.id_pendaftaran')
+                    ->orderByDesc('latest.tanggal_masuk')->orderByDesc('latest.id_penempatan')->limit(1);
+            });
     }
 
     public function admin(): BelongsTo

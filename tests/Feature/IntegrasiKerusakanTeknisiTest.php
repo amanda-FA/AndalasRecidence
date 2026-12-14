@@ -161,9 +161,9 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 'tanggal_tutup' => '2026-12-30',
                 'status' => 'dibuka',
             ]);
-            $tipe = TipeKamar::first() ?? TipeKamar::create(['nama_tipe' => 'Standar E2E', 'kapasitas' => 4, 'tarif' => 1200000]);
+            $tipe = TipeKamar::first() ?? \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar E2E', 'kapasitas' => 4, 'tarif' => 1200000]);
             $gedung = Gedung::create(['nama_gedung' => 'Gedung Integrasi E2E', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 3]);
-            $kamar = Kamar::create([
+            $kamar = \Tests\Support\HousingPriceFixture::room([
                 'id_gedung' => $gedung->id_gedung,
                 'id_tipeKamar' => $tipe->id_tipeKamar,
                 'nomor_kamar' => '208',
@@ -185,7 +185,7 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 'status_penempatan' => 'aktif',
             ]);
 
-            $fasilitas = Fasilitas::create([
+            $fasilitas = \Tests\Support\FacilityFixture::create([
                 'id_gedung' => $gedung->id_gedung,
                 'id_kamar' => $kamar->id_kamar,
                 'nama_fasilitas' => 'AC Kamar E2E',
@@ -325,16 +325,16 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 'status_aktif' => 1,
             ]);
 
-            $tipe = TipeKamar::first() ?? TipeKamar::create(['nama_tipe' => 'Standar GO', 'kapasitas' => 4, 'tarif' => 1000000]);
+            $tipe = TipeKamar::first() ?? \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar GO', 'kapasitas' => 4, 'tarif' => 1000000]);
             $gedung = Gedung::create(['nama_gedung' => 'Gedung Audit GO', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2]);
-            $kamar = Kamar::create([
+            $kamar = \Tests\Support\HousingPriceFixture::room([
                 'id_gedung' => $gedung->id_gedung,
                 'id_tipeKamar' => $tipe->id_tipeKamar,
                 'nomor_kamar' => '105',
                 'lantai' => 1,
                 'status_kamar' => 'tersedia',
             ]);
-            $fasilitas = Fasilitas::create([
+            $fasilitas = \Tests\Support\FacilityFixture::create([
                 'id_gedung' => $gedung->id_gedung,
                 'id_kamar' => $kamar->id_kamar,
                 'nama_fasilitas' => 'Meja Belajar Kayu',

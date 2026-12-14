@@ -45,7 +45,7 @@ class WorkbookSeederTest extends TestCase
         $source = $this->seedWorkbook();
         foreach (['role' => 6, 'pengguna' => 12, 'client' => 1, 'jenis_client' => 7, 'gedung' => 10,
             'gedung_jenis_client' => 46, 'tipe_kamar' => 34, 'kamar' => 798, 'bed' => 2482,
-            'fasilitas' => 2346, 'jenis_berkas' => 3, 'periode_pendaftaran' => 1, 'tarif_hunian' => 40] as $table => $count) {
+            'jenis_fasilitas' => 12, 'fasilitas' => 2334, 'jenis_berkas' => 3, 'periode_pendaftaran' => 1, 'tarif_hunian' => 40] as $table => $count) {
             $this->assertDatabaseCount($table, $count);
         }
         foreach (['pendaftaran_hunian', 'berkas_pendaftaran', 'penempatan_kamar', 'pembayaran',
@@ -66,17 +66,17 @@ class WorkbookSeederTest extends TestCase
             $actual = $room->getRelation('tipeKamar');
             $this->assertSame($type['nama_tipe'], $actual->nama_tipe);
             $this->assertSame($type['kapasitas'], $actual->kapasitas);
-            $this->assertSame($type['tarif'], $actual->tarif);
+            $this->assertTrue($actual->tarifHunians()->where('id_gedung', $room->id_gedung)->where('nominal', $type['tarif'])->exists());
             $this->assertSame($type['satuan_tarif'], $actual->satuan_tarif);
             $this->assertSame($row['lantai'], $room->lantai);
         }
         $this->assertSame(2482, (int) DB::table('kamar')->join('tipe_kamar', 'kamar.id_tipeKamar', '=', 'tipe_kamar.id_tipeKamar')->sum('kapasitas'));
-        $this->assertSame(12, Fasilitas::pilihan()->count());
-        $this->assertSame(11, Fasilitas::pilihan('kamar')->count());
-        $this->assertSame(1, Fasilitas::pilihan('gedung')->count());
+        $this->assertSame(12, \App\Models\JenisFasilitas::pilihan()->count());
+        $this->assertSame(11, \App\Models\JenisFasilitas::pilihan('kamar')->count());
+        $this->assertSame(1, \App\Models\JenisFasilitas::pilihan('gedung')->count());
         $this->assertSame(4, Fasilitas::whereNotNull('id_gedung')->whereNull('id_kamar')->count());
         $this->assertSame(2330, Fasilitas::whereNotNull('id_kamar')->count());
-        $this->assertSame(0, Fasilitas::whereNotNull('id_gedung')->whereNull('id_fasilitas_acuan')->count());
+        $this->assertSame(0, Fasilitas::whereNull('id_jenis_fasilitas')->count());
         $this->assertSame(['Pimpinan' => 1, 'Admin Layanan' => 1, 'Fasilitator' => 3, 'GO' => 3, 'Teknisi' => 3, 'Client' => 1],
             Pengguna::with('role')->get()->groupBy(fn ($user) => $user->role->nama_role)->map->count()->all());
         $client = Pengguna::where('email', 'client@unand.ac.id')->firstOrFail()->client;
@@ -89,7 +89,7 @@ class WorkbookSeederTest extends TestCase
         $this->seedWorkbook();
         $keys = ['role' => 'id_role', 'pengguna' => 'id_pengguna', 'client' => 'id_client', 'jenis_client' => 'id_jenis_client',
             'gedung' => 'id_gedung', 'tipe_kamar' => 'id_tipeKamar', 'kamar' => 'id_kamar', 'bed' => 'id_bed',
-            'fasilitas' => 'id_fasilitas', 'jenis_berkas' => 'id_jenis_berkas', 'periode_pendaftaran' => 'id_periode', 'tarif_hunian' => 'id_tarif'];
+            'jenis_fasilitas' => 'id_jenis_fasilitas', 'fasilitas' => 'id_fasilitas', 'jenis_berkas' => 'id_jenis_berkas', 'periode_pendaftaran' => 'id_periode', 'tarif_hunian' => 'id_tarif'];
         $before = [];
         foreach ($keys as $table => $key) {
             $before[$table] = DB::table($table)->orderBy($key)->get()->toJson();
@@ -135,9 +135,9 @@ class WorkbookSeederTest extends TestCase
         $user->update(['password' => Hash::make('ChangedPassword123!')]);
         $room = Kamar::whereHas('gedung', fn ($query) => $query->where('nama_gedung', 'Asrama RPX (A)'))->where('nomor_kamar', '1A.01')->firstOrFail();
         $record = PendaftaranHunian::create(['id_client' => $user->client->id_client, 'id_gedung' => $room->id_gedung,
-            'id_kamar' => $room->id_kamar, 'id_tipeKamar' => $room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
+            'id_tipeKamar' => $room->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
         $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar,
-            'nomor_bed' => 1, 'tanggal_masuk' => today()->subDay(), 'rencana_keluar' => today()->addMonth(), 'status_penempatan' => 'aktif']);
+            'nomor_bed' => 1, 'tanggal_masuk' => today()->subDay(), 'batas_akhir_hunian' => today()->addMonth(), 'status_penempatan' => 'aktif']);
         $room->update(['status_kamar' => 'perbaikan']);
         $placement->bed->update(['status_operasional' => 'perbaikan']);
         $facility = $room->fasilitas()->firstOrFail();
@@ -161,16 +161,16 @@ class WorkbookSeederTest extends TestCase
         $room = Kamar::whereHas('gedung', fn ($query) => $query->where('nama_gedung', 'Asrama RPX (A)'))->where('nomor_kamar', '1A.01')->firstOrFail();
         $this->actingAs($facilitator)->get(route('kamar.edit', $room))->assertOk()
             ->assertSee('Full Furniture')->assertDontSee('AC Pendingin Ruangan')
-            ->assertViewHas('selectedFacilityIds', fn ($ids) => Fasilitas::whereIn('id_fasilitas', $ids)->orderBy('nama_fasilitas')->pluck('nama_fasilitas')->all() === ['Dipan', 'Lemari', 'Meja Belajar']);
-        $new = Fasilitas::create(['nama_fasilitas' => 'Kipas Angin Baru', 'lingkup' => 'kamar', 'aktif' => true]);
+            ->assertViewHas('selectedFacilityIds', fn ($ids) => \App\Models\JenisFasilitas::whereIn('id_jenis_fasilitas', $ids)->orderBy('nama_fasilitas')->pluck('nama_fasilitas')->all() === ['Dipan', 'Lemari', 'Meja Belajar']);
+        $new = \App\Models\JenisFasilitas::create(['nama_fasilitas' => 'Kipas Angin Baru', 'lingkup' => 'kamar', 'aktif' => true]);
         $this->get(route('kamar.edit', $room))->assertOk()->assertSee('Kipas Angin Baru');
         $new->update(['aktif' => false]);
-        $this->get(route('kamar.edit', $room))->assertOk()->assertDontSee('Kipas Angin Baru');
+        $this->get(route('kamar.edit', $room))->assertOk()->assertSee('Kipas Angin Baru')->assertSee('Jenis nonaktif');
         $shared = Gedung::where('nama_gedung', 'Asrama Pupera Putri (C)')->firstOrFail();
         $this->get(route('gedung.edit', $shared))->assertOk()->assertSee('Kamar Mandi Luar')
             ->assertViewHas('selectedFacilityIds', fn ($ids) => count($ids) === 1);
         $this->assertEqualsCanonicalizing(array_column(array_filter($source->rows('fasilitas_master'), fn ($row) => $row['lingkup'] === 'kamar'), 'nama_fasilitas'),
-            app(FacilitySelectionService::class)->formData('kamar')['facilityOptions']->pluck('nama_fasilitas')->all());
+            app(FacilitySelectionService::class)->formData('kamar')['facilityOptions']->where('aktif', true)->pluck('nama_fasilitas')->all());
     }
 
     public function test_all_building_photos_coordinates_and_source_prices_are_available(): void
@@ -218,7 +218,7 @@ class WorkbookSeederTest extends TestCase
                 ->assertViewHas('roomChoices', fn ($choices) => $choices->first(fn ($choice) => $choice['building_id'] === $buildingId && $choice['type_id'] === $typeId)['rate'] === $expected);
             $record = PendaftaranHunian::create(['id_client' => $user->client->id_client, 'id_gedung' => $buildingId,
                 'id_tipeKamar' => $typeId, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_pembayaran',
-                'tanggal_masuk' => today(), 'rencana_keluar' => today()->addDays(2)]);
+                'rencana_masuk' => today(), 'rencana_keluar' => today()->addDays(2)]);
             $this->assertSame(number_format((float) $expected * 2, 2, '.', ''), app(PembayaranService::class)->hitungTarif($record));
             $record->update(['status_pendaftaran' => 'dibatalkan']);
         }

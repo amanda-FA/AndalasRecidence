@@ -118,7 +118,7 @@ class Kamar extends Model
 
     public function getTarifAttribute(): float
     {
-        return (float) ($this->getRelationValue('tipeKamar')?->tarif ?? 0);
+        return (float) (app(\App\Services\HousingRateService::class)->minimum($this) ?? 0);
     }
 
     public function getTipeKamarAttribute(): string
