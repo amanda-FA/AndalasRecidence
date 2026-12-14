@@ -30,13 +30,20 @@ schema_drain() {
         "$PHP_BIN" -r '
             $dir=$argv[1]; $n=trim(file_get_contents($dir."/writer-nonce"));
             $acks=json_decode(file_get_contents($dir."/writer-acks.json"),true,512,JSON_THROW_ON_ERROR);
+            $parents=json_decode(file_get_contents($dir."/writer-parents.json"),true,512,JSON_THROW_ON_ERROR);
             for($i=1;$i<=4;$i++) {
                 if(trim(file_get_contents($dir."/drain-proof/status-".$i))!=="503") continue;
                 $h=file_get_contents($dir."/drain-proof/header-".$i);
                 if(preg_match("/^X-Delivery-Proof:\\s*([a-f0-9]+)\\s*$/mi",$h,$proof)
-                    && hash_equals($n,$proof[1]) && preg_match("/^X-Delivery-Worker:\\s*([0-9]+)\\s*$/mi",$h,$pid)) $acks[]=(int)$pid[1];
+                    && hash_equals($n,$proof[1]) && preg_match("/^X-Delivery-Worker:\\s*([0-9]+)\\s*$/mi",$h,$pid)) {
+                    $acks[]=(int)$pid[1];
+                    if (preg_match("/^X-Delivery-SAPI:\\s*litespeed\\s*$/mi",$h)
+                        && preg_match("/^X-Delivery-Parent:\\s*([0-9]+)\\s*$/mi",$h,$parent)
+                        && (int)$parent[1]>1 && $parent[1]!==$pid[1]) $parents[(int)$parent[1]]=true;
+                }
             }
             file_put_contents($dir."/writer-acks.json",json_encode(array_values(array_unique($acks)),JSON_THROW_ON_ERROR));
+            file_put_contents($dir."/writer-parents.json",json_encode($parents,JSON_THROW_ON_ERROR));
             ' "$STAGE" || return 1
         if "$PHP_BIN" "$SCRIPT_DIR/writer_drain.php" check "$STAGE" "$APP" && schema_command writers; then
             stable=$((stable + 1))
