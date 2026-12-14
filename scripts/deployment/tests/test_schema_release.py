@@ -167,3 +167,10 @@ printf '%s %s' "$result" "$LIVE_STARTED"
                 source=(SCRIPTS.parents[1]/'database/migrations'/f'{name}.php').read_bytes()
                 self.assertEqual(hashlib.sha256(source.replace(b'\r\n',b'\n')).hexdigest(),digest)
                 self.assertIn(digest,(SCRIPTS/'payload.py').read_text())
+
+    def test_writer_proof_and_ordinary_maintenance_guard_do_not_use_exempt_health_route(self):
+        source=(SCRIPTS/'schema.sh').read_text()
+        self.assertIn('/?delivery_drain=',source)
+        self.assertNotIn('/up?delivery_drain=',source)
+        self.assertIn('"$SITE_URL/") || return 1',source)
+        self.assertIn("printf '/up\\n/build/manifest.json",source)

@@ -19,7 +19,7 @@ schema_drain() {
             "$PHP_BIN" -r '
                 $n=trim(file_get_contents($argv[1]."/writer-nonce"));
                 file_put_contents($argv[1]."/drain-proof/request-".$argv[2].".cfg",
-                    "url = \"".$argv[3]."/up?delivery_drain=".$n."&i=".$argv[2]."\"\nheader = \"X-Delivery-Drain: ".$n."\"\nheader = \"Cache-Control: no-cache\"\n");
+                    "url = \"".$argv[3]."/?delivery_drain=".$n."&i=".$argv[2]."\"\nheader = \"X-Delivery-Drain: ".$n."\"\nheader = \"Cache-Control: no-cache\"\n");
                 ' "$STAGE" "$i" "$SITE_URL" || return 1
             curl --silent --show-error --proto '=https' --tlsv1.2 --connect-timeout 5 --max-time 15 \
                 --config "$STAGE/drain-proof/request-$i.cfg" --dump-header "$STAGE/drain-proof/header-$i" \
@@ -109,7 +109,7 @@ schema_health_in_maintenance() {
         [[ $status == 200 ]] || return 1
     done <<< "$(printf '/up\n/build/manifest.json\n%s' "$assets")"
     # Unauthenticated users must still be blocked before publication.
-    status=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 20 "$SITE_URL/up") || return 1
+    status=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 20 "$SITE_URL/") || return 1
     [[ $status == 503 ]] || { die 'Maintenance no longer protects ordinary traffic.'; return 1; }
 }
 
