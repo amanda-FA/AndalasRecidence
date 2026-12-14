@@ -1,5 +1,6 @@
 """Schema release regressions: no hosting, credentials, or application data."""
 import base64
+import hashlib
 import json
 import re
 import subprocess
@@ -157,3 +158,12 @@ printf '%s %s' "$result" "$LIVE_STARTED"
         result,commands=self.schema_flow(migration_failure=True)
         self.assertEqual(result,'1 true')
         self.assertEqual(commands,['capture','writers','migrate'])
+
+    def test_migration_pins_match_canonical_tracked_sources_not_windows_checkout_bytes(self):
+        pairs=re.findall(r"'(2026_[^']+)' => '([a-f0-9]{64})'",(SCRIPTS/'migration_plan.php').read_text())
+        self.assertEqual(len(pairs),6)
+        for name,digest in pairs:
+            with self.subTest(migration=name):
+                source=(SCRIPTS.parents[1]/'database/migrations'/f'{name}.php').read_bytes()
+                self.assertEqual(hashlib.sha256(source.replace(b'\r\n',b'\n')).hexdigest(),digest)
+                self.assertIn(digest,(SCRIPTS/'payload.py').read_text())
