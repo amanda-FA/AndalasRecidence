@@ -202,7 +202,7 @@ class KamarController extends Controller
                 'status_kamar' => $data['status'],
             ])->save();
             if ($request->has('fasilitas_present') || $request->has('fasilitas')) {
-                app(FacilitySelectionService::class)->sync($owner, $data['fasilitas'] ?? []);
+                app(FacilitySelectionService::class)->sync($owner, $data['fasilitas'] ?? [], $data);
             }
         });
     }

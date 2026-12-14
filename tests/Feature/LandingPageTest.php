@@ -35,7 +35,7 @@ class LandingPageTest extends TestCase
         $building = Gedung::create(['nama_gedung' => 'Hunian Data Asli', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2, 'keterangan' => 'Informasi hunian dari database']);
         $type = TipeKamar::create(['nama_tipe' => 'Standar Dua', 'kapasitas' => 2, 'tarif' => 2500000]);
         $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
-        Fasilitas::create(['id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Meja Belajar', 'kondisi' => 'Baik']);
+        \Tests\Support\FacilityFixture::create(['id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Meja Belajar', 'kondisi' => 'Baik']);
 
         return compact('building', 'type', 'room');
     }

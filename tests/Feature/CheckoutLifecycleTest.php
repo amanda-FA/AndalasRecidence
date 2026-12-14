@@ -60,7 +60,7 @@ class CheckoutLifecycleTest extends TestCase
         $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'A'.$user->id_pengguna, 'lantai' => 1, 'status_kamar' => 'tersedia']);
         $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'satuan_hunian' => 'tahun', 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
         $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => today()->subMonth(), 'batas_akhir_hunian' => today()->addMonth(), 'status_penempatan' => 'aktif']);
-        $facilities = collect(['Lampu', 'Lemari'])->map(fn ($name) => Fasilitas::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => $name, 'kondisi' => 'Baik', 'aktif' => true]));
+        $facilities = collect(['Lampu', 'Lemari'])->map(fn ($name) => \Tests\Support\FacilityFixture::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => $name, 'kondisi' => 'Baik', 'aktif' => true]));
         if (! in_array($category, ['kipk', 'international_funded', 'summer_course'])) {
             Pembayaran::create(['id_pendaftaran' => $record->id_pendaftaran, 'jumlah' => 1000000, 'status_pembayaran' => 'lunas', 'tanggal_bayar' => today(), 'metode_bayar' => 'transfer']);
         }
@@ -401,5 +401,36 @@ class CheckoutLifecycleTest extends TestCase
         } finally {
             PengajuanCheckout::setEventDispatcher($dispatcher);
         }
+    }
+
+    public function test_facility_retirement_waits_for_go_and_does_not_remove_inspection_history(): void
+    {
+        $resident=$this->resident();$checkout=$this->requestCheckout($resident);$unit=$resident['facilities'][0];
+        $remaining=$resident['facilities']->skip(1)->pluck('id_jenis_fasilitas')->all();
+        $sync=function()use($resident,$remaining,$unit){
+            \Illuminate\Support\Facades\DB::transaction(function()use($resident,$remaining,$unit){
+                $room=Kamar::whereKey($resident['room']->id_kamar)->lockForUpdate()->firstOrFail();
+                app(\App\Services\FacilitySelectionService::class)->sync($room,$remaining,['nonaktifkan_fasilitas'=>[$unit->id_fasilitas]]);
+            });
+        };
+        try{$sync();$this->fail('An incomplete inspection must protect its inventory.');}
+        catch(\Illuminate\Validation\ValidationException $e){$this->assertArrayHasKey('nonaktifkan_fasilitas',$e->errors());}
+        $this->assertTrue($unit->fresh()->aktif);
+        $this->inspect($resident,$checkout);$sync();
+        $this->assertFalse($unit->fresh()->aktif);
+        $this->assertDatabaseHas('detail_pengecekan',['id_fasilitas'=>$unit->id_fasilitas]);
+        $this->assertSame('selesai',$resident['placement']->fresh()->status_penempatan);
+    }
+    public function test_go_requires_specific_inventory_when_free_name_matches_multiple_units(): void
+    {
+        $resident=$this->resident();$first=$resident['facilities'][0];
+        $second=Fasilitas::create(['id_jenis_fasilitas'=>$first->id_jenis_fasilitas,'id_kamar'=>$resident['room']->id_kamar,'label_unit'=>'Lampu B','kondisi'=>'Baik','aktif'=>true]);
+        $fields=['id_gedung'=>$resident['room']->id_gedung,'id_kamar'=>$resident['room']->id_kamar,'judul_kerusakan'=>'Lampu bermasalah','deskripsi'=>'Lampu tidak menyala dan perlu diperiksa.'];
+        $this->actingAs($this->go)->postJson(route('go.laporan-kerusakan.store'),$fields+['nama_komponen'=>$first->jenisFasilitas->nama_fasilitas])->assertUnprocessable()->assertJsonValidationErrors('id_fasilitas');
+        $this->assertDatabaseCount('laporan_kerusakan',0);
+        $this->postJson(route('go.laporan-kerusakan.store'),$fields+['id_fasilitas'=>$second->id_fasilitas])->assertCreated();
+        $this->assertDatabaseHas('laporan_kerusakan',['id_fasilitas'=>$second->id_fasilitas]);
+        $this->assertSame('Baik',$second->fresh()->kondisi);
+        $this->assertDatabaseCount('fasilitas',3);
     }
 }

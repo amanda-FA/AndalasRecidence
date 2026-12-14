@@ -185,7 +185,7 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 'status_penempatan' => 'aktif',
             ]);
 
-            $fasilitas = Fasilitas::create([
+            $fasilitas = \Tests\Support\FacilityFixture::create([
                 'id_gedung' => $gedung->id_gedung,
                 'id_kamar' => $kamar->id_kamar,
                 'nama_fasilitas' => 'AC Kamar E2E',
@@ -334,7 +334,7 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 'lantai' => 1,
                 'status_kamar' => 'tersedia',
             ]);
-            $fasilitas = Fasilitas::create([
+            $fasilitas = \Tests\Support\FacilityFixture::create([
                 'id_gedung' => $gedung->id_gedung,
                 'id_kamar' => $kamar->id_kamar,
                 'nama_fasilitas' => 'Meja Belajar Kayu',

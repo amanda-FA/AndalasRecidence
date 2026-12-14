@@ -190,7 +190,7 @@ class GedungController extends Controller
                     $owner = Gedung::create($attributes);
                 }
                 if ($request->has('fasilitas_present') || $request->has('fasilitas')) {
-                    app(FacilitySelectionService::class)->sync($owner, $data['fasilitas'] ?? []);
+                    app(FacilitySelectionService::class)->sync($owner, $data['fasilitas'] ?? [], $data);
                 }
                 if ($request->has('eligible_clients_present') || $request->has('eligible_jenis_clients')) {
                     $owner->eligibleJenisClients()->sync($data['eligible_jenis_clients'] ?? []);

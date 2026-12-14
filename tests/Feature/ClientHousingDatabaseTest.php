@@ -55,9 +55,9 @@ class ClientHousingDatabaseTest extends TestCase
         $otherClient = DB::table('client')->insertGetId(['id_pengguna' => $other->id_pengguna, 'id_jenis_client' => $kind]);
         $otherRegistration = DB::table('pendaftaran_hunian')->insertGetId(['id_client' => $otherClient, 'id_periode' => $period, 'id_tipeKamar' => $type, 'tanggal_daftar' => '2026-11-01', 'status_pendaftaran' => 'terverifikasi']);
         DB::table('penempatan_kamar')->insert(['id_pendaftaran' => $otherRegistration, 'id_kamar' => $neighbor, 'tanggal_masuk' => '2026-11-19', 'status_penempatan' => 'aktif']);
-        $facility = DB::table('fasilitas')->insertGetId(['id_kamar' => $room, 'id_gedung' => $building, 'nama_fasilitas' => 'Lampu database', 'kondisi' => 'Rusak Ringan']);
-        $shared = DB::table('fasilitas')->insertGetId(['id_kamar' => null, 'id_gedung' => $building, 'nama_fasilitas' => 'Fasilitas bersama database']);
-        $forbidden = DB::table('fasilitas')->insertGetId(['id_kamar' => $neighbor, 'id_gedung' => $building, 'nama_fasilitas' => 'Fasilitas rahasia tetangga']);
+        $facility = \Tests\Support\FacilityFixture::create(['id_kamar' => $room, 'id_gedung' => $building, 'nama_fasilitas' => 'Lampu database', 'kondisi' => 'Rusak Ringan'])->id_fasilitas;
+        $shared = \Tests\Support\FacilityFixture::create(['id_kamar' => null, 'id_gedung' => $building, 'nama_fasilitas' => 'Fasilitas bersama database'])->id_fasilitas;
+        $forbidden = \Tests\Support\FacilityFixture::create(['id_kamar' => $neighbor, 'id_gedung' => $building, 'nama_fasilitas' => 'Fasilitas rahasia tetangga'])->id_fasilitas;
 
         return compact('owner', 'other', 'facility', 'shared', 'forbidden', 'placement', 'room');
     }
@@ -164,9 +164,9 @@ class ClientHousingDatabaseTest extends TestCase
         $this->put(route('kamar.update', $room), [
             'gedung_id' => $buildingId, 'nomor_kamar' => $room->nomor_kamar, 'lantai' => $room->lantai,
             'tipe_kamar' => 'Standar', 'kapasitas_bed' => 4, 'tarif' => 1000000, 'satuan_tarif' => 'tahun', 'status' => $room->status_kamar,
-            'fasilitas_present' => 1, 'fasilitas' => [$choice],
+            'fasilitas_present' => 1, 'fasilitas' => $room->fasilitas()->pluck('id_jenis_fasilitas')->push($choice)->unique()->all(),
         ])->assertSessionHasNoErrors();
-        $id = DB::table('fasilitas')->where('nama_fasilitas', 'Kipas kamar baru')->where('id_kamar', $room->id_kamar)->value('id_fasilitas');
+        $id = \App\Models\Fasilitas::whereHas('jenisFasilitas', fn ($q) => $q->where('nama_fasilitas', 'Kipas kamar baru'))->where('id_kamar', $room->id_kamar)->value('id_fasilitas');
         $this->assertNotNull($id);
         $this->actingAs($data['owner'])->get(route('kerusakan.index'))->assertOk()->assertSee('Kipas kamar baru')
             ->assertViewHas('facilities', fn ($facilities) => $facilities[$id]['available']);
@@ -187,10 +187,10 @@ class ClientHousingDatabaseTest extends TestCase
     {
         $data = $this->housing();
         $oldRoom = DB::table('kamar')->where('nomor_kamar', '2A.01')->first();
-        $oldFacility = DB::table('fasilitas')->insertGetId(['id_gedung' => $oldRoom->id_gedung, 'id_kamar' => $oldRoom->id_kamar, 'nama_fasilitas' => 'Lemari kamar sebelumnya']);
+        $oldFacility = \Tests\Support\FacilityFixture::create(['id_gedung' => $oldRoom->id_gedung, 'id_kamar' => $oldRoom->id_kamar, 'nama_fasilitas' => 'Lemari kamar sebelumnya'])->id_fasilitas;
         LaporanKerusakan::create(['id_pengguna' => $data['owner']->id_pengguna, 'id_fasilitas' => $oldFacility, 'deskripsi' => 'Laporan dari kamar yang ditempati sebelumnya.', 'tanggal_lapor' => '2026-11-18', 'status_perbaikan' => 'selesai', 'tanggal_selesai' => '2026-11-18']);
         $building = DB::table('gedung')->insertGetId(['nama_gedung' => 'Gedung di luar penempatan']);
-        DB::table('fasilitas')->insert(['id_gedung' => $building, 'id_kamar' => null, 'nama_fasilitas' => 'Fasilitas bersama gedung lain']);
+        \Tests\Support\FacilityFixture::create(['id_gedung' => $building, 'id_kamar' => null, 'nama_fasilitas' => 'Fasilitas bersama gedung lain']);
         foreach (['kamar' => $data['facility'], 'bersama' => $data['shared']] as $type => $facilityId) {
             $response = $this->actingAs($data['owner'])->withSession(['_old_input' => ['jenis_fasilitas' => $type, 'id_fasilitas' => $facilityId]])
                 ->get(route('kerusakan.index'))->assertOk();

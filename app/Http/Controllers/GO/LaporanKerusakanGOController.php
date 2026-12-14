@@ -89,27 +89,34 @@ class LaporanKerusakanGOController extends Controller
             $user = auth()->user();
 
             if ($request->filled('id_fasilitas')) {
-                $fasilitas = Fasilitas::with('kamar.gedung', 'gedung')->findOrFail($request->id_fasilitas);
+                $fasilitas = Fasilitas::with('kamar.gedung', 'gedung')->where('aktif', true)->lockForUpdate()->findOrFail($request->id_fasilitas);
+                if ($request->filled('id_kamar') && $fasilitas->id_kamar !== (int) $request->id_kamar) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['id_fasilitas' => 'Unit tidak sesuai kamar.']);
+                }
+                $buildingId = $fasilitas->id_gedung ?? $fasilitas->kamar?->id_gedung;
+                if ($request->filled('id_gedung') && $buildingId !== (int) $request->id_gedung) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['id_fasilitas' => 'Unit tidak sesuai gedung.']);
+                }
             } else {
-                $namaKomponen = trim($request->nama_komponen ?: 'Fasilitas Hunian');
+                $namaKomponen = \Illuminate\Support\Str::squish($request->nama_komponen);
                 $kamarId = $request->filled('id_kamar') ? (int) $request->id_kamar : null;
                 $gedungId = (int) $request->id_gedung;
-
-                // Cari fasilitas yang sudah terdaftar di lokasi dan nama yang sama, atau buat entri baru
-                $fasilitas = Fasilitas::where('id_gedung', $gedungId)
-                    ->where('id_kamar', $kamarId)
-                    ->whereRaw('LOWER(nama_fasilitas) = ?', [strtolower($namaKomponen)])
-                    ->first();
-
+                $scope = $kamarId ? 'kamar' : 'gedung';
+                if ($kamarId && ! Kamar::whereKey($kamarId)->where('id_gedung', $gedungId)->exists()) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['id_kamar' => 'Kamar tidak sesuai gedung.']);
+                }
+                $kind = \App\Models\JenisFasilitas::where('nama_fasilitas', $namaKomponen)->lockForUpdate()->first();
+                if ($kind && (! $kind->aktif || ! in_array($kind->lingkup, [$scope, 'keduanya'], true))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['nama_komponen' => 'Jenis tidak aktif atau lingkup tidak sesuai.']);
+                }
+                if (! $kind) $kind = \App\Models\JenisFasilitas::create(['nama_fasilitas' => $namaKomponen, 'lingkup' => $scope, 'aktif' => true]);
+                $matches = Fasilitas::where('id_jenis_fasilitas', $kind->id_jenis_fasilitas)->where('aktif', true)
+                    ->where('id_gedung', $kamarId ? null : $gedungId)->where('id_kamar', $kamarId)->lockForUpdate()->get();
+                if ($matches->count() > 1) throw \Illuminate\Validation\ValidationException::withMessages(['id_fasilitas' => 'Terdapat beberapa unit sejenis. Pilih unit fasilitas secara spesifik.']);
+                $fasilitas = $matches->first();
                 if (! $fasilitas) {
-                    $fasilitas = Fasilitas::create([
-                        'id_gedung' => $gedungId,
-                        'id_kamar' => $kamarId,
-                        'nama_fasilitas' => $namaKomponen,
-                        'kondisi' => 'Rusak',
-                        'aktif' => 1,
-                        'lingkup' => $kamarId ? 'kamar' : 'gedung',
-                    ]);
+                    $fasilitas = Fasilitas::create(['id_jenis_fasilitas' => $kind->id_jenis_fasilitas, 'id_gedung' => $kamarId ? null : $gedungId,
+                        'id_kamar' => $kamarId, 'kondisi' => 'Rusak', 'aktif' => true]);
                 } else {
                     $fasilitas->update(['kondisi' => 'Rusak']);
                 }

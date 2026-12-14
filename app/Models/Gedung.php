@@ -39,7 +39,7 @@ class Gedung extends Model
 
     public function fasilitas(): HasMany
     {
-        return $this->hasMany(Fasilitas::class, 'id_gedung', 'id_gedung')->where('aktif', true);
+        return $this->hasMany(Fasilitas::class, 'id_gedung', 'id_gedung')->whereNull('id_kamar')->where('aktif', true);
     }
 
     public function eligibleJenisClients(): BelongsToMany

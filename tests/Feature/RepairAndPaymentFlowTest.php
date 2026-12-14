@@ -55,7 +55,7 @@ class RepairAndPaymentFlowTest extends TestCase
         $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
         $this->record = PendaftaranHunian::create(['id_client' => $this->client->client->id_client, 'id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'menunggu_pembayaran', 'rencana_masuk' => today(), 'rencana_keluar' => today()->addYear()]);
         PenempatanKamar::create(['id_pendaftaran' => $this->record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => today(), 'batas_akhir_hunian' => today()->addYear(), 'status_penempatan' => 'aktif']);
-        $this->facility = Fasilitas::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Lampu', 'kondisi' => 'Rusak', 'aktif' => true]);
+        $this->facility = \Tests\Support\FacilityFixture::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Lampu', 'kondisi' => 'Rusak', 'aktif' => true]);
         $this->techA = $this->user('Teknisi');
         $this->techB = $this->user('Teknisi');
     }

@@ -249,7 +249,7 @@ class TeknisiKerusakanBackendTest extends TestCase
             $tipe = TipeKamar::first() ?? TipeKamar::create(['nama_tipe' => 'Uji Tipe', 'kapasitas' => 4, 'tarif' => 1000000]);
             $gedung = Gedung::create(['nama_gedung' => 'Gedung Uji Teknisi', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2]);
             $kamar = Kamar::create(['id_gedung' => $gedung->id_gedung, 'id_tipeKamar' => $tipe->id_tipeKamar, 'nomor_kamar' => '999', 'lantai' => 2, 'status_kamar' => 'tersedia']);
-            $fasilitas = Fasilitas::create(['id_gedung' => $gedung->id_gedung, 'id_kamar' => $kamar->id_kamar, 'nama_fasilitas' => 'AC Uji Integrasi', 'kondisi' => 'Rusak Ringan', 'aktif' => 1]);
+            $fasilitas = \Tests\Support\FacilityFixture::create(['id_gedung' => $gedung->id_gedung, 'id_kamar' => $kamar->id_kamar, 'nama_fasilitas' => 'AC Uji Integrasi', 'kondisi' => 'Rusak Ringan', 'aktif' => 1]);
 
             $fotoAwal = UploadedFile::fake()->createWithContent('awal.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB1sAAAAASUVORK5CYII='));
             $fotoAwalPath = $fotoAwal->store('laporan-kerusakan', 'local');
