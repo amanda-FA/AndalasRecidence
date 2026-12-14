@@ -205,6 +205,7 @@ final class DeliveryDiagnostics
                 if ($this->report['lock'] === 'ABSENT') { $this->lockSafe = false; $this->reason('UNKNOWN', 'LOCK_FILE_MISSING_WITH_DEPLOYMENT_HISTORY'); }
                 if ($isTarget) {
                     $this->targetFound = true; $this->targetBackup = $backup === 'VERIFIED';
+                    if (file_exists($stage.'/DATABASE_PUBLISHED')) { $this->targetBackup = false; }
                     if (in_array($s['result'], ['succeeded', 'rolled_back'], true) || in_array($s['phase'], self::EARLY, true)) { $this->targetBackup = false; }
                 }
                 if ($s['result'] === 'running') { if (! $isTarget) { $this->reason('UNKNOWN', 'PREVIOUS_JOURNAL_UNRESOLVED'); } }

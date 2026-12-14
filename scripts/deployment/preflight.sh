@@ -56,8 +56,13 @@ preflight() {
     stage_bytes=$("$PHP_BIN" -r '$m=json_decode(base64_decode($argv[1],true),true,512,JSON_THROW_ON_ERROR);echo $m["bytes"];' "$METADATA_B64")
     [[ $stage_bytes =~ ^[1-9][0-9]+$ ]] || { die 'Invalid staging size.'; return 1; }
     margin=$(((stage_bytes + backup_bytes) / 4 + 67108864))
+    local database_reserve=0
+    if "$PHP_BIN" -r '$m=json_decode(base64_decode($argv[1],true),true);exit(isset($m["database_plan"])?0:1);' "$METADATA_B64"; then
+        database_reserve=$(read_only_probe estimate) || return 1
+        [[ $database_reserve =~ ^[0-9]+$ ]] || { die 'Database backup reserve unknown.'; return 1; }
+    fi
     # Reserve an additional full recovery copy; rollback must not run out of room.
-    required=$((stage_bytes + 2 * backup_bytes + margin))
+    required=$((stage_bytes + 2 * backup_bytes + margin + 2 * database_reserve))
     stage_entries=$("$PHP_BIN" -r '$m=json_decode(base64_decode($argv[1],true),true,512,JSON_THROW_ON_ERROR);echo $m["entries"];' "$METADATA_B64")
     [[ $stage_entries =~ ^[1-9][0-9]*$ ]] || { die 'Invalid staging inode estimate.'; return 1; }
     inode_margin=$(((stage_entries + backup_entries) / 4 + 1024))

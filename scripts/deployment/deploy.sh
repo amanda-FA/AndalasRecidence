@@ -15,6 +15,9 @@ source "$SCRIPT_DIR/health-check.sh"
 source "$SCRIPT_DIR/rollback.sh"
 # shellcheck source=diagnostics.sh
 source "$SCRIPT_DIR/diagnostics.sh"
+# shellcheck source=schema.sh
+source "$SCRIPT_DIR/schema.sh"
+SCHEMA_ACTIVE=false
 
 LIVE_STARTED=false
 MAINTENANCE_STARTED=false
@@ -29,7 +32,12 @@ recover_on_exit() {
     set +e
     JOURNAL_EXIT_CODE=$status
     printf '[%s] Delivery exited with code %s in phase %s. Inspect this private log; do not relaunch blindly.\n' "$(date -u +%FT%TZ)" "$status" "$PHASE" >&2
-    if [[ $LIVE_STARTED == true ]]; then
+    if [[ $SCHEMA_ACTIVE == true && -e $STAGE/DATABASE_PUBLISHED ]]; then
+        ensure_maintenance
+        PHASE=manual_recovery_required
+        journal rollback_failed
+        printf '%s\n' 'Publication may have admitted new writes. Maintenance retained; automatic DB snapshot restore is forbidden.' >&2
+    elif [[ $LIVE_STARTED == true ]]; then
         PHASE=rolling_back
         journal running
         printf '%s\n' 'Delivery failed after activation started; attempting verified rollback.' >&2
@@ -42,6 +50,8 @@ recover_on_exit() {
             journal rollback_failed
             printf '%s\n' 'ROLLBACK FAILED. Maintenance is retained. Use the documented --recover command with the verified private backup; do not start another deployment.' >&2
         fi
+    elif [[ $MAINTENANCE_STARTED == true && $SCHEMA_ACTIVE == true ]]; then
+        if rollback_release; then journal rolled_back; else PHASE=manual_recovery_required; journal rollback_failed; fi
     elif [[ $MAINTENANCE_STARTED == true ]]; then
         if (cd -- "$APP" && "$PHP_BIN" artisan up --no-interaction); then
             journal failed
@@ -121,12 +131,18 @@ deployment_main() {
     progress backing_up
     make_backup
     progress backup_verified
+    if schema_selected; then SCHEMA_ACTIVE=true; fi
 
     MAINTENANCE_STARTED=true
     progress maintenance
     ensure_maintenance
     status=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 20 "$SITE_URL/")
     [[ $status == 503 ]] || die 'The custom public entrypoint did not enforce maintenance mode.'
+    if [[ $SCHEMA_ACTIVE == true ]]; then
+        progress writer_drain
+        schema_drain
+        schema_capture_and_migrate
+    fi
     LIVE_STARTED=true
     progress activating
     activate_release
@@ -135,7 +151,12 @@ deployment_main() {
     progress rebuilding_cache
     cache_release
     read_only_probe health
-    (cd -- "$APP" && "$PHP_BIN" artisan up --no-interaction)
+    if [[ $SCHEMA_ACTIVE == true ]]; then
+        schema_health_in_maintenance
+        schema_publish
+    else
+        (cd -- "$APP" && "$PHP_BIN" artisan up --no-interaction)
+    fi
     progress health_check
     health_check
     printf '{"sha":"%s","completed_at":"%s","release_id":"%s"}\n' "$SHA" "$(date -u +%FT%TZ)" "$RELEASE_ID" > "$STATE/current.json.next"
@@ -218,6 +239,15 @@ manual_recovery() {
     # staging helper. Never overwrite that journal before the safety decision.
     diagnose_server "$BASE" '' "$$" recover_guard "${STAGE##*/}"
     recovery_capacity
+    if [[ -d $BACKUP/database ]]; then
+        [[ ${SCHEMA_RECOVERY_PLAN:-none} == housing-20261214 && ${SCHEMA_RECOVERY_WRITERS_CONFIRMED:-false} == true
+            && ${SCHEMA_RECOVERY_WRITERS_AT:-0} =~ ^[0-9]{10}$ && ! -e $STAGE/DATABASE_PUBLISHED ]] || die 'Schema recovery requires a fresh writer confirmation and a pre-publication release.'
+        local schema_age=$(($(date -u +%s) - SCHEMA_RECOVERY_WRITERS_AT))
+        [[ $schema_age -ge 0 && $schema_age -le 900 ]] || die 'Schema recovery writer evidence expired.'
+        SCHEMA_ACTIVE=true
+        ensure_maintenance
+        schema_drain
+    fi
     PHASE=manual_recovery
     journal running
     trap 'ensure_maintenance; PHASE=manual_recovery_interrupted; journal rollback_failed; exit 130' INT TERM
