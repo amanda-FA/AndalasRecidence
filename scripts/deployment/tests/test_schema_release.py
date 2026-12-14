@@ -128,6 +128,69 @@ recover_on_exit
         self.assertIn('snapshot_sha256',(SCRIPTS/'schema_release.php').read_text())
         self.assertIn('DATABASE_PUBLISHED',(SCRIPTS/'diagnostics.php').read_text())
 
+    def test_restore_waits_for_tcp_and_sends_receipt_only_on_success(self):
+        script = r'''set -u
+source "$SOURCE/schema_verify.sh"
+RUNNER_TEMP=$CASE/runtime; mkdir "$RUNNER_TEMP"
+GITHUB_RUN_ID=1; GITHUB_RUN_ATTEMPT=1; GITHUB_SHA=$(printf '%040d' 1); RELEASE_ID=1-1
+REMOTE_STAGE=/stage; DEPLOY_PATH=/deployment; DEST=production; RSYNC_RSH=mock; SSH=(fake_ssh)
+mark() { echo "$1" >> "$CASE/trace"; }
+timeout() { while [[ $1 == --* ]]; do shift; done; shift; "$@"; }
+sleep() { if [[ $MODE == timeout ]]; then SECONDS=$((SECONDS + 45)); fi; }
+fail() { return 1; }
+fake_ssh() {
+    case "$*" in
+        *schema_release.php*) printf '{"backup":"20261214T190000Z-%s-%s"}' "$GITHUB_SHA" "$RELEASE_ID" ;;
+        *DATABASE_VALIDATION_FAILED*) mark rejected ;;
+        *database-validation.json*) mark receipt ;;
+        *) return 1 ;;
+    esac
+}
+rsync() { cp "$CASE/database.sql" "$CASE/digest.json" "$CASE/snapshot.json" "${@: -1}"; }
+docker() {
+    case "$1" in
+        run) mark container ;;
+        exec)
+            case "$*" in
+                *'--protocol=TCP'*'SELECT 1'*)
+                    if [[ $MODE == timeout || ! -f $CASE/retried ]]; then
+                        touch "$CASE/retried"; mark bootstrap; return 1
+                    fi
+                    touch "$CASE/ready"; mark tcp_ready ;;
+                *'CREATE DATABASE verification'*) [[ -f $CASE/ready ]] || return 1; mark create ;;
+                *'--binary-mode'*) mark import; [[ $MODE != import_failure ]] ;;
+                *) return 1 ;;
+            esac ;;
+        port) echo '127.0.0.1:20306' ;;
+        rm) mark cleanup ;;
+    esac
+}
+php() {
+    if [[ $1 == -r ]]; then echo dummy-secret; else
+        [[ $DELIVERY_VALIDATION_DSN == 'mysql:host=127.0.0.1;port=20306;dbname=verification;charset=utf8mb4' ]] || return 1
+        mark fingerprints
+    fi
+}
+validate_schema_backup
+'''
+        cases = {
+            'success': (0, ['container', 'bootstrap', 'tcp_ready', 'create', 'import', 'fingerprints', 'cleanup', 'receipt']),
+            'timeout': (1, ['container', 'bootstrap', 'cleanup', 'rejected']),
+            'import_failure': (1, ['container', 'bootstrap', 'tcp_ready', 'create', 'import', 'cleanup', 'rejected']),
+        }
+        for mode, (exit_code, trace) in cases.items():
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as folder:
+                p = Path(folder)
+                backup = b'CREATE TABLE fixture (id INT);'
+                snapshot = b'{}'
+                (p/'database.sql').write_bytes(backup)
+                (p/'snapshot.json').write_bytes(snapshot)
+                (p/'digest.json').write_text(json.dumps({'sql_sha256': hashlib.sha256(backup).hexdigest(),
+                                                         'snapshot_sha256': hashlib.sha256(snapshot).hexdigest()}))
+                result = subprocess.run(['bash', '-c', script], env=os.environ | {'SOURCE': str(SCRIPTS), 'CASE': folder, 'MODE': mode}, capture_output=True, text=True)
+                self.assertEqual(result.returncode, exit_code, result.stdout + result.stderr)
+                self.assertEqual((p/'trace').read_text().splitlines(), trace)
+
     def test_validator_is_digest_pinned_and_no_backup_is_a_workflow_artifact(self):
         text=(SCRIPTS/'schema_verify.sh').read_text()
         self.assertIn('mariadb@sha256:c4186ae3f2e420e9e378fdea6b641a17f353174bfc2f13317bb8c2adcc3164e5',text)
@@ -191,23 +254,48 @@ printf '%s %s' "$result" "$LIVE_STARTED"
         self.assertIn("printf '/up\\n/build/manifest.json",source)
 
     def test_bare_idle_lsphp_is_not_exempt_without_verified_parent_proof(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true]];echo delivery_drained($x,$x,[])?"unsafe":"blocked";'),'blocked')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true,"ppid"=>1]];echo delivery_drained($x,$x,[])?"unsafe":"blocked";'),'blocked')
 
     def test_verified_native_parent_does_not_need_to_serve_requests(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true]];echo delivery_drained($x,$x,[],[123=>true])?"ok":"bad";'),'ok')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true,"ppid"=>1]];echo delivery_drained($x,$x,[],[123=>[125=>true]])?"ok":"bad";'),'ok')
 
     def test_parent_proof_never_exempts_an_unacknowledged_old_child(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true],124=>["ticks"=>"43","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>true])?"unsafe":"blocked";'),'blocked')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>true,"ppid"=>1],124=>["ticks"=>"43","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>[125=>true]])?"unsafe":"blocked";'),'blocked')
 
     def test_parent_header_cannot_exempt_unknown_or_request_worker_role(self):
-        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>true])?"unsafe":"blocked";'),'blocked')
+        self.assertEqual(self.library('writer_drain.php','$x=[123=>["ticks"=>"42","state"=>"S","manager"=>false]];echo delivery_drained($x,$x,[],[123=>[125=>true]])?"unsafe":"blocked";'),'blocked')
 
     def test_native_manager_requires_complete_processgroup_identity(self):
         code='$x=["ppid"=>1,"pid"=>123,"sid"=>123,"threads"=>1,"args"=>"lsphp","exe"=>"/opt/alt/php83/usr/bin/lsphp","cwd"=>"/opt/alt/php83/usr/bin","children"=>"180"];'
         self.assertEqual(self.library('writer_drain.php',code+'echo delivery_lsapi_manager($x)?"ok":"bad";'),'ok')
-        for mutation in ('$x["children"]="1";','$x["ppid"]=999;','$x["threads"]=2;','$x["args"]="lsphp:index.php";','$x["cwd"]="/home/site";','$x["exe"]="/tmp/lsphp";'):
+        for mutation in ('$x["children"]="1";','$x["sid"]=999;','$x["threads"]=2;','$x["args"]="lsphp:index.php";','$x["cwd"]="/home/site";','$x["exe"]="/tmp/lsphp";'):
             with self.subTest(mutation=mutation):
                 self.assertEqual(self.library('writer_drain.php',code+mutation+'echo delivery_lsapi_manager($x)?"unsafe":"blocked";'),'blocked')
+
+    def test_manager_with_hidden_upstream_requires_live_nonce_proven_child(self):
+        setup = r'''$binary = "/opt/alt/php83/usr/bin/lsphp";
+            $parent = ["ticks" => "42", "state" => "S", "manager" => true,
+                "ppid" => 70, "upstream_hidden" => true, "exe" => $binary];
+            $child = ["ticks" => "50", "state" => "S", "manager" => false,
+                "ppid" => 123, "exe" => $binary];
+            $initial = [123 => $parent];
+            $current = [123 => $parent, 125 => $child];
+            $proofs = [123 => [125 => true]];'''
+        verify = 'echo delivery_drained($initial, $current, [], $proofs) ? "drained" : "blocked";'
+        self.assertEqual(self.library('writer_drain.php', setup + verify), 'drained')
+        rejected = {
+            'visible upstream': '$current[123]["upstream_hidden"] = false;',
+            'missing child': 'unset($current[125]);',
+            'nonce received by other worker': '$proofs = [123 => [126 => true]];',
+            'child is unrelated': '$current[125]["ppid"] = 124;',
+            'child uses other executable': '$current[125]["exe"] = "/bin/php";',
+            'child predates manager': '$current[125]["ticks"] = "41";',
+            'child is zombie': '$current[125]["state"] = "Z";',
+            'unacknowledged old child': '$initial[126] = $current[126] = $child;',
+        }
+        for case, mutation in rejected.items():
+            with self.subTest(case=case):
+                self.assertEqual(self.library('writer_drain.php', setup + mutation + verify), 'blocked')
 
     def test_parent_receipt_requires_real_503_correct_nonce_lsapi_and_distinct_parent(self):
         source=(SCRIPTS/'schema.sh').read_text()
@@ -220,4 +308,4 @@ printf '%s %s' "$result" "$LIVE_STARTED"
                     (root/f'drain-proof/status-{i}').write_text(status)
                     (root/f'drain-proof/header-{i}').write_text(f'HTTP/1.1 {status}\r\nX-Delivery-Proof: {nonce}\r\nX-Delivery-Worker: 101\r\nX-Delivery-Parent: {parent}\r\nX-Delivery-SAPI: {sapi}\r\n')
                 result=self.php(code,root);self.assertEqual(result.returncode,0,result.stderr)
-                self.assertEqual(bool(json.loads((root/'writer-parents.json').read_text())),expected)
+                self.assertEqual(json.loads((root/'writer-parents.json').read_text()), {str(parent): {'101': True}} if expected else [])

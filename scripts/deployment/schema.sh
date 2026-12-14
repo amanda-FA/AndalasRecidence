@@ -39,7 +39,7 @@ schema_drain() {
                     $acks[]=(int)$pid[1];
                     if (preg_match("/^X-Delivery-SAPI:\\s*litespeed\\s*$/mi",$h)
                         && preg_match("/^X-Delivery-Parent:\\s*([0-9]+)\\s*$/mi",$h,$parent)
-                        && (int)$parent[1]>1 && $parent[1]!==$pid[1]) $parents[(int)$parent[1]]=true;
+                        && (int)$parent[1]>1 && $parent[1]!==$pid[1]) $parents[(int)$parent[1]][(int)$pid[1]]=true;
                 }
             }
             file_put_contents($dir."/writer-acks.json",json_encode(array_values(array_unique($acks)),JSON_THROW_ON_ERROR));
