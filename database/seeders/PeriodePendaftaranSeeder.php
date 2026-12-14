@@ -12,7 +12,8 @@ class PeriodePendaftaranSeeder extends Seeder
     public function run(WorkbookSeedData $source): void
     {
         foreach ($source->rows('periode_pendaftaran') as $row) {
-            PeriodePendaftaran::updateOrCreate(Arr::only($row, ['nama_periode', 'tahun_akademik']), $row);
+            $attributes = Arr::only($row, ['nama_periode', 'tahun_akademik', 'tanggal_buka', 'tanggal_tutup', 'status']);
+            PeriodePendaftaran::updateOrCreate(Arr::only($attributes, ['nama_periode', 'tahun_akademik']), $attributes);
         }
     }
 }

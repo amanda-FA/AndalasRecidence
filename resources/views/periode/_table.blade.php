@@ -9,11 +9,10 @@
                 $record = $periode->only(['nama_periode', 'tahun_akademik', 'status']);
                 $record['tanggal_buka'] = $periode->tanggal_buka->toDateString();
                 $record['tanggal_tutup'] = $periode->tanggal_tutup->toDateString();
-                $record['kategori_client'] = $periode->kategori_client ?? \App\Models\JenisClient::PERIOD_REQUIRED_CATEGORIES;
                 $bolehHapus = $periode->status === 'ditutup' && $periode->pendaftaran_hunians_count === 0;
             @endphp
             <tr class="hover:bg-surface-container-low/60">
-                <td class="p-space-md"><p class="font-label-md text-primary">{{ $periode->nama_periode }}</p><p class="text-caption-sm text-on-surface-variant mt-1">{{ collect($record['kategori_client'])->map(fn ($category) => \App\Models\JenisClient::CATEGORIES[$category] ?? $category)->join(', ') }}</p></td>
+                <td class="p-space-md"><p class="font-label-md text-primary">{{ $periode->nama_periode }}</p><p class="text-caption-sm text-on-surface-variant mt-1">{{ collect(\App\Models\JenisClient::PERIOD_REQUIRED_CATEGORIES)->map(fn ($category) => \App\Models\JenisClient::CATEGORIES[$category] ?? $category)->join(', ') }}</p></td>
                 <td class="p-space-md whitespace-nowrap">{{ $periode->tahun_akademik }}</td>
                 <td class="p-space-md whitespace-nowrap">{{ $periode->tanggal_buka->format('d/m/Y') }}</td>
                 <td class="p-space-md whitespace-nowrap">{{ $periode->tanggal_tutup->format('d/m/Y') }}</td>

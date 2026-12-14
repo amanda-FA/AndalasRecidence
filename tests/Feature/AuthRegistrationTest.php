@@ -17,7 +17,7 @@ class AuthRegistrationTest extends TestCase
         parent::setUp();
         PeriodePendaftaran::create(['nama_periode' => 'Periode Registrasi', 'tahun_akademik' => '2026/2027',
             'tanggal_buka' => today()->subDay(), 'tanggal_tutup' => today()->addMonth(),
-            'status' => 'dibuka', 'kategori_client' => ['reguler', 'kipk']]);
+            'status' => 'dibuka']);
     }
 
     public function test_registration_accepts_sixteen_digits_and_rejects_longer_identifiers(): void

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PeriodePendaftaran extends Model
@@ -16,15 +17,12 @@ class PeriodePendaftaran extends Model
 
     public $timestamps = false;
 
-    protected $attributes = ['kategori_client' => '["kipk","reguler"]'];
-
     protected $fillable = [
         'nama_periode',
         'tahun_akademik',
         'tanggal_buka',
         'tanggal_tutup',
         'status',
-        'kategori_client',
     ];
 
     protected function casts(): array
@@ -32,7 +30,6 @@ class PeriodePendaftaran extends Model
         return [
             'tanggal_buka' => 'date',
             'tanggal_tutup' => 'date',
-            'kategori_client' => 'array',
         ];
     }
 
@@ -58,12 +55,15 @@ class PeriodePendaftaran extends Model
 
     public function acceptsCategory(string $category): bool
     {
-        return in_array($category, $this->kategori_client ?? JenisClient::PERIOD_REQUIRED_CATEGORIES, true);
+        return in_array($category, JenisClient::PERIOD_REQUIRED_CATEGORIES, true);
     }
 
-    public function scopeForCategory($query, string $category)
+    public function scopeForCategory(Builder $query, string $category): Builder
     {
-        return $query->where(fn ($q) => $q->whereNull('kategori_client')->orWhereJsonContains('kategori_client', $category));
+        // Every period is shared by both Maba categories; other categories never use one.
+        return in_array($category, JenisClient::PERIOD_REQUIRED_CATEGORIES, true)
+            ? $query
+            : $query->whereRaw('1 = 0');
     }
 
     public function scopeOpenToday($query)

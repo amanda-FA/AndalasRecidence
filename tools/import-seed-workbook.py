@@ -210,10 +210,13 @@ def main():
     result["periode_pendaftaran"] = []
     for row in data["periode_pendaftaran"]:
         item = {key: text(row[key]) for key in ["nama_periode", "tahun_akademik", "tanggal_buka", "tanggal_tutup", "status"]}
-        item["kategori_client"] = json.loads(row["kategori_client"]) if isinstance(row["kategori_client"], str) else row["kategori_client"]
+        legacy_categories = row.get("kategori_client")
+        if legacy_categories not in (None, ""):
+            legacy_categories = json.loads(legacy_categories) if isinstance(legacy_categories, str) else legacy_categories
+            require(isinstance(legacy_categories, list) and len(legacy_categories) == 2 and set(legacy_categories) == {"kipk", "reguler"},
+                    "Category-specific historical periods require review")
         opening, closing = (datetime.strptime(item[key], "%Y-%m-%d").date() for key in ["tanggal_buka", "tanggal_tutup"])
         require(opening <= closing and item["status"] in {"dibuka", "ditutup"}, "Invalid registration period")
-        require(set(item["kategori_client"]) <= {"kipk", "reguler"}, "Invalid period categories")
         result["periode_pendaftaran"].append(item)
 
     result["tarif_hunian"] = []
