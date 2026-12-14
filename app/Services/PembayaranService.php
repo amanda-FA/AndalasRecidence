@@ -252,15 +252,8 @@ class PembayaranService
             throw new \DomainException('Tipe kamar belum dipilih.');
         }
         $unit = $pendaftaran->satuan_hunian ?? $type->satuan_tarif ?? ($category === 'guest' ? 'hari' : 'tahun');
-        $legacyUnit = ['tahun' => 'tahun_orang', 'bulan' => 'bulan_orang', 'hari' => 'hari'][$unit];
-        try {
-            $rate = $this->getTarif($pendaftaran, $category === 'guest' ? 'umum' : 'mahasiswa', $legacyUnit)->nominal;
-        } catch (\DomainException $exception) {
-            if ($exception->getMessage() === 'Nominal tarif tidak valid.') {
-                throw $exception;
-            }
-            $rate = $type->tarif;
-        }
+        $rate = app(HousingRateService::class)->amount($pendaftaran->id_gedung ?? $pendaftaran->kamar?->id_gedung,
+            $pendaftaran->id_tipeKamar ?? $pendaftaran->kamar?->id_tipeKamar, HousingRateService::forClient($category), $unit);
         if ($rate <= 0) {
             throw new \DomainException('Harga per pendaftar belum ditetapkan pengelola.');
         }

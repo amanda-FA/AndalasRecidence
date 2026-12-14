@@ -39,8 +39,8 @@ class RegistrationRoomSchemaTest extends TestCase
         $category = JenisClient::create(['jenis' => 'Maba Reguler']);
         $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => $category->id_jenis_client]);
         $building = Gedung::create(['nama_gedung' => 'Allocation Test', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 1]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000]);
-        $rooms = collect(['101', '102'])->map(fn ($number) => Kamar::create(['id_gedung' => $building->id_gedung,
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000]);
+        $rooms = collect(['101', '102'])->map(fn ($number) => \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung,
             'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => $number, 'lantai' => 1, 'status_kamar' => 'tersedia']));
         $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $building->id_gedung,
             'id_tipeKamar' => $type->id_tipeKamar, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);

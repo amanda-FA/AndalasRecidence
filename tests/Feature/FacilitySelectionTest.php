@@ -26,8 +26,8 @@ class FacilitySelectionTest extends TestCase
 
     private function room(Gedung $building): Kamar
     {
-        $type = TipeKamar::firstOrCreate(['nama_tipe' => 'Standar'], ['kapasitas' => 2, 'tarif' => 1000000]);
-        return Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $type = \Tests\Support\HousingPriceFixture::firstType(['nama_tipe' => 'Standar'], ['kapasitas' => 2, 'tarif' => 1000000]);
+        return \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
     }
 
     private function roomFields(Gedung $building, array $ids): array

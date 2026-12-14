@@ -56,8 +56,8 @@ class CheckoutLifecycleTest extends TestCase
         $user = $this->user('Client');
         $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => JenisClient::where('jenis', JenisClient::CATEGORIES[$category])->value('id_jenis_client'), 'nomor_identitas' => '00123456789', 'jenis_kelamin' => 'perempuan']);
         $building = Gedung::create(['nama_gedung' => 'Gedung Pengujian '.$user->id_pengguna, 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 2]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
-        $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'A'.$user->id_pengguna, 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
+        $room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'A'.$user->id_pengguna, 'lantai' => 1, 'status_kamar' => 'tersedia']);
         $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'satuan_hunian' => 'tahun', 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
         $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => today()->subMonth(), 'batas_akhir_hunian' => today()->addMonth(), 'status_penempatan' => 'aktif']);
         $facilities = collect(['Lampu', 'Lemari'])->map(fn ($name) => \Tests\Support\FacilityFixture::create(['id_kamar' => $room->id_kamar, 'id_gedung' => $building->id_gedung, 'nama_fasilitas' => $name, 'kondisi' => 'Baik', 'aktif' => true]));

@@ -81,7 +81,7 @@ class WorkbookSeedData
             ->whereDoesntHave('tarifHunians', fn ($rates) => $rates->where('id_gedung', '!=', $buildingId))
             ->orderBy('id_tipeKamar')->first();
 
-        return $scoped ?? $base->where(Arr::only($row, ['tarif', 'deskripsi']))
+        return $scoped ?? $base->where(Arr::only($row, ['deskripsi']))
             ->whereDoesntHave('kamars')->whereDoesntHave('tarifHunians')->orderBy('id_tipeKamar')->first();
     }
 

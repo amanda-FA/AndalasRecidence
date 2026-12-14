@@ -46,7 +46,7 @@ class HousingWorkflowTest extends TestCase
         $this->seed([JenisClientSeeder::class, JenisBerkasSeeder::class]);
         $this->admin = $this->user('Admin Layanan');
         $this->facilitator = $this->user('Fasilitator');
-        $this->type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
+        $this->type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
         $this->female = Gedung::create(['nama_gedung' => 'Gedung (A)', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 2, 'lokasi_pengambilan_kunci' => 'Pos Gedung A']);
         $this->male = Gedung::create(['nama_gedung' => 'Gedung (F)', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 3]);
         foreach ([$this->female, $this->male] as $building) {
@@ -70,7 +70,7 @@ class HousingWorkflowTest extends TestCase
 
     private function room(Gedung $building): Kamar
     {
-        return Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $this->type->id_tipeKamar, 'nomor_kamar' => 'ROOM-'.(Kamar::count() + 1), 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        return \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $this->type->id_tipeKamar, 'nomor_kamar' => 'ROOM-'.(Kamar::count() + 1), 'lantai' => 1, 'status_kamar' => 'tersedia']);
     }
 
     private function application(string $category = 'reguler'): array
@@ -115,6 +115,7 @@ class HousingWorkflowTest extends TestCase
     {
         $user = $this->user();
         $this->type->update(['satuan_tarif' => 'hari']);
+        $this->type->tarifHunians()->update(['satuan_tarif' => 'hari']);
         $start = today()->addDays(2);
         $payload = $this->application() + ['tanggal_masuk' => $start->toDateString(), 'durasi_hari' => 3];
         $this->actingAs($user)->post(route('pendaftaran.store'), $payload)->assertSessionHasNoErrors();
@@ -129,6 +130,7 @@ class HousingWorkflowTest extends TestCase
     {
         $user = $this->user();
         $this->type->update(['satuan_tarif' => 'hari']);
+        $this->type->tarifHunians()->update(['satuan_tarif' => 'hari']);
         $this->actingAs($user);
         foreach ([['tanggal_masuk' => today()->subDay()->toDateString()], ['durasi_hari' => 0], ['durasi_hari' => 366], ['durasi_hari' => 'abc']] as $invalid) {
             $this->post(route('pendaftaran.store'), array_replace($this->application(), $invalid))->assertSessionHasErrors(array_keys($invalid));
@@ -329,8 +331,8 @@ class HousingWorkflowTest extends TestCase
     public function test_daily_and_monthly_prices_use_stay_duration_and_keep_issued_invoice_amounts(): void
     {
         foreach (['hari' => ['Umum', 100000, today()->addDays(5), '500000.00'], 'bulan' => ['Medium', 300000, today()->addMonth()->addDays(3), '600000.00']] as $unit => [$name, $rate, $end, $expected]) {
-            $type = TipeKamar::create(['nama_tipe' => $name, 'kapasitas' => 2, 'tarif' => $rate, 'satuan_tarif' => $unit]);
-            Kamar::create(['id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'PRICE-'.$unit, 'lantai' => 1, 'status_kamar' => 'tersedia']);
+            $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => $name, 'kapasitas' => 2, 'tarif' => $rate, 'satuan_tarif' => $unit]);
+            \Tests\Support\HousingPriceFixture::room(['id_gedung' => $this->female->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => 'PRICE-'.$unit, 'lantai' => 1, 'status_kamar' => 'tersedia']);
             $user = $this->user(category: 'guest');
             $payload = $this->application('guest');
             $payload['id_tipeKamar'] = $type->id_tipeKamar;
@@ -343,7 +345,7 @@ class HousingWorkflowTest extends TestCase
             $service = app(PembayaranService::class);
             $payment = $service->terbitkanTagihan($record);
             $this->assertSame($expected, $payment->jumlah);
-            $type->update(['tarif' => $rate * 2]);
+            $type->tarifHunians()->update(['nominal' => $rate * 2]);
             $this->assertSame($expected, $service->terbitkanTagihan($record)->jumlah);
         }
     }
@@ -351,7 +353,7 @@ class HousingWorkflowTest extends TestCase
     public function test_repairing_legacy_zero_price_rooms_preserves_registration_and_payment_history(): void
     {
         $this->female->update(['nama_gedung' => 'Gedung Asrama RPX (A)', 'jumlah_lantai' => 4]);
-        $legacyType = TipeKamar::create(['nama_tipe' => 'Reguler', 'kapasitas' => 4, 'tarif' => 0]);
+        $legacyType = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Reguler', 'kapasitas' => 4, 'tarif' => 0]);
         $room = $this->female->kamars()->first();
         $room->update(['nomor_kamar' => '1A.01', 'id_tipeKamar' => $legacyType->id_tipeKamar, 'status_kamar' => 'perbaikan']);
         $owner = $this->user();
@@ -362,9 +364,18 @@ class HousingWorkflowTest extends TestCase
         $this->seed(DataAsramaSeeder::class);
         $this->assertGreaterThan(0, $room->fresh()->tarif);
         $this->assertSame('perbaikan', $room->fresh()->status_kamar);
-        $this->assertSame($room->fresh()->id_tipeKamar, $record->fresh()->id_tipeKamar);
+        $this->assertSame($legacyType->id_tipeKamar, $record->fresh()->id_tipeKamar);
         $this->assertSame($room->id_kamar, $record->fresh()->kamar?->id_kamar);
         $this->assertSame('123000.00', $payment->fresh()->jumlah);
         $this->assertSame(1, PendaftaranHunian::count());
+    }
+
+    public function test_missing_official_rate_is_not_offered_or_bookable_without_fallback(): void
+    {
+        $this->type->tarifHunians()->delete();
+        $user=$this->user();
+        $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertViewHas('roomChoices',fn($choices)=>$choices->isEmpty());
+        $this->post(route('pendaftaran.store'),$this->application())->assertSessionHasErrors('id_tipeKamar');
+        $this->assertDatabaseCount('pendaftaran_hunian',0);
     }
 }

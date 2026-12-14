@@ -26,8 +26,8 @@ class FacilityInventoryRevisionTest extends TestCase
     private function fixture(): array
     {
         $building = Gedung::create(['nama_gedung' => 'Unit Test', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 1]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 4, 'tarif' => 1000000]);
-        $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 4, 'tarif' => 1000000]);
+        $room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
         $kind = JenisFasilitas::create(['nama_fasilitas' => 'Lemari', 'lingkup' => 'kamar', 'aktif' => true]);
 
         return [$building, $room, $kind];

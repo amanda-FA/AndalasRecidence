@@ -4,7 +4,7 @@
         <p class="text-caption-sm text-secondary uppercase font-semibold">{{ $kamar->gedung->nama_gedung }}</p>
         <h2 class="font-headline-md text-headline-md text-primary mt-2">Kamar {{ $kamar->nomor_kamar }}</h2>
         <dl class="grid grid-cols-2 lg:grid-cols-3 gap-5 mt-6">
-            @foreach (['Tipe Kamar' => $type?->label, 'Lantai' => $kamar->lantai, 'Kapasitas' => $type?->kapasitas.' orang', 'Bed Terisi' => $occupants->count(), 'Harga per Pendaftar' => $type?->tarif > 0 ? 'Rp '.number_format($type->tarif, 0, ',', '.').' / '.($type->satuan_tarif ?? 'tahun').' / orang' : 'Belum ditetapkan', 'Status Kamar' => ucfirst($kamar->status)] as $label => $value)
+            @foreach (['Tipe Kamar' => $type?->label, 'Lantai' => $kamar->lantai, 'Kapasitas' => $type?->kapasitas.' orang', 'Bed Terisi' => $occupants->count(), 'Harga per Pendaftar' => $kamar->tarif > 0 ? 'Mulai Rp '.number_format($kamar->tarif, 0, ',', '.').' / '.($type->satuan_tarif ?? 'tahun').' / orang' : 'Belum ditetapkan', 'Status Kamar' => ucfirst($kamar->status)] as $label => $value)
                 <div><dt class="text-caption-sm text-on-surface-variant">{{ $label }}</dt><dd class="font-semibold text-primary mt-1 break-words">{{ $value }}</dd></div>
             @endforeach
         </dl>

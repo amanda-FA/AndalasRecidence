@@ -161,9 +161,9 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 'tanggal_tutup' => '2026-12-30',
                 'status' => 'dibuka',
             ]);
-            $tipe = TipeKamar::first() ?? TipeKamar::create(['nama_tipe' => 'Standar E2E', 'kapasitas' => 4, 'tarif' => 1200000]);
+            $tipe = TipeKamar::first() ?? \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar E2E', 'kapasitas' => 4, 'tarif' => 1200000]);
             $gedung = Gedung::create(['nama_gedung' => 'Gedung Integrasi E2E', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 3]);
-            $kamar = Kamar::create([
+            $kamar = \Tests\Support\HousingPriceFixture::room([
                 'id_gedung' => $gedung->id_gedung,
                 'id_tipeKamar' => $tipe->id_tipeKamar,
                 'nomor_kamar' => '208',
@@ -325,9 +325,9 @@ class IntegrasiKerusakanTeknisiTest extends TestCase
                 'status_aktif' => 1,
             ]);
 
-            $tipe = TipeKamar::first() ?? TipeKamar::create(['nama_tipe' => 'Standar GO', 'kapasitas' => 4, 'tarif' => 1000000]);
+            $tipe = TipeKamar::first() ?? \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar GO', 'kapasitas' => 4, 'tarif' => 1000000]);
             $gedung = Gedung::create(['nama_gedung' => 'Gedung Audit GO', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2]);
-            $kamar = Kamar::create([
+            $kamar = \Tests\Support\HousingPriceFixture::room([
                 'id_gedung' => $gedung->id_gedung,
                 'id_tipeKamar' => $tipe->id_tipeKamar,
                 'nomor_kamar' => '105',

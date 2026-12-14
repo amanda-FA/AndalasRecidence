@@ -44,8 +44,9 @@ class ClientHousingDatabaseTest extends TestCase
         $kind = DB::table('jenis_client')->insertGetId(['jenis' => \App\Models\JenisClient::CATEGORIES['reguler']]);
         $client = DB::table('client')->insertGetId(['id_pengguna' => $owner->id_pengguna, 'id_jenis_client' => $kind]);
         $period = DB::table('periode_pendaftaran')->insertGetId(['nama_periode' => 'Periode Database', 'tahun_akademik' => '2026/2027', 'tanggal_buka' => '2026-11-01', 'tanggal_tutup' => '2026-11-30', 'status' => 'dibuka']);
-        $type = DB::table('tipe_kamar')->insertGetId(['nama_tipe' => 'Standar database', 'kapasitas' => 4, 'tarif' => 1000000]);
+        $type = DB::table('tipe_kamar')->insertGetId(['nama_tipe' => 'Standar database', 'kapasitas' => 4, 'satuan_tarif' => 'tahun']);
         $building = DB::table('gedung')->insertGetId(['nama_gedung' => 'Menpera Database', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2]);
+        DB::table('tarif_hunian')->insert(['id_gedung'=>$building,'id_tipeKamar'=>$type,'kategori_tarif'=>'mahasiswa','satuan_tarif'=>'tahun_orang','nominal'=>1000000]);
         $room = DB::table('kamar')->insertGetId(['id_gedung' => $building, 'id_tipeKamar' => $type, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
         $oldRoom = DB::table('kamar')->insertGetId(['id_gedung' => $building, 'id_tipeKamar' => $type, 'nomor_kamar' => '2A.01', 'lantai' => 2, 'status_kamar' => 'tersedia']);
         $neighbor = DB::table('kamar')->insertGetId(['id_gedung' => $building, 'id_tipeKamar' => $type, 'nomor_kamar' => 'RAHASIA-OTHER', 'lantai' => 1, 'status_kamar' => 'tersedia']);

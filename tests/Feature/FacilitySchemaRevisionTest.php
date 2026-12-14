@@ -20,7 +20,7 @@ class FacilitySchemaRevisionTest extends TestCase
             throw new \RuntimeException('Schema tests require an isolated testing database.');
         }
         RefreshDatabaseState::$migrated = false;
-        $paths = array_values(array_filter(glob(database_path('migrations/*.php')), fn ($path) => ! str_contains($path, '000004_separate_facility_types')));
+        $paths = array_values(array_filter(glob(database_path('migrations/*.php')), fn ($path) => ! str_contains($path, '000004_separate_facility_types') && ! str_contains($path, '000005_remove_room_type_price')));
         $this->artisan('migrate:fresh', ['--path' => $paths, '--realpath' => true])->assertSuccessful();
         $this->beforeApplicationDestroyed(function () {
             RefreshDatabaseState::$migrated = false;
@@ -40,6 +40,7 @@ class FacilitySchemaRevisionTest extends TestCase
         $client = DB::table('client')->insertGetId(['id_pengguna' => $user, 'id_jenis_client' => $kind], 'id_client');
         $building = DB::table('gedung')->insertGetId(['nama_gedung' => 'History', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 1], 'id_gedung');
         $type = DB::table('tipe_kamar')->insertGetId(['nama_tipe' => 'Standar', 'kapasitas' => 4, 'tarif' => 1000000], 'id_tipeKamar');
+        DB::table('tarif_hunian')->insert(['id_gedung'=>$building,'id_tipeKamar'=>$type,'kategori_tarif'=>'mahasiswa','satuan_tarif'=>'tahun_orang','nominal'=>1000000]);
         $room = DB::table('kamar')->insertGetId(['id_gedung' => $building, 'id_tipeKamar' => $type, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia'], 'id_kamar');
         $reg = DB::table('pendaftaran_hunian')->insertGetId(['id_client' => $client, 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi'], 'id_pendaftaran');
         $placement = DB::table('penempatan_kamar')->insertGetId(['id_pendaftaran' => $reg, 'id_kamar' => $room, 'tanggal_masuk' => '2026-12-01', 'status_penempatan' => 'aktif'], 'id_penempatan');
@@ -66,6 +67,7 @@ class FacilitySchemaRevisionTest extends TestCase
             $before[$table] = DB::table($table)->get()->toArray();
         }
         $this->artisan('migrate', ['--path' => database_path('migrations/2026_12_14_000004_separate_facility_types_and_inventory.php'), '--realpath' => true])->assertSuccessful();
+        $this->artisan('migrate')->assertSuccessful();
         $this->assertSame([200, 300, 301], DB::table('fasilitas')->orderBy('id_fasilitas')->pluck('id_fasilitas')->all());
         $this->assertDatabaseCount('fasilitas', 3);
         $this->assertDatabaseCount('jenis_fasilitas', 4);
@@ -107,5 +109,6 @@ class FacilitySchemaRevisionTest extends TestCase
             DB::rollBack();
         }
         $this->artisan('migrate', ['--path' => database_path('migrations/2026_12_14_000004_separate_facility_types_and_inventory.php'), '--realpath' => true])->assertSuccessful();
+        $this->artisan('migrate')->assertSuccessful();
     }
 }

@@ -26,11 +26,11 @@ class RegistrationVerificationTest extends TestCase
         Storage::fake('local');
         $this->seed([JenisClientSeeder::class, JenisBerkasSeeder::class]);
         $this->admin = $this->user('Admin Layanan');
-        $type = TipeKamar::create(['nama_tipe' => 'Standar Dua', 'kapasitas' => 2, 'tarif' => 1000000]);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar Dua', 'kapasitas' => 2, 'tarif' => 1000000]);
         foreach (['putra' => 'Gedung Asrama Menpera (D)', 'putri' => 'Gedung Asrama Oren (F)'] as $gender => $name) {
             $building = Gedung::create(['nama_gedung' => $name, 'jenis_penghuni' => $gender, 'jumlah_lantai' => 2, 'lokasi_pengambilan_kunci' => 'Kantor Fasilitator']);
             $building->eligibleJenisClients()->sync(JenisClient::pluck('id_jenis_client'));
-            $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => $gender === 'putra' ? '101' : '201', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+            $room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => $gender === 'putra' ? '101' : '201', 'lantai' => 1, 'status_kamar' => 'tersedia']);
             if ($gender === 'putra') $this->room = $room; else $this->femaleRoom = $room;
         }
         $this->period = PeriodePendaftaran::create(['nama_periode' => 'Periode Aktif', 'tahun_akademik' => '2026/2027', 'tanggal_buka' => today()->subDay(), 'tanggal_tutup' => today()->addMonth(), 'status' => 'dibuka']);
@@ -110,7 +110,7 @@ class RegistrationVerificationTest extends TestCase
         $this->post(route('pendaftaran.store'), $data)->assertSessionHasErrors('id_tipeKamar');
         $data = $this->application(); $data['jenis_kelamin'] = 'perempuan';
         $this->post(route('pendaftaran.store'), $data)->assertSessionHasErrors('jenis_kelamin');
-        $another = TipeKamar::create(['nama_tipe' => 'Premium', 'kapasitas' => 4, 'tarif' => 2000000]);
+        $another = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Premium', 'kapasitas' => 4, 'tarif' => 2000000]);
         $data = $this->application(); $data['id_tipeKamar'] = $another->id_tipeKamar;
         $this->post(route('pendaftaran.store'), $data)->assertSessionHasErrors('id_tipeKamar');
         $this->room->update(['status_kamar' => 'perbaikan']);
@@ -444,7 +444,7 @@ class RegistrationVerificationTest extends TestCase
         $second = $first->replicate();
         $second->fill(['status_pendaftaran' => 'menunggu_verifikasi','tanggal_verifikasi' => null,'id_admin' => null])->save();
         foreach ($first->berkasPendaftarans as $document) $second->berkasPendaftarans()->create($document->only(['id_jenis_berkas','path_file','tanggal_upload']));
-        $otherRoom = Kamar::create(['id_gedung' => $this->room->id_gedung,'id_tipeKamar' => $this->room->id_tipeKamar,'nomor_kamar' => '102','lantai' => 1,'status_kamar' => 'tersedia']);
+        $otherRoom = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $this->room->id_gedung,'id_tipeKamar' => $this->room->id_tipeKamar,'nomor_kamar' => '102','lantai' => 1,'status_kamar' => 'tersedia']);
         $this->post(route('verifikasi-pendaftaran.assign',$second),$this->assignment($otherRoom))->assertSessionHasErrors('penempatan');
         $future = $this->assignment();
         $future['tanggal_masuk'] = today()->addMonth()->addDay()->toDateString();

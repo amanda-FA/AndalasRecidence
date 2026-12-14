@@ -20,7 +20,7 @@ class KamarController extends Controller
         $gedungs = Gedung::withCount('kamars')->orderBy('nama_gedung')->get();
         $tipeKamars = TipeKamar::orderBy('nama_tipe')->get();
 
-        $query = Kamar::with(['gedung', 'tipeKamar', 'fasilitas']);
+        $query = Kamar::with(['gedung', 'tipeKamar.tarifHunians', 'fasilitas']);
 
         if ($gedungId = $request->query('gedung_id')) {
             $query->where('id_gedung', $gedungId);
@@ -98,7 +98,7 @@ class KamarController extends Controller
 
     public function show(Request $request, Kamar $kamar)
     {
-        $kamar->load(['gedung', 'tipeKamar', 'fasilitas', 'beds']);
+        $kamar->load(['gedung', 'tipeKamar.tarifHunians', 'fasilitas', 'beds']);
         $occupants = $kamar->penempatanKamars()->current()->with('pendaftaranHunian.client.pengguna')->get();
 
         return response()->view($request->boolean('modal') ? 'kamar._detail' : 'kamar.show', compact('kamar', 'occupants'))
@@ -172,6 +172,8 @@ class KamarController extends Controller
             'lantai' => ['required', 'integer', 'min:1', 'max:'.$building->jumlah_lantai],
             'tipe_kamar' => ['required', Rule::in(TipeKamar::NAMES)],
             'kapasitas_bed' => ['required', 'integer', 'min:1', 'max:20'],
+            'kategori_tarif' => ['nullable', Rule::in(['mahasiswa', 'umum'])],
+            'konfirmasi_perubahan_tarif' => ['nullable', 'boolean'],
             'tarif' => ['required', 'integer', 'min:1', 'max:9999999999'],
             'satuan_tarif' => ['required', Rule::in(['tahun', 'bulan', 'hari'])],
             'status' => ['required', Rule::in(['tersedia', 'perbaikan'])],
@@ -191,9 +193,28 @@ class KamarController extends Controller
                     throw ValidationException::withMessages(['kapasitas_bed' => 'Kapasitas tidak dapat dikurangi di bawah jumlah atau nomor bed penghuni aktif.']);
                 }
             }
-            $type = TipeKamar::firstOrCreate(
-                ['nama_tipe' => $data['tipe_kamar'], 'kapasitas' => $data['kapasitas_bed'], 'tarif' => $data['tarif'], 'satuan_tarif' => $data['satuan_tarif']]
-            );
+            $shape = ['nama_tipe' => $data['tipe_kamar'], 'kapasitas' => $data['kapasitas_bed'], 'satuan_tarif' => $data['satuan_tarif']];
+            $current = $owner->exists ? $owner->getRelationValue('tipeKamar') : null;
+            if ($current && $current->label === $shape['nama_tipe'] && $current->kapasitas === (int) $shape['kapasitas'] && $current->satuan_tarif === $shape['satuan_tarif']) {
+                $type = $current;
+            } else {
+                $type = TipeKamar::where('kapasitas', $shape['kapasitas'])->where('satuan_tarif', $shape['satuan_tarif'])->where(fn ($q) => $q
+                    ->whereHas('kamars', fn ($rooms) => $rooms->where('id_gedung', $data['gedung_id']))
+                    ->orWhereHas('tarifHunians', fn ($rates) => $rates->where('id_gedung', $data['gedung_id'])))
+                    ->orderBy('id_tipeKamar')->get()->first(fn ($candidate) => $candidate->label === $shape['nama_tipe']) ?? TipeKamar::create($shape);
+            }
+            $category = $data['kategori_tarif'] ?? (str_starts_with($type->nama_tipe, 'Umum') || $type->satuan_tarif === 'bulan' ? 'umum' : 'mahasiswa');
+            $rateKey = ['id_gedung' => $data['gedung_id'], 'id_tipeKamar' => $type->id_tipeKamar,
+                'kategori_tarif' => $category, 'satuan_tarif' => \App\Services\HousingRateService::UNITS[$data['satuan_tarif']]];
+            $rate = \App\Models\TarifHunian::where($rateKey)->lockForUpdate()->first();
+            if ($rate && (string) $rate->nominal !== number_format((float) $data['tarif'], 2, '.', '') && ! ($data['konfirmasi_perubahan_tarif'] ?? false)) {
+                throw ValidationException::withMessages(['konfirmasi_perubahan_tarif' => 'Harga resmi sudah tersedia. Konfirmasikan perubahan: harga baru berlaku untuk seluruh kamar dengan gedung, tipe, kategori dan satuan yang sama; tagihan lama tetap.']);
+            }
+            if ($rate) {
+                if ((float) $rate->nominal !== (float) $data['tarif']) $rate->update(['nominal' => $data['tarif']]);
+            } else {
+                \App\Models\TarifHunian::create($rateKey + ['nominal' => $data['tarif']]);
+            }
             $owner->fill([
                 'id_gedung' => $data['gedung_id'],
                 'id_tipeKamar' => $type->id_tipeKamar,

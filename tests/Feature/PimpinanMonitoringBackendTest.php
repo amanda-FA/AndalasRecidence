@@ -129,9 +129,9 @@ class PimpinanMonitoringBackendTest extends TestCase
                 'status_aktif' => 1,
             ]);
 
-            $tipe = TipeKamar::first() ?? TipeKamar::create(['nama_tipe' => 'Standar Uji', 'kapasitas' => 4, 'tarif' => 1000000]);
+            $tipe = TipeKamar::first() ?? \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar Uji', 'kapasitas' => 4, 'tarif' => 1000000]);
             $gedung = Gedung::create(['nama_gedung' => 'Gedung Eksekutif Uji', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 3]);
-            $kamar = Kamar::create(['id_gedung' => $gedung->id_gedung, 'id_tipeKamar' => $tipe->id_tipeKamar, 'nomor_kamar' => '305', 'lantai' => 3, 'status_kamar' => 'tersedia']);
+            $kamar = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $gedung->id_gedung, 'id_tipeKamar' => $tipe->id_tipeKamar, 'nomor_kamar' => '305', 'lantai' => 3, 'status_kamar' => 'tersedia']);
             $fasilitas = \Tests\Support\FacilityFixture::create(['id_gedung' => $gedung->id_gedung, 'id_kamar' => $kamar->id_kamar, 'nama_fasilitas' => 'Wastafel Uji Pimpinan', 'kondisi' => 'Baik', 'aktif' => 1]);
 
             $start = Carbon::now('Asia/Jakarta')->subHours(10);

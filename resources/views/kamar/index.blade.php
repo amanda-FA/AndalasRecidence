@@ -165,7 +165,7 @@
                                 <div class="flex flex-col">
                                     <span class="font-headline-sm text-headline-sm text-primary">#{{ $kamar->nomor_kamar }}</span>
                                     @if ($kamar->tarif > 0)
-                                        <span class="font-caption-sm text-caption-sm text-on-surface-variant">Rp {{ number_format($kamar->tarif, 0, ',', '.') }} / {{ $kamar->getRelation('tipeKamar')?->satuan_tarif ?? 'tahun' }} / orang</span>
+                                        <span class="font-caption-sm text-caption-sm text-on-surface-variant">Mulai Rp {{ number_format($kamar->tarif, 0, ',', '.') }} / {{ $kamar->getRelation('tipeKamar')?->satuan_tarif ?? 'tahun' }} / orang</span>
                                     @endif
                                 </div>
                             </td>

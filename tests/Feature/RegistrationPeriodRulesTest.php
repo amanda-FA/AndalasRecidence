@@ -29,10 +29,10 @@ class RegistrationPeriodRulesTest extends TestCase
         parent::setUp();
         Storage::fake('local');
         $this->seed([JenisClientSeeder::class, JenisBerkasSeeder::class]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 10, 'tarif' => 1000000]);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 10, 'tarif' => 1000000]);
         $building = Gedung::create(['nama_gedung' => 'Gedung Pengujian', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2]);
         $building->eligibleJenisClients()->sync(JenisClient::pluck('id_jenis_client'));
-        $this->room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $this->room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
     }
 
     private function user(string $role = 'Client', string $category = 'reguler'): Pengguna
@@ -114,7 +114,7 @@ class RegistrationPeriodRulesTest extends TestCase
             if ($index === 2) {
                 $closed->delete();
             }
-            $this->room = Kamar::create(['id_gedung' => $this->room->id_gedung, 'id_tipeKamar' => $this->room->id_tipeKamar, 'nomor_kamar' => 'Kamar-'.$index, 'lantai' => 1, 'status_kamar' => 'tersedia']);
+            $this->room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $this->room->id_gedung, 'id_tipeKamar' => $this->room->id_tipeKamar, 'nomor_kamar' => 'Kamar-'.$index, 'lantai' => 1, 'status_kamar' => 'tersedia']);
             $user = $this->user(category: $category);
             $this->actingAs($user)->get(route('pendaftaran.create'))->assertOk()->assertDontSee('name="id_periode"', false)->assertDontSee('Saat ini belum terdapat periode');
             $payload = $this->application($category);

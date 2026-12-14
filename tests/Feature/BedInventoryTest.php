@@ -31,8 +31,8 @@ class BedInventoryTest extends TestCase
         parent::setUp();
         $this->seed(JenisClientSeeder::class);
         $building = Gedung::create(['nama_gedung' => 'Gedung Bed', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 1]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
-        $this->room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000, 'satuan_tarif' => 'tahun']);
+        $this->room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
     }
 
     private function placement(?int $number = 1): PenempatanKamar
@@ -98,12 +98,12 @@ class BedInventoryTest extends TestCase
         $placement->update(['status_penempatan' => 'selesai', 'tanggal_keluar' => today()]);
         $bed = $placement->bed;
         $bed->update(['status_operasional' => 'perbaikan']);
-        $small = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 1, 'tarif' => 1000000]);
+        $small = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 1, 'tarif' => 1000000]);
         $this->room->update(['id_tipeKamar' => $small->id_tipeKamar]);
 
         $this->assertSame([$this->room->beds()->first()->id_bed], $this->room->beds()->operasional()->pluck('id_bed')->all());
         $this->assertSame($bed->id_bed, $placement->fresh()->id_bed);
-        $large = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 3, 'tarif' => 1000000]);
+        $large = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 3, 'tarif' => 1000000]);
         $this->room->update(['id_tipeKamar' => $large->id_tipeKamar]);
 
         $this->assertSame([1, 2, 3], $this->room->beds()->pluck('nomor_bed')->all());

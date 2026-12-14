@@ -16,7 +16,7 @@ class LandingPageController extends Controller
     {
         $today = today('Asia/Jakarta')->toDateString();
         $query = Gedung::with([
-            'fasilitas', 'kamars.tipeKamar',
+            'fasilitas', 'kamars.tipeKamar.tarifHunians',
             'kamars' => fn ($rooms) => $rooms->withCount(['penempatanKamars as penghuni_aktif' => fn ($placements) => $placements
                 ->where('status_penempatan', 'aktif')->whereNull('tanggal_keluar')->whereDate('tanggal_masuk', '<=', $today)])
                 ->orderBy('lantai')->orderBy('nomor_kamar'),
@@ -32,7 +32,7 @@ class LandingPageController extends Controller
                 return [
                     'nomor' => $room->nomor_kamar, 'lantai' => $room->lantai,
                     'tipe' => $type?->label ?? 'Belum ditentukan', 'tipe_id' => $type?->id_tipeKamar,
-                    'kapasitas' => $type?->kapasitas, 'tarif' => $type?->tarif > 0 ? $type->tarif : null, 'satuan_tarif' => $type?->satuan_tarif ?? 'tahun',
+                    'kapasitas' => $type?->kapasitas, 'tarif' => app(\App\Services\HousingRateService::class)->minimum($room), 'satuan_tarif' => $type?->satuan_tarif ?? 'tahun',
                     'tersedia' => $available, 'sisa_bed' => $available ? $remaining : 0,
                     'status' => $available ? 'Tersedia' : match ($room->status_kamar) {
                         'perbaikan' => 'Dalam perbaikan', 'penuh' => 'Penuh',

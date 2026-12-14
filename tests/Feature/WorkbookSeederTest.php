@@ -66,7 +66,7 @@ class WorkbookSeederTest extends TestCase
             $actual = $room->getRelation('tipeKamar');
             $this->assertSame($type['nama_tipe'], $actual->nama_tipe);
             $this->assertSame($type['kapasitas'], $actual->kapasitas);
-            $this->assertSame($type['tarif'], $actual->tarif);
+            $this->assertTrue($actual->tarifHunians()->where('id_gedung', $room->id_gedung)->where('nominal', $type['tarif'])->exists());
             $this->assertSame($type['satuan_tarif'], $actual->satuan_tarif);
             $this->assertSame($row['lantai'], $room->lantai);
         }

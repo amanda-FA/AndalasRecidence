@@ -33,8 +33,8 @@ class LandingPageTest extends TestCase
     private function housing(): array
     {
         $building = Gedung::create(['nama_gedung' => 'Hunian Data Asli', 'jenis_penghuni' => 'putra', 'jumlah_lantai' => 2, 'keterangan' => 'Informasi hunian dari database']);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar Dua', 'kapasitas' => 2, 'tarif' => 2500000]);
-        $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar Dua', 'kapasitas' => 2, 'tarif' => 2500000]);
+        $room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '1A.01', 'lantai' => 1, 'status_kamar' => 'tersedia']);
         \Tests\Support\FacilityFixture::create(['id_gedung' => $building->id_gedung, 'nama_fasilitas' => 'Meja Belajar', 'kondisi' => 'Baik']);
 
         return compact('building', 'type', 'room');
@@ -66,7 +66,7 @@ class LandingPageTest extends TestCase
         foreach ([['2026-11-19', null], ['2026-11-20', null], ['2026-10-01', '2026-11-18']] as [$start, $end]) {
             DB::table('penempatan_kamar')->insert(['id_pendaftaran' => $registration, 'id_kamar' => $data['room']->id_kamar, 'tanggal_masuk' => $start, 'tanggal_keluar' => $end, 'status_penempatan' => 'aktif']);
         }
-        Kamar::create(['id_gedung' => $data['building']->id_gedung, 'id_tipeKamar' => $data['type']->id_tipeKamar, 'nomor_kamar' => '1A.02', 'lantai' => 1, 'status_kamar' => 'perbaikan']);
+        \Tests\Support\HousingPriceFixture::room(['id_gedung' => $data['building']->id_gedung, 'id_tipeKamar' => $data['type']->id_tipeKamar, 'nomor_kamar' => '1A.02', 'lantai' => 1, 'status_kamar' => 'perbaikan']);
         $this->get(route('hunian.show', $data['building']))->assertOk()->assertDontSee('PENGHUNI RAHASIA')->assertDontSee('PRIVATE-EMAIL')
             ->assertViewHas('building', fn ($building) => $building['sisa_bed'] === 1 && $building['kamar_tersedia'] === 1)
             ->assertSee('Dalam perbaikan');
@@ -105,7 +105,7 @@ class LandingPageTest extends TestCase
         Gedung::create(['nama_gedung' => 'Gedung Putri', 'jenis_penghuni' => 'putri']);
         $this->get(route('hunian.index', ['peruntukan' => 'putra', 'q' => 'Asli']))->assertOk()->assertSee('Hunian Data Asli')->assertDontSee('Gedung Putri');
         for ($i = 2; $i <= 14; $i++) {
-            Kamar::create(['id_gedung' => $data['building']->id_gedung, 'id_tipeKamar' => $data['type']->id_tipeKamar, 'nomor_kamar' => sprintf('1A.%02d', $i), 'lantai' => 1, 'status_kamar' => 'tersedia']);
+            \Tests\Support\HousingPriceFixture::room(['id_gedung' => $data['building']->id_gedung, 'id_tipeKamar' => $data['type']->id_tipeKamar, 'nomor_kamar' => sprintf('1A.%02d', $i), 'lantai' => 1, 'status_kamar' => 'tersedia']);
         }
         $this->get(route('hunian.show', ['gedung' => $data['building']->id_gedung, 'page' => 2]))->assertOk()->assertSee('1A.13')->assertDontSee('1A.01');
     }

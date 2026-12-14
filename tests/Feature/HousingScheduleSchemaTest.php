@@ -39,8 +39,8 @@ class HousingScheduleSchemaTest extends TestCase
         $category = JenisClient::create(['jenis' => 'Maba Reguler']);
         $client = Client::create(['id_pengguna' => $user->id_pengguna, 'id_jenis_client' => $category->id_jenis_client]);
         $building = Gedung::create(['nama_gedung' => 'Schedule', 'jenis_penghuni' => 'putri', 'jumlah_lantai' => 1]);
-        $type = TipeKamar::create(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000]);
-        $room = Kamar::create(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
+        $type = \Tests\Support\HousingPriceFixture::type(['nama_tipe' => 'Standar', 'kapasitas' => 2, 'tarif' => 1000000]);
+        $room = \Tests\Support\HousingPriceFixture::room(['id_gedung' => $building->id_gedung, 'id_tipeKamar' => $type->id_tipeKamar, 'nomor_kamar' => '101', 'lantai' => 1, 'status_kamar' => 'tersedia']);
         $record = PendaftaranHunian::create(['id_client' => $client->id_client, 'rencana_masuk' => '2026-12-01', 'rencana_keluar' => '2027-12-01', 'tanggal_daftar' => now(), 'status_pendaftaran' => 'terverifikasi']);
         $placement = PenempatanKamar::create(['id_pendaftaran' => $record->id_pendaftaran, 'id_kamar' => $room->id_kamar, 'nomor_bed' => 1, 'tanggal_masuk' => '2026-12-05', 'batas_akhir_hunian' => '2027-12-05', 'status_penempatan' => 'aktif']);
         return [$record, $placement];

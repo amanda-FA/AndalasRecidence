@@ -214,7 +214,6 @@ class PendaftaranHunianController extends Controller
         $rateCategory = $category === 'guest' ? 'umum' : 'mahasiswa';
         $roomChoices = $bolehMemilihTipe ? Kamar::with(['gedung', 'tipeKamar.tarifHunians'])->withAvailableBeds()
             ->where('status_kamar', 'tersedia')
-            ->whereHas('tipeKamar', fn ($q) => $q->where('tarif', '>', 0))
             ->whereHas('gedung', fn ($q) => $q->whereIn('gedung.id_gedung', $gedungDiizinkan)->when($client->jenis_kelamin, fn ($q) => $q->whereIn('jenis_penghuni', app(RegistrationVerificationService::class)->allowedBuildingTypes($client))))
             ->withCount(['penempatanKamars as occupied' => fn ($q) => $q->current()])
             ->orderBy('nomor_kamar')->get()->filter(fn ($room) => $room->occupied < ($room->getRelation('tipeKamar')?->kapasitas ?? 0))
@@ -228,10 +227,10 @@ class PendaftaranHunianController extends Controller
                 return [
                 'id' => $room->id_tipeKamar, 'building_id' => $room->id_gedung, 'building' => $room->gedung->nama_gedung,
                 'type_id' => $room->id_tipeKamar, 'type' => $room->getRelation('tipeKamar')->label,
-                'capacity' => $type->kapasitas, 'rate' => $specificRate?->nominal ?? $type->tarif, 'unit' => $unit, 'gender' => $room->gedung->jenis_penghuni,
+                'capacity' => $type->kapasitas, 'rate' => $specificRate?->nominal, 'unit' => $unit, 'gender' => $room->gedung->jenis_penghuni,
                 'available' => $room->getRelation('tipeKamar')->kapasitas - $room->occupied,
                 ];
-            })->unique(fn ($choice) => $choice['building_id'].'-'.$choice['type_id'])->values() : collect();
+            })->filter(fn ($choice) => $choice['rate'] !== null && $choice['rate'] > 0)->unique(fn ($choice) => $choice['building_id'].'-'.$choice['type_id'])->values() : collect();
 
         $jenisBerkas = JenisBerkas::orderBy('id_jenis_berkas')->get(['id_jenis_berkas', 'nama_berkas']);
         $riwayatPendaftaran = PendaftaranHunian::where('id_client', $client->id_client)
@@ -410,7 +409,7 @@ class PendaftaranHunianController extends Controller
                     $availableRooms = Kamar::with('tipeKamar')->withAvailableBeds()->where('id_gedung', $selectedBuilding->id_gedung)->where('id_tipeKamar', $data['id_tipeKamar'])->where('status_kamar', 'tersedia')->get();
                     if (! in_array((int) $selectedBuilding->id_gedung, $this->gedungDiizinkan($profil), true)
                         || ! in_array($selectedBuilding->jenis_penghuni, $allowedGender, true)
-                        || ! $availableRooms->contains(fn ($room) => $room->getRelation('tipeKamar')->tarif > 0 && $room->penempatanKamars()->current()->count() < $room->getRelation('tipeKamar')->kapasitas)) {
+                        || ! $availableRooms->contains(fn ($room) => app(\App\Services\HousingRateService::class)->find($selectedBuilding->id_gedung, $room->id_tipeKamar, \App\Services\HousingRateService::forClient(app(\App\Services\PembayaranService::class)->getKategori($profil)), $room->getRelation('tipeKamar')->satuan_tarif)?->nominal > 0 && $room->penempatanKamars()->current()->count() < $room->getRelation('tipeKamar')->kapasitas)) {
                         throw ValidationException::withMessages(['id_tipeKamar' => 'Gedung atau tipe kamar tidak sesuai kategori, jenis kelamin, atau ketersediaan hunian.']);
                     }
                 }
